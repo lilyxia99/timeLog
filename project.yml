@@ -40,9 +40,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.homarr.timelog.widget
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: TimeLog Widget
-        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: TimeLogWidget/Info.plist
         CODE_SIGN_ENTITLEMENTS: TimeLogWidget/TimeLogWidget.entitlements
     entitlements:
       path: TimeLogWidget/TimeLogWidget.entitlements
