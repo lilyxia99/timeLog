@@ -1,9 +1,11 @@
 import SwiftUI
 
 struct TimelineView: View {
+    @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
+
     var body: some View {
         NavigationStack {
-            Text("时间线")
+            TimelineListView(day: selectedDay)
                 .navigationTitle("时间线")
         }
     }
