@@ -5,5 +5,6 @@ import SwiftUI
 struct TimeLogWidgetBundle: WidgetBundle {
     var body: some Widget {
         TimeLogHomeWidget()
+        TimeLogLiveActivity()
     }
 }
