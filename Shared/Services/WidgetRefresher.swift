@@ -57,13 +57,9 @@ enum WidgetRefresher {
             let content = ActivityContent(state: state, staleDate: nil)
             Task { await existingActivity?.update(content) }
         case .end:
-            let finalState = existingActivity?.content.state
+            guard let finalState = existingActivity?.content.state else { break }
             Task {
-                if let finalState {
-                    await existingActivity?.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
-                } else {
-                    await existingActivity?.end(dismissalPolicy: .immediate)
-                }
+                await existingActivity?.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
             }
         }
     }
