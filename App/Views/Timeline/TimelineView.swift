@@ -36,7 +36,7 @@ struct TimelineView: View {
                 case .list:
                     TimelineListView(day: selectedDay)
                 case .week:
-                    TimelineWeekView(selectedDay: selectedDay)
+                    TimelineWeekView(selectedDay: $selectedDay)
                 }
             }
             .navigationTitle("时间线")
