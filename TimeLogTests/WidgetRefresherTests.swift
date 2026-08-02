@@ -19,6 +19,7 @@ final class WidgetRefresherTests: XCTestCase {
         }
         XCTAssertEqual(state.categoryName, "创作")
         XCTAssertEqual(state.remainingMs, 1000)
+        XCTAssertNotNil(state.remainingEndTs)
     }
 
     func testRunningEntryWithExistingActivityUpdates() {

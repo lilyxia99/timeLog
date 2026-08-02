@@ -18,11 +18,27 @@ private enum TimelineMode: String, CaseIterable {
         case .week: return "rectangle.split.3x1"
         }
     }
+
+    var title: String {
+        switch self {
+        case .grid: return "今日方块"
+        case .list: return "流水账"
+        case .week: return "不周山"
+        }
+    }
 }
 
 struct TimelineView: View {
+    let reselectSignal: Int
+    let noteFocusSignal: Int
+
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
     @State private var mode: TimelineMode = .grid
+
+    init(reselectSignal: Int = 0, noteFocusSignal: Int = 0) {
+        self.reselectSignal = reselectSignal
+        self.noteFocusSignal = noteFocusSignal
+    }
 
     var body: some View {
         NavigationStack {
@@ -34,12 +50,13 @@ struct TimelineView: View {
                 case .grid:
                     TimelineGridView(day: selectedDay)
                 case .list:
-                    TimelineListView(day: selectedDay)
+                    TimelineListView(day: selectedDay, noteFocusSignal: noteFocusSignal)
                 case .week:
                     TimelineWeekView(selectedDay: $selectedDay)
                 }
             }
-            .navigationTitle("时间线")
+            .navigationTitle(mode.title)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -52,6 +69,14 @@ struct TimelineView: View {
                     Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
                 }
             }
+        }
+        .onChange(of: reselectSignal) {
+            mode = mode.next
+        }
+        .onChange(of: noteFocusSignal) {
+            // The note editor only exists in the list view.
+            selectedDay = Calendar.current.startOfDay(for: .now)
+            mode = .list
         }
     }
 }

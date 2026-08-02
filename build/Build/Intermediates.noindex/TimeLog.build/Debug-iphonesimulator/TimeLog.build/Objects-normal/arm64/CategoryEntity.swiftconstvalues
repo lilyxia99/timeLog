@@ -1,0 +1,266 @@
+[
+  {
+    "typeName": "TimeLog.CategoryEntity",
+    "mangledTypeName": "7TimeLog14CategoryEntityV",
+    "kind": "struct",
+    "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+    "line": 7,
+    "conformances": [
+      "AppIntents.AppEntity",
+      "AppIntents.AppValue",
+      "AppIntents.DisplayRepresentable",
+      "Swift.Identifiable",
+      "AppIntents.PersistentlyIdentifiable",
+      "AppIntents.TypeDisplayRepresentable",
+      "AppIntents._IntentValue",
+      "Swift.Sendable",
+      "AppIntents.InstanceDisplayRepresentable",
+      "Swift.SendableMetatype",
+      "Foundation.CustomLocalizedStringResourceConvertible"
+    ],
+    "allConformances": [
+      {
+        "protocolName": "AppIntents.AppEntity",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.AppValue",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.DisplayRepresentable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Swift.Identifiable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.PersistentlyIdentifiable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.TypeDisplayRepresentable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents._IntentValue",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Swift.Sendable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.InstanceDisplayRepresentable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Swift.SendableMetatype",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Foundation.CustomLocalizedStringResourceConvertible",
+        "conformanceDefiningModule": "TimeLog"
+      }
+    ],
+    "associatedTypeAliases": [
+      {
+        "typeAliasName": "DefaultQuery",
+        "substitutedTypeName": "TimeLog.CategoryEntityQuery",
+        "substitutedMangledTypeName": "7TimeLog19CategoryEntityQueryV"
+      },
+      {
+        "typeAliasName": "ID",
+        "substitutedTypeName": "Foundation.UUID",
+        "substitutedMangledTypeName": "10Foundation4UUIDV"
+      },
+      {
+        "typeAliasName": "ValueType",
+        "substitutedTypeName": "TimeLog.CategoryEntity",
+        "substitutedMangledTypeName": "7TimeLog14CategoryEntityV"
+      },
+      {
+        "typeAliasName": "UnwrappedType",
+        "substitutedTypeName": "TimeLog.CategoryEntity",
+        "substitutedMangledTypeName": "7TimeLog14CategoryEntityV"
+      },
+      {
+        "typeAliasName": "Specification",
+        "substitutedTypeName": "AppIntents.EmptyResolverSpecification<TimeLog.CategoryEntity>",
+        "substitutedMangledTypeName": "10AppIntents26EmptyResolverSpecificationVy7TimeLog14CategoryEntityVG"
+      }
+    ],
+    "properties": [
+      {
+        "label": "id",
+        "type": "Foundation.UUID",
+        "mangledTypeName": "n/a - deprecated",
+        "isStatic": "false",
+        "isComputed": "false",
+        "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+        "line": 11,
+        "valueKind": "Runtime"
+      },
+      {
+        "label": "name",
+        "type": "Swift.String",
+        "mangledTypeName": "n/a - deprecated",
+        "isStatic": "false",
+        "isComputed": "false",
+        "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+        "line": 12,
+        "valueKind": "Runtime"
+      },
+      {
+        "label": "colorHex",
+        "type": "Swift.String",
+        "mangledTypeName": "n/a - deprecated",
+        "isStatic": "false",
+        "isComputed": "false",
+        "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+        "line": 13,
+        "valueKind": "Runtime"
+      },
+      {
+        "label": "typeDisplayRepresentation",
+        "type": "AppIntents.TypeDisplayRepresentation",
+        "mangledTypeName": "n/a - deprecated",
+        "isStatic": "true",
+        "isComputed": "false",
+        "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+        "line": 8,
+        "valueKind": "RawLiteral",
+        "value": "分类"
+      },
+      {
+        "label": "defaultQuery",
+        "type": "TimeLog.CategoryEntityQuery",
+        "mangledTypeName": "n/a - deprecated",
+        "isStatic": "true",
+        "isComputed": "false",
+        "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+        "line": 9,
+        "valueKind": "InitCall",
+        "value": {
+          "type": "TimeLog.CategoryEntityQuery",
+          "arguments": []
+        }
+      },
+      {
+        "label": "displayRepresentation",
+        "type": "AppIntents.DisplayRepresentation",
+        "mangledTypeName": "n/a - deprecated",
+        "isStatic": "false",
+        "isComputed": "true",
+        "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+        "line": 15,
+        "valueKind": "InitCall",
+        "value": {
+          "type": "AppIntents.DisplayRepresentation",
+          "arguments": [
+            {
+              "label": "title",
+              "type": "Foundation.LocalizedStringResource",
+              "valueKind": "InterpolatedStringLiteral",
+              "value": {
+                "segments": [
+                  {
+                    "valueKind": "RawLiteral",
+                    "value": ""
+                  },
+                  {
+                    "valueKind": "Runtime"
+                  },
+                  {
+                    "valueKind": "RawLiteral",
+                    "value": ""
+                  }
+                ]
+              }
+            },
+            {
+              "label": "subtitle",
+              "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+              "valueKind": "NilLiteral"
+            },
+            {
+              "label": "image",
+              "type": "Swift.Optional<AppIntents.DisplayRepresentation.Image>",
+              "valueKind": "NilLiteral"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "typeName": "TimeLog.CategoryEntityQuery",
+    "mangledTypeName": "7TimeLog19CategoryEntityQueryV",
+    "kind": "struct",
+    "file": "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift",
+    "line": 26,
+    "conformances": [
+      "AppIntents.EntityQuery",
+      "AppIntents.DynamicOptionsProvider",
+      "AppIntents.PersistentlyIdentifiable",
+      "Swift.Sendable",
+      "AppIntents._SupportsAppDependencies",
+      "Swift.SendableMetatype",
+      "Swift.BitwiseCopyable"
+    ],
+    "allConformances": [
+      {
+        "protocolName": "AppIntents.EntityQuery",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.DynamicOptionsProvider",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents.PersistentlyIdentifiable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Swift.Sendable",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "AppIntents._SupportsAppDependencies",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Swift.SendableMetatype",
+        "conformanceDefiningModule": "TimeLog"
+      },
+      {
+        "protocolName": "Swift.BitwiseCopyable",
+        "conformanceDefiningModule": "TimeLog"
+      }
+    ],
+    "associatedTypeAliases": [
+      {
+        "typeAliasName": "Entity",
+        "substitutedTypeName": "TimeLog.CategoryEntity",
+        "substitutedMangledTypeName": "7TimeLog14CategoryEntityV"
+      },
+      {
+        "typeAliasName": "Result",
+        "substitutedTypeName": "Swift.Array<TimeLog.CategoryEntity>",
+        "substitutedMangledTypeName": "Say7TimeLog14CategoryEntityVG"
+      },
+      {
+        "typeAliasName": "Result",
+        "substitutedTypeName": "Swift.Array<TimeLog.CategoryEntity>",
+        "substitutedMangledTypeName": "Say7TimeLog14CategoryEntityVG"
+      },
+      {
+        "typeAliasName": "DefaultValue",
+        "substitutedTypeName": "TimeLog.CategoryEntity",
+        "substitutedMangledTypeName": "7TimeLog14CategoryEntityV"
+      }
+    ],
+    "properties": []
+  }
+]

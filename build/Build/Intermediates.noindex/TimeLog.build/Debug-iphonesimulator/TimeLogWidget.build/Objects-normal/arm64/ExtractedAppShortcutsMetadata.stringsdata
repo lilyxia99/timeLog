@@ -1,0 +1,32 @@
+{
+  "source" : "\/Users\/lilyxia99_mac_mini\/Documents\/Developer\/timeLog\/Shared\/Intents\/UpdateCurrentNoteIntent.swift",
+  "tables" : {
+    "AppShortcuts" : [
+      {
+        "appShortcutMetadata" : [
+          {
+            "actionIdentifier" : "UpdateCurrentNoteIntent",
+            "index" : 0,
+            "parameterDisplayRepresentations" : {
+
+            },
+            "parameterTypes" : {
+
+            },
+            "title" : "修改当前记录备注"
+          }
+        ],
+        "key" : "用 ${applicationName} 修改备注",
+        "location" : {
+          "startingColumn" : 0,
+          "startingLine" : 44
+        },
+        "values" : [
+          "用 ${applicationName} 修改备注",
+          "在 ${applicationName} 更新当前记录备注"
+        ]
+      }
+    ]
+  },
+  "version" : 2
+}

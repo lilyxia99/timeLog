@@ -1,0 +1,749 @@
+{
+  "" : {
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLog-primary.dia",
+    "emit-module-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLog-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLog-primary-emit-module.dia",
+    "pch" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLog-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLog-primary.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/TimeLogApp.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogApp~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Plan/PlanEditorForm.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEditorForm~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Plan/PlanOverlayView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanOverlayView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Plan/PlanTodoListView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanTodoListView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Plan/PlanView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/RootTabView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/RootTabView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/CategoryRowView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/ColorPickerGrid.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/ExportDocument.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ExportDocument~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/SettingsView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SettingsView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/SummaryReminderSettingsView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderSettingsView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/WebDAVBackupSection.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/WidgetStyleSettingsView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStyleSettingsView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Shared/BlockTrack.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockTrack~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Shared/CategoryChoicePicker.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryChoicePicker~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Shared/DailySummaryEditorRow.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Shared/MeasuredHeight.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MeasuredHeight~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Stats/DonutChart.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DonutChart~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Stats/StatsView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StatsView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/ConfirmOverwriteSheet.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/EntryEditSheet.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditSheet~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/EntryEditorCard.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/EntryEditorCard~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/TimelineGridView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineGridView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/TimelineListView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineListView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/TimelineView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/TimelineWeekView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/WeekStripView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WeekStripView~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Activity/TimeLogActivityAttributes.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeLogActivityAttributes~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/StartCategoryIntent.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StartCategoryIntent~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/StopTrackingIntent.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/StopTrackingIntent~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/ToggleWidgetPageIntent.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/UpdateCurrentNoteIntent.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Models/Category.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/Category~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Models/DailySummary.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Models/DefaultCategorySeed.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DefaultCategorySeed~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Models/PlanEntry.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanEntry~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Models/TimeEntry.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntry~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/AppGroup.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppGroup~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/AutomaticBackupService.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AutomaticBackupService~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/BackupExporter.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BackupExporter~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/BlockDrag.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/BlockDrag~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/CategoryOrdering.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/DailySummaryPreferences.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryPreferences~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/DayEntries.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayEntries~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/DayStats.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DayStats~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/GranularitySnapping.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GranularitySnapping~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/HourSegments.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/HourSegments~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/IntervalMath.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/IntervalMath~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/KeychainStore.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/KeychainStore~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/LabelStacking.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LabelStacking~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/LiveActivityPreferences.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LiveActivityPreferences~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/LogAssignment.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/LogAssignment~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/ModelContainerFactory.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ModelContainerFactory~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/MonthAverageStats.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/MonthAverageStats~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/PlanAssignment.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanAssignment~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/PlanCompletionService.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanCompletionService~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/PlanDurationStats.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanDurationStats~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/PlanLinking.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanLinking~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/PlanRecurrence.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PlanRecurrence~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/PopoverPlacement.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/PopoverPlacement~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/SummaryReminderService.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/SummaryReminderService~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/TimeEntryMerge.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntryMerge~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/TimeEntrySplit.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeEntrySplit~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/TimeFormatting.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimeFormatting~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/TrackingService.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/WebDAVClient.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/WidgetRefresher.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetRefresher~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/WidgetSnapshotStore.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetSnapshotStore~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/WidgetStylePreferences.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WidgetStylePreferences~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/XlsxWriter.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/XlsxWriter~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/UI/AppAppearance.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/AppAppearance~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/UI/ColorHex.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex~partial.swiftmodule"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/DerivedSources/GeneratedAssetSymbols.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.dia",
+    "index-unit-output-path" : "/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "llvm-bc" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftdeps",
+    "swiftmodule" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/GeneratedAssetSymbols~partial.swiftmodule"
+  }
+}

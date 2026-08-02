@@ -1,0 +1,14 @@
+apiVersion: ssu/v1
+nlu:
+  shortcuts:
+    bundleIdentifier: com.homarr.timelog.widget
+    intents:
+    - metadata:
+        name: UpdateCurrentNoteIntent_0
+        title: 修改当前记录备注
+      corpuses:
+        training: []
+    - metadata:
+        name: +negative
+      corpuses:
+        training: []

@@ -1,0 +1,58 @@
+{
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/CategoryRowView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryRowView.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/ColorPickerGrid.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorPickerGrid.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Shared/DailySummaryEditorRow.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummaryEditorRow.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/ConfirmOverwriteSheet.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ConfirmOverwriteSheet.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/CategoryEntity.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryEntity.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Models/DailySummary.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/DailySummary.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/CategoryOrdering.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/CategoryOrdering.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/UI/ColorHex.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ColorHex.swiftdeps"
+  }
+}

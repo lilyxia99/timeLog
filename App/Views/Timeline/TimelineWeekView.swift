@@ -4,9 +4,8 @@ import SwiftData
 struct TimelineWeekView: View {
     @Binding var selectedDay: Date
     @Query private var allEntries: [TimeEntry]
-    @State private var editingEntry: TimeEntry?
+    @State private var selectedEntryID: UUID?
 
-    private let hourHeight: CGFloat = 34
     private let labelWidth: CGFloat = 20
     private static let weekdayNames = ["一", "二", "三", "四", "五", "六", "日"]
 
@@ -19,33 +18,42 @@ struct TimelineWeekView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Day-chip header row (tappable to switch selected day)
-            HStack(spacing: 2) {
-                Color.clear.frame(width: labelWidth, height: 1)
-                ForEach(Array(weekDays.enumerated()), id: \.element) { index, dayDate in
-                    let isSelected = Calendar.current.isDate(dayDate, inSameDayAs: selectedDay)
-                    Button {
-                        selectedDay = dayDate
-                    } label: {
-                        Text("\(Self.weekdayNames[index]) \(Calendar.current.component(.day, from: dayDate))")
-                            .font(.system(size: 10, weight: isSelected ? .bold : .regular))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4)
-                            .background(isSelected ? Color.accentColor.opacity(0.25) : Color.clear)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 4)
-            .padding(.bottom, 2)
+        GeometryReader { geo in
+            let spacing: CGFloat = 2
+            let horizontalPadding: CGFloat = 4
+            let headerHeight: CGFloat = 28
+            let midnightHeight: CGFloat = 12
+            let gridHeight = max(96, geo.size.height - headerHeight - midnightHeight)
+            let hourHeight = gridHeight / 24
+            let columnWidth = max(
+                1,
+                (geo.size.width - horizontalPadding * 2 - labelWidth - spacing * 7) / 7
+            )
 
-            ScrollView {
-                HStack(alignment: .top, spacing: 2) {
-                    // Hour axis
+            VStack(spacing: 0) {
+                HStack(spacing: spacing) {
+                    Color.clear.frame(width: labelWidth, height: 1)
+                    ForEach(Array(weekDays.enumerated()), id: \.element) { index, dayDate in
+                        let isSelected = Calendar.current.isDate(dayDate, inSameDayAs: selectedDay)
+                        Button {
+                            selectedDay = dayDate
+                        } label: {
+                            Text("\(Self.weekdayNames[index]) \(Calendar.current.component(.day, from: dayDate))")
+                                .font(.system(size: 10, weight: isSelected ? .bold : .regular))
+                                .foregroundStyle(isSelected ? .white : .primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(width: columnWidth)
+                                .padding(.vertical, 4)
+                                .background(isSelected ? Color.accentColor : Color(.systemGray6))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(height: headerHeight)
+
+                HStack(alignment: .top, spacing: spacing) {
                     VStack(spacing: 0) {
                         ForEach(0..<24, id: \.self) { hour in
                             Text("\(hour)")
@@ -55,19 +63,49 @@ struct TimelineWeekView: View {
                         }
                     }
 
-                    ForEach(weekDays, id: \.self) { dayDate in
-                        dayColumn(for: dayDate)
+                    ForEach(Array(weekDays.enumerated()), id: \.element) { index, dayDate in
+                        dayColumn(
+                            for: dayDate,
+                            index: index,
+                            columnWidth: columnWidth,
+                            hourHeight: hourHeight
+                        )
+                        .frame(width: columnWidth)
                     }
                 }
-                .padding(.horizontal, 4)
+                .frame(height: gridHeight)
+
+                HStack(spacing: spacing) {
+                    Text("24")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                        .frame(width: labelWidth, alignment: .trailing)
+                    Divider()
+                }
+                .frame(height: midnightHeight)
+            }
+            .padding(.horizontal, horizontalPadding)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let selectedEntry = selectedEntry {
+                bottomEditor(for: selectedEntry)
             }
         }
-        .sheet(item: $editingEntry) { entry in
-            EntryEditSheet(entry: entry)
+        .onChange(of: selectedDay) {
+            selectedEntryID = nil
         }
     }
 
-    private func dayColumn(for dayDate: Date) -> some View {
+    private var selectedEntry: TimeEntry? {
+        allEntries.first { $0.id == selectedEntryID }
+    }
+
+    private func dayColumn(
+        for dayDate: Date,
+        index: Int,
+        columnWidth: CGFloat,
+        hourHeight: CGFloat
+    ) -> some View {
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 ForEach(0..<24, id: \.self) { _ in
@@ -79,40 +117,89 @@ struct TimelineWeekView: View {
             }
 
             ForEach(entries(for: dayDate)) { entry in
-                blockView(for: entry, day: dayDate)
+                blockView(for: entry, day: dayDate, hourHeight: hourHeight)
             }
+
         }
         .frame(maxWidth: .infinity)
         .frame(height: hourHeight * 24)
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .background(
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(Color.clear, lineWidth: 0)
+        )
     }
 
-    private func yOffset(forMinute minute: Int) -> CGFloat {
+    private func yOffset(forMinute minute: Int, hourHeight: CGFloat) -> CGFloat {
         CGFloat(minute) / 60 * hourHeight
     }
 
-    private func blockView(for entry: TimeEntry, day: Date) -> some View {
+    private func blockView(for entry: TimeEntry, day: Date, hourHeight: CGFloat) -> some View {
         let dayStart = Calendar.current.startOfDay(for: day)
         let startMin = max(0, Int(entry.startTs.timeIntervalSince(dayStart) / 60))
         let endMin = min(1440, Int((entry.endTs ?? .now).timeIntervalSince(dayStart) / 60))
-        let height = max(3, yOffset(forMinute: endMin) - yOffset(forMinute: startMin))
+        let height = max(
+            3,
+            yOffset(forMinute: endMin, hourHeight: hourHeight) -
+                yOffset(forMinute: startMin, hourHeight: hourHeight)
+        )
+        let duration = TimeFormatting.fmtDur(Double(max(0, endMin - startMin)) * 60_000)
+        let details = "\(entry.category?.name ?? "未分类")\n\(minuteToHHMM(startMin))–\(minuteToHHMM(endMin))\n\(duration)"
 
         return RoundedRectangle(cornerRadius: 2)
             .fill(Color(hex: entry.category?.colorHex ?? "#8B8F97"))
             .frame(height: height)
             .overlay(alignment: .topLeading) {
-                if height >= 10 {
-                    Text(entry.category?.name ?? "")
-                        .font(.system(size: 8, weight: .semibold))
+                if height >= 8 {
+                    Text(details)
+                        .font(.system(size: 7, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
-                        .lineLimit(1)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.65)
+                        .multilineTextAlignment(.leading)
                         .padding(.horizontal, 2)
                         .padding(.top, 1)
                 }
             }
-            .offset(y: yOffset(forMinute: startMin))
+            .offset(y: yOffset(forMinute: startMin, hourHeight: hourHeight))
             .frame(maxWidth: .infinity)
-            .onTapGesture { editingEntry = entry }
+            .onTapGesture {
+                selectedEntryID = selectedEntryID == entry.id ? nil : entry.id
+            }
+            .zIndex(selectedEntryID == entry.id ? 20 : 0)
+    }
+
+    private func minuteToHHMM(_ minute: Int) -> String {
+        if minute >= 1440 { return "24:00" }
+        return String(format: "%02d:%02d", max(0, minute) / 60, max(0, minute) % 60)
+    }
+
+    private func bottomEditor(for entry: TimeEntry) -> some View {
+        VStack(spacing: 8) {
+            Capsule()
+                .fill(Color(.tertiaryLabel))
+                .frame(width: 34, height: 4)
+
+            HStack {
+                Text(entry.category?.name ?? "未分类")
+                    .font(.caption.bold())
+                Spacer()
+                Button {
+                    selectedEntryID = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            EntryEditorCard(entry: entry) {
+                selectedEntryID = nil
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(.bar)
     }
 
     private func entries(for day: Date) -> [TimeEntry] {

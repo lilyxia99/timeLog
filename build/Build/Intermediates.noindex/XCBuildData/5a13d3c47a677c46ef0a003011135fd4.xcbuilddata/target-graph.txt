@@ -1,0 +1,4 @@
+Target dependency graph (2 targets)
+Target 'TimeLog' in project 'TimeLog'
+➜ Explicit dependency on target 'TimeLogWidget' in project 'TimeLog'
+Target 'TimeLogWidget' in project 'TimeLog' (no dependencies)

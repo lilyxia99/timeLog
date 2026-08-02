@@ -16,6 +16,8 @@ final class PlanEntry {
     var monthlyDay: Int     // 1…31
     var monthlyNth: Int     // 1…5, -1 = last
     var monthlyWeekday: Int // 1 = Monday … 7 = Sunday
+    @Relationship(deleteRule: .cascade, inverse: \PlanCompletion.plan)
+    var completions: [PlanCompletion] = []
 
     init(
         id: UUID = UUID(),
@@ -48,17 +50,38 @@ final class PlanEntry {
     }
 }
 
+/// Completion belongs to one calendar occurrence of a recurring plan. The
+/// plan keeps the shared title/category/time/repeat details; this model keeps
+/// checking one day from completing every other occurrence.
 @Model
-final class Memo {
+final class PlanCompletion {
     @Attribute(.unique) var id: UUID
+    var planID: UUID
+    var plan: PlanEntry?
     var date: Date
-    var text: String
-    var done: Bool
+    var dayKey: Int
+    /// Wall-clock moment the box was ticked, as opposed to `date`, which is the
+    /// occurrence day it belongs to. Drives "most recently completed first"
+    /// ordering. Optional so existing stores migrate without a version bump.
+    var completedAt: Date?
 
-    init(id: UUID = UUID(), date: Date, text: String = "", done: Bool = false) {
+    init(
+        id: UUID = UUID(),
+        plan: PlanEntry,
+        date: Date,
+        completedAt: Date? = .now,
+        calendar: Calendar = .current
+    ) {
         self.id = id
-        self.date = date
-        self.text = text
-        self.done = done
+        self.planID = plan.id
+        self.plan = plan
+        self.date = calendar.startOfDay(for: date)
+        self.dayKey = Self.dayKey(for: date, calendar: calendar)
+        self.completedAt = completedAt
+    }
+
+    static func dayKey(for date: Date, calendar: Calendar = .current) -> Int {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return (parts.year ?? 0) * 10_000 + (parts.month ?? 0) * 100 + (parts.day ?? 0)
     }
 }

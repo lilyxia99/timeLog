@@ -1,0 +1,51 @@
+{
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Settings/WebDAVBackupSection.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVBackupSection.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/TimelineView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineView.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/App/Views/Timeline/TimelineWeekView.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TimelineWeekView.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/ToggleWidgetPageIntent.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/ToggleWidgetPageIntent.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Intents/UpdateCurrentNoteIntent.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/UpdateCurrentNoteIntent.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/TrackingService.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/TrackingService.swiftdeps"
+  },
+  "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/Shared/Services/WebDAVClient.swift" : {
+    "const-values" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.swiftconstvalues",
+    "dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.d",
+    "diagnostics" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.dia",
+    "object" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.o",
+    "swift-dependencies" : "/Users/lilyxia99_mac_mini/Documents/Developer/timeLog/build/Build/Intermediates.noindex/TimeLog.build/Debug-iphonesimulator/TimeLog.build/Objects-normal/arm64/WebDAVClient.swiftdeps"
+  }
+}

@@ -1,39 +1,71 @@
 import ActivityKit
 import WidgetKit
 import SwiftUI
-import SwiftData
 
 struct TimeLogLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TimeLogActivityAttributes.self) { context in
             LiveActivityLockScreenView(state: context.state)
         } dynamicIsland: { context in
-            DynamicIsland {
+            guard LiveActivityPreferences.dynamicIslandEnabled() else {
+                // Dynamic Island suppressed; the lock-screen Live Activity stays.
+                return DynamicIsland {
+                    DynamicIslandExpandedRegion(.leading) { EmptyView() }
+                    DynamicIslandExpandedRegion(.trailing) { EmptyView() }
+                    DynamicIslandExpandedRegion(.bottom) { EmptyView() }
+                } compactLeading: { EmptyView() }
+                    compactTrailing: { EmptyView() }
+                    minimal: { EmptyView() }
+            }
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Circle().fill(Color(hex: context.state.categoryColorHex)).frame(width: 10, height: 10)
+                    HStack(spacing: 5) {
+                        Circle().fill(Color(hex: context.state.categoryColorHex)).frame(width: 10, height: 10)
+                        Text(context.state.categoryName)
+                            .font(.headline)
+                            .lineLimit(1)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(elapsedText(from: context.state.startTs))
-                        .monospacedDigit()
+                    HStack(spacing: 8) {
+                        Text(timerInterval: context.state.startTs...Date.distantFuture, countsDown: false)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                        // The bottom grid is categories only, so the note
+                        // affordance lives up here too.
+                        Link(destination: NoteShortcut.url()) {
+                            Image(systemName: "square.and.pencil")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .accessibilityLabel("记备注")
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     LiveActivityExpandedBottomView(state: context.state)
                 }
             } compactLeading: {
-                Circle().fill(Color(hex: context.state.categoryColorHex)).frame(width: 10, height: 10)
+                HStack(spacing: 4) {
+                    Circle().fill(Color(hex: context.state.categoryColorHex)).frame(width: 8, height: 8)
+                    Text(context.state.categoryName)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+                .frame(width: 42, alignment: .leading)
+                .clipped()
             } compactTrailing: {
-                Text(context.state.categoryName)
+                Text(timerInterval: context.state.startTs...Date.distantFuture, countsDown: false)
                     .font(.caption2)
+                    .monospacedDigit()
                     .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .frame(width: 42, alignment: .trailing)
             } minimal: {
                 Circle().fill(Color(hex: context.state.categoryColorHex))
             }
         }
     }
 
-    private func elapsedText(from start: Date) -> String {
-        TimeFormatting.fmtClock(Date.now.timeIntervalSince(start) * 1000)
-    }
 }
 
 struct LiveActivityLockScreenView: View {
@@ -41,16 +73,27 @@ struct LiveActivityLockScreenView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            HStack(spacing: 8) {
                 Circle().fill(Color(hex: state.categoryColorHex)).frame(width: 10, height: 10)
-                Text(state.categoryName).font(.headline)
-                Spacer()
-                Text(TimeFormatting.fmtClock(Date.now.timeIntervalSince(state.startTs) * 1000))
+                Text(state.categoryName).font(.headline).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(timerInterval: state.startTs...Date.distantFuture, countsDown: false)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                // Top-right, matching the home and lock screen widgets.
+                Link(destination: NoteShortcut.url()) {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .accessibilityLabel("记备注")
+            }
+            HStack(spacing: 4) {
+                Text("今剩")
+                Text(timerInterval: .now...(state.remainingEndTs ?? Date.now.addingTimeInterval(state.remainingMs / 1000)), countsDown: true)
                     .monospacedDigit()
             }
-            Text("今剩 \(TimeFormatting.fmtDur(state.remainingMs))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            .font(.caption)
+            .foregroundStyle(.secondary)
             LiveActivityExpandedBottomView(state: state)
         }
         .padding()
@@ -62,47 +105,45 @@ struct LiveActivityExpandedBottomView: View {
     let state: TimeLogActivityAttributes.ContentState
 
     private var categories: [(id: UUID, name: String, colorHex: String)] {
-        let container = ModelContainerFactory.makeShared()
-        let context = ModelContext(container)
-        let fetched = (try? context.fetch(FetchDescriptor<Category>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []
-        return fetched.map { ($0.id, $0.name, $0.colorHex) }
+        let all = WidgetSnapshotStore.load()?.categories ?? []
+        let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+        // Same category selection as the lock screen widget (follow-home or
+        // custom), so the lock screen notification stays consistent with it.
+        return WidgetStylePreferences.lockScreenIDs(allCategoryIDs: all.map(\.id))
+            .compactMap { byID[$0] }
+            .map { ($0.id, $0.name, $0.colorHex) }
     }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
+        // 3 columns for roomier tap targets (matches medium widget)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
             ForEach(categories, id: \.id) { category in
-                Button(intent: startIntent(for: category.id)) {
+                Button(intent: startIntent(for: category)) {
                     Text(category.name)
-                        .font(.caption2)
+                        .font(.caption)
                         .lineLimit(1)
-                        .padding(4)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity)
                         .background(category.id == state.categoryId ? Color(hex: category.colorHex) : Color(hex: category.colorHex).opacity(0.5))
                         .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 6)
+                            RoundedRectangle(cornerRadius: 8)
                                 .strokeBorder(.white, lineWidth: category.id == state.categoryId ? 2 : 0)
                         )
                 }
                 .buttonStyle(.plain)
             }
-            Button(intent: StopTrackingIntent()) {
-                Text("■ 停止")
-                    .font(.caption2)
-                    .padding(4)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.red)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-            }
-            .buttonStyle(.plain)
+            // Stop and 备注 deliberately do not live in this grid: it is for
+            // switching category only, so every cell means the same thing.
+            // 备注 sits in the header instead.
         }
     }
 
-    private func startIntent(for categoryId: UUID) -> StartCategoryIntent {
+    private func startIntent(for category: (id: UUID, name: String, colorHex: String)) -> StartCategoryIntent {
         var intent = StartCategoryIntent()
-        intent.categoryId = categoryId.uuidString
+        intent.category = CategoryEntity(id: category.id, name: category.name, colorHex: category.colorHex)
         return intent
     }
 }

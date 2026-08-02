@@ -6,5 +6,8 @@ struct TimeLogWidgetBundle: WidgetBundle {
     var body: some Widget {
         TimeLogHomeWidget()
         TimeLogLiveActivity()
+        TimeLogLockScreenWidget()
+        TimeLogWaterfallWidget()
+        TimeLogTodoWidget()
     }
 }

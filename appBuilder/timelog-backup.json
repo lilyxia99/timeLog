@@ -1,0 +1,4378 @@
+{
+  "categories": [
+    {
+      "id": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "name": "创作",
+      "colorHex": "#EF4136",
+      "sortOrder": 0
+    },
+    {
+      "id": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "name": "工事要务",
+      "colorHex": "#009AD6",
+      "sortOrder": 1
+    },
+    {
+      "id": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "name": "wellness",
+      "colorHex": "#45B97C",
+      "sortOrder": 2
+    },
+    {
+      "id": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "name": "生活起居",
+      "colorHex": "#F1B0AF",
+      "sortOrder": 3
+    },
+    {
+      "id": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "name": "研读学习",
+      "colorHex": "#FFC20E",
+      "sortOrder": 4
+    },
+    {
+      "id": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "name": "通勤",
+      "colorHex": "#A9B5BA",
+      "sortOrder": 5
+    },
+    {
+      "id": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "name": "玩手机",
+      "colorHex": "#EA65A6",
+      "sortOrder": 6
+    },
+    {
+      "id": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "name": "吃喝玩乐",
+      "colorHex": "#8352A1",
+      "sortOrder": 7
+    },
+    {
+      "id": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "name": "睡觉",
+      "colorHex": "#172A65",
+      "sortOrder": 8
+    },
+    {
+      "id": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "name": "狗🐶",
+      "colorHex": "#68531B",
+      "sortOrder": 9
+    },
+    {
+      "id": "95fbf60c-7035-4825-842b-3e13ec176936",
+      "name": "维护关系",
+      "colorHex": "#C8A2C8",
+      "sortOrder": 10
+    }
+  ],
+  "entries": [
+    {
+      "id": "a55cd171-4d85-4407-8d01-817651ed902c",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-06T12:00:00Z",
+      "endTs": "2026-07-06T21:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ed353d55-1853-4061-80ba-658d880ad1f5",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-06T21:30:00Z",
+      "endTs": "2026-07-06T22:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3623f569-44e6-416f-8bc7-806246661c06",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-06T22:00:00Z",
+      "endTs": "2026-07-06T23:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e4a85594-ef9f-445a-999b-0c64c9dc6595",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-06T23:00:00Z",
+      "endTs": "2026-07-07T00:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "62ba8d48-08ec-4ad3-9950-78e789825dde",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T00:00:00Z",
+      "endTs": "2026-07-07T01:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "18e3f62c-bce7-4790-a117-5a04f0fc0faf",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T01:00:00Z",
+      "endTs": "2026-07-07T03:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1c04b701-4719-43df-9b0d-4bd4ec33774a",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T03:00:00Z",
+      "endTs": "2026-07-07T04:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "41b46930-caf0-421c-a553-e243a93a1527",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T04:00:00Z",
+      "endTs": "2026-07-07T05:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e704b603-be0f-4218-a158-5730f6186d39",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T05:00:00Z",
+      "endTs": "2026-07-07T07:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2bfffafe-0505-4156-8c01-26cbf965f14f",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T07:00:00Z",
+      "endTs": "2026-07-07T08:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "eba67c57-f0d5-4c87-916e-259774cd5e41",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T08:00:00Z",
+      "endTs": "2026-07-07T10:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d0d951c8-7076-427f-977c-a23d6fb6b7fd",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T10:10:00Z",
+      "endTs": "2026-07-07T10:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "584e0a26-bbad-40be-82e6-41bdd8cc7f58",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T10:40:00Z",
+      "endTs": "2026-07-07T11:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "771c5e9e-9d11-48d1-9781-b96af6e814d5",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T11:00:00Z",
+      "endTs": "2026-07-07T12:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "86f39805-61e0-4fc6-978e-91600b5baa10",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T12:00:00Z",
+      "endTs": "2026-07-07T21:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7fa473f6-4434-409d-8032-0487f3d65a8a",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T21:00:00Z",
+      "endTs": "2026-07-07T21:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "abc951a1-6347-4a49-85da-619bf48eef44",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T21:30:00Z",
+      "endTs": "2026-07-07T22:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5ecd411e-412e-4d9f-a38f-77325cb9050c",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T22:00:00Z",
+      "endTs": "2026-07-07T22:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "be73e66b-f90c-4de7-b5df-19801e651170",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T22:30:00Z",
+      "endTs": "2026-07-07T23:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a7e37f48-52e2-4266-bf22-1bb0943a1819",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-07T23:30:00Z",
+      "endTs": "2026-07-08T00:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a63eeef3-70c2-4f23-8a6a-50f4cacb3d22",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T00:00:00Z",
+      "endTs": "2026-07-08T01:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d6fe0ee9-f0a0-41a6-ac6b-a356744ff293",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T01:00:00Z",
+      "endTs": "2026-07-08T02:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3cc57972-b05c-4544-a3a2-1888851615ed",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T02:00:00Z",
+      "endTs": "2026-07-08T02:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c394b772-ba74-4717-aa57-15aeb4e0eb6f",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T02:55:00Z",
+      "endTs": "2026-07-08T03:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "761cdb44-93fb-42d3-8837-fe10e9adadd4",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T03:10:00Z",
+      "endTs": "2026-07-08T03:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "54783dc1-98fb-4bc0-843e-08b40057be01",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T03:40:00Z",
+      "endTs": "2026-07-08T04:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a7d1bfd8-272c-4d90-94f5-e6e23210472c",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T04:30:00Z",
+      "endTs": "2026-07-08T05:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "24f48cd9-dc46-4df8-9f15-cd1fecafa9e6",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T05:30:00Z",
+      "endTs": "2026-07-08T09:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2cb5e7d8-f507-4210-9702-0b9d08b94dcf",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T09:00:00Z",
+      "endTs": "2026-07-08T09:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f6707fb8-6f66-4df4-8820-ebcd025ab528",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T09:30:00Z",
+      "endTs": "2026-07-08T10:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d6ceda79-dbf3-430e-a418-91dc2a5c4e5a",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T10:00:00Z",
+      "endTs": "2026-07-08T10:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "cf137751-19f3-4164-9e41-83c54bce86fa",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T10:55:00Z",
+      "endTs": "2026-07-08T11:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "96663ea8-3868-4982-96d4-93b0d424b7a7",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T11:15:00Z",
+      "endTs": "2026-07-08T11:56:00Z",
+      "notes": "看ncfdd"
+    },
+    {
+      "id": "bc2cd6f2-9502-463c-821c-f07c5b6db163",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T11:56:00Z",
+      "endTs": "2026-07-08T12:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "173a4390-ed69-4405-aeb9-ee28494ab631",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T12:00:00Z",
+      "endTs": "2026-07-08T13:32:00Z",
+      "notes": "ncfdd会议"
+    },
+    {
+      "id": "ac7467c1-53b4-415e-a104-41e1d2fb7097",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T13:32:00Z",
+      "endTs": "2026-07-08T13:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "eafa79af-a2f5-40a3-b578-af00c0004d61",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T13:40:00Z",
+      "endTs": "2026-07-08T13:48:00Z",
+      "notes": ""
+    },
+    {
+      "id": "05c7a898-13cc-44bf-b853-36cb8cb27cb5",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T13:48:00Z",
+      "endTs": "2026-07-08T14:08:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4846999e-33c9-4a9c-8dd4-ecf3650282be",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T14:08:00Z",
+      "endTs": "2026-07-08T14:09:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d1a4c83e-8d5d-47e1-a1f8-2f54e4870185",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T14:09:00Z",
+      "endTs": "2026-07-08T14:14:00Z",
+      "notes": "总睡不着……"
+    },
+    {
+      "id": "4e63e4de-c0af-4cf2-a7ca-eb58bd6ee076",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T14:14:00Z",
+      "endTs": "2026-07-08T14:17:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9e00494a-890a-4c3d-84ff-bb1f1f663a8d",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T14:17:00Z",
+      "endTs": "2026-07-08T14:22:00Z",
+      "notes": ""
+    },
+    {
+      "id": "34ca5bec-c7b8-4870-a089-90f5fdfda674",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T14:22:00Z",
+      "endTs": "2026-07-08T18:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "55aea5d2-a4be-4264-8814-8e94d401e6f0",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T18:30:00Z",
+      "endTs": "2026-07-08T18:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "adba7213-32c9-4fad-9ad6-9330b6303947",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T18:30:00Z",
+      "endTs": "2026-07-08T19:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ce4dc91a-18ec-482e-8732-a8d5ea90c997",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T19:00:00Z",
+      "endTs": "2026-07-08T19:01:00Z",
+      "notes": "回笼觉"
+    },
+    {
+      "id": "bb013c59-be25-4488-9feb-5150eb86d28b",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T19:01:00Z",
+      "endTs": "2026-07-08T20:58:00Z",
+      "notes": "好困好困………"
+    },
+    {
+      "id": "4700a6a1-f465-4252-8703-02cb1a5524df",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T20:58:00Z",
+      "endTs": "2026-07-08T21:05:00Z",
+      "notes": "给app写了建议，在这里面写感想感觉很不错但这个交互太难受了"
+    },
+    {
+      "id": "3aee2bc0-2027-478c-9bf4-7eec1e1ce687",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:05:00Z",
+      "endTs": "2026-07-08T21:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6edef20b-e3da-4f21-97e7-e1ce1c3d34bb",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:15:00Z",
+      "endTs": "2026-07-08T21:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e769dfce-ecfd-4cc3-9953-18f39be1eafd",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:18:00Z",
+      "endTs": "2026-07-08T21:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "269281bf-c99f-4046-b595-7e9420366371",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:29:00Z",
+      "endTs": "2026-07-08T21:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d2ddc6b0-fe91-4839-867f-4da4e6c8ce61",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:35:00Z",
+      "endTs": "2026-07-08T21:46:00Z",
+      "notes": ""
+    },
+    {
+      "id": "b61bc1a6-74c6-4d22-981e-e9b3cb4d34dc",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:46:00Z",
+      "endTs": "2026-07-08T21:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3cfd2732-68d3-44c7-a63e-889b698eb8a5",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:55:00Z",
+      "endTs": "2026-07-08T21:57:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a05fa49d-ecc0-4728-9f67-f549479800a8",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T21:57:00Z",
+      "endTs": "2026-07-08T22:12:00Z",
+      "notes": "换了身衣服去深井"
+    },
+    {
+      "id": "afdc798d-e287-42d2-a305-14ca59ed267f",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T22:12:00Z",
+      "endTs": "2026-07-08T23:21:00Z",
+      "notes": "去往深井"
+    },
+    {
+      "id": "3b98d873-1a5e-42cb-91a3-5d861e8cac71",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T23:21:00Z",
+      "endTs": "2026-07-08T23:24:00Z",
+      "notes": ""
+    },
+    {
+      "id": "431c4a40-82fd-42f0-8345-07386d391567",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-08T23:24:00Z",
+      "endTs": "2026-07-09T00:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ea57b8a9-77ef-4ee6-9ab5-9589ecf50df2",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T00:15:00Z",
+      "endTs": "2026-07-09T00:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2e16a274-c3e4-43de-bb1f-dc3e40270ff8",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T00:25:00Z",
+      "endTs": "2026-07-09T01:06:00Z",
+      "notes": "和思培吃饭"
+    },
+    {
+      "id": "967eada8-5d46-49f5-8bf9-98a9bde35e74",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T01:06:00Z",
+      "endTs": "2026-07-09T01:27:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c06b23a8-8af8-4afb-9cf2-5e7a1d89546b",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T01:27:00Z",
+      "endTs": "2026-07-09T01:46:00Z",
+      "notes": "看新造空间的展览，王超和他老婆"
+    },
+    {
+      "id": "20340a3e-170c-4082-89cf-c724865c5dff",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T01:46:00Z",
+      "endTs": "2026-07-09T02:21:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4525f7f3-7f79-4df5-ab0e-761d9306f6ba",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T02:21:00Z",
+      "endTs": "2026-07-09T02:57:00Z",
+      "notes": "逛了一下镜花园"
+    },
+    {
+      "id": "e4452724-e6e1-42dd-8b83-e1c7e378b935",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T02:57:00Z",
+      "endTs": "2026-07-09T03:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9fa3f772-85bd-421f-a5b1-a70662d85bf8",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T03:30:00Z",
+      "endTs": "2026-07-09T03:48:00Z",
+      "notes": ""
+    },
+    {
+      "id": "145637c4-1ed7-46be-8c02-f32df85b9ad9",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T03:48:00Z",
+      "endTs": "2026-07-09T03:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d40bd8cd-75dc-46f0-baf2-9c41ded8c8d0",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T03:50:00Z",
+      "endTs": "2026-07-09T04:52:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f583f227-186e-4da5-a4ee-fc1cceb2a6d9",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T04:52:00Z",
+      "endTs": "2026-07-09T05:38:00Z",
+      "notes": ""
+    },
+    {
+      "id": "daf96bfa-c0ae-423c-9faf-6c41421b74b3",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T05:38:00Z",
+      "endTs": "2026-07-09T07:12:00Z",
+      "notes": "查看要购买什么树莓派"
+    },
+    {
+      "id": "1693e1c4-6695-4a46-adce-1943b9b57d6e",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T07:12:00Z",
+      "endTs": "2026-07-09T07:17:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8e8b6541-3923-4f36-a899-65b8af695696",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T07:17:00Z",
+      "endTs": "2026-07-09T07:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "bb5a6912-b5d1-4454-b5f2-3efa239a2737",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T07:32:00Z",
+      "endTs": "2026-07-09T07:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3804544a-3549-42f4-9ec6-56cedd88e484",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T07:40:00Z",
+      "endTs": "2026-07-09T07:48:00Z",
+      "notes": ""
+    },
+    {
+      "id": "87f80d3d-cb57-43f0-b509-a28cb6e77f62",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T07:48:00Z",
+      "endTs": "2026-07-09T07:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "50d3b9d8-fb4e-40a7-a5f8-12eaccc123cd",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T07:55:00Z",
+      "endTs": "2026-07-09T11:39:00Z",
+      "notes": "和之前一起玩桌游的小哥吃了饭又玩了心灵感应和群星21。小哥感觉性格很好， enfp真的是不错的性格，但是就有点太普通了。"
+    },
+    {
+      "id": "05b6e309-0fe8-4147-9457-db3b95752474",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T11:39:00Z",
+      "endTs": "2026-07-09T11:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "544078a4-a5ea-4ce0-bd9d-070eb3e4c9a0",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T11:55:00Z",
+      "endTs": "2026-07-09T12:02:00Z",
+      "notes": ""
+    },
+    {
+      "id": "dd2f0b78-4a04-4fee-883b-cf78330b2dd1",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T12:02:00Z",
+      "endTs": "2026-07-09T12:11:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c11e55ec-4612-4fb2-8abe-0e37678ab6ca",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T12:11:00Z",
+      "endTs": "2026-07-09T12:35:00Z",
+      "notes": "又在看mbti"
+    },
+    {
+      "id": "acb05e2f-bc8f-46c7-be7d-26958689d87c",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T12:35:00Z",
+      "endTs": "2026-07-09T12:38:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a95cb0ec-0b70-4ffd-a660-abea14f67fda",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T12:38:00Z",
+      "endTs": "2026-07-09T12:56:00Z",
+      "notes": "虽然定了时但是还是把闹钟按掉了😂"
+    },
+    {
+      "id": "772fbf4f-9796-4e88-9c3f-e36bfcaf314f",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T12:56:00Z",
+      "endTs": "2026-07-09T21:07:00Z",
+      "notes": "好像梦见了类似的见面场景。我梦见我和一个大汉见面后，我在日记本里写下我对他的感受，然后他一下子对我嘤嘤嘤个不停地，然后还牵我的手。可能我想要的就是这种吧！"
+    },
+    {
+      "id": "c5d3351b-7642-40b0-9653-1934b4d1aff0",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T21:07:00Z",
+      "endTs": "2026-07-09T21:30:00Z",
+      "notes": "还是会忍不住想看MBTI"
+    },
+    {
+      "id": "9707ad78-5107-4781-bd6f-28eec89dc0db",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T21:30:00Z",
+      "endTs": "2026-07-09T21:43:00Z",
+      "notes": "换衣服"
+    },
+    {
+      "id": "32c1ea69-2162-47cc-b467-34973b124641",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T21:43:00Z",
+      "endTs": "2026-07-09T22:47:00Z",
+      "notes": ""
+    },
+    {
+      "id": "27c65c06-59d3-493d-a922-4312cb83fc02",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-09T22:47:00Z",
+      "endTs": "2026-07-10T00:10:00Z",
+      "notes": "正反打开会"
+    },
+    {
+      "id": "e7f22616-3496-4ef0-bc4e-744b70390f37",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T00:10:00Z",
+      "endTs": "2026-07-10T01:10:00Z",
+      "notes": "开去恒宝广场"
+    },
+    {
+      "id": "c0c52d7e-737c-4579-a399-c1debd7aedb3",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T01:10:00Z",
+      "endTs": "2026-07-10T02:08:00Z",
+      "notes": "吃了丽的面馆和双皮奶，买了一碗椰子冻。"
+    },
+    {
+      "id": "60b21318-1790-4fb0-858b-b3b2beee3e62",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T02:08:00Z",
+      "endTs": "2026-07-10T02:43:00Z",
+      "notes": "开去广东美术馆"
+    },
+    {
+      "id": "d2360df2-49d9-46d0-8616-f73dc0c248c4",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T02:43:00Z",
+      "endTs": "2026-07-10T05:59:00Z",
+      "notes": "广东美术馆，感觉我要很多非常有趣的东西，都比较温存和中规中矩，都是自然啊美啊这些的，没有任何激进的东西"
+    },
+    {
+      "id": "8b2e1605-f4b8-4ef7-a302-eb119ed7856c",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T05:59:00Z",
+      "endTs": "2026-07-10T09:05:00Z",
+      "notes": "好累，送eno和泽宇回家。\n感觉已经丧失了那种对eno的神秘感和兴奋感了。甚至有点丧失了对社交的兴趣。好累，感觉好多事要做，感觉这些男的好无聊。"
+    },
+    {
+      "id": "adce4a3f-9698-4291-bf20-786b27322662",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T09:05:00Z",
+      "endTs": "2026-07-10T09:22:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e7690f52-c73c-4f96-b112-0755a17ec98f",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T09:22:00Z",
+      "endTs": "2026-07-10T13:15:00Z",
+      "notes": "看萨古鲁的视频，很多书里已经看到过的重复的内容"
+    },
+    {
+      "id": "c77edba6-34e4-4ca5-9f02-2e6e6618a917",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T13:15:00Z",
+      "endTs": "2026-07-10T19:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0cfd8d0e-35c9-4c46-beeb-72039338a7ae",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-10T19:29:00Z",
+      "endTs": "2026-07-11T00:45:00Z",
+      "notes": "我靠，ai救我狗命。不是ai我这个直播课整个浪费了！但是以后还是要好好规划不要重蹈这样的覆辙"
+    },
+    {
+      "id": "70cc5ef8-9199-47b2-901b-498493434bbd",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T00:45:00Z",
+      "endTs": "2026-07-11T00:51:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f2a96e03-929e-4f3c-99f8-d8399016c83c",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T00:51:00Z",
+      "endTs": "2026-07-11T00:56:00Z",
+      "notes": ""
+    },
+    {
+      "id": "eed17cb7-769e-495d-a83e-4aaf43a84f43",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T00:56:00Z",
+      "endTs": "2026-07-11T01:04:00Z",
+      "notes": "完全不记得看了啥"
+    },
+    {
+      "id": "a11a35c5-93e8-486d-9bc5-3cd9f240695d",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T01:04:00Z",
+      "endTs": "2026-07-11T01:13:00Z",
+      "notes": "德国领事馆预约"
+    },
+    {
+      "id": "9ace0274-220a-42cc-848c-1be9be6fc919",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": "783add5c-674a-4fd6-9aae-a41687a3724c",
+      "startTs": "2026-07-11T01:13:00Z",
+      "endTs": "2026-07-11T01:33:00Z",
+      "notes": "买去亚特兰大机票"
+    },
+    {
+      "id": "fdc04826-5447-44cf-b662-1223bb8fd06c",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T01:33:00Z",
+      "endTs": "2026-07-11T01:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "97d76b8d-aafb-4260-8e61-b08ee44ffe24",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T01:40:00Z",
+      "endTs": "2026-07-11T01:59:00Z",
+      "notes": "订亚特兰大的住宿和机票，重新安排了时间预约。看了一下学校conference的邮件"
+    },
+    {
+      "id": "0975b01d-5f20-40f1-b69d-a1807411ca3d",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T01:59:00Z",
+      "endTs": "2026-07-11T02:10:00Z",
+      "notes": "卧槽我看了啥啊"
+    },
+    {
+      "id": "de56c9e4-0f4a-421f-b429-06ec644da6b7",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T02:10:00Z",
+      "endTs": "2026-07-11T02:22:00Z",
+      "notes": "吃了一下换了衣服。看来换衣服10分钟起步"
+    },
+    {
+      "id": "9187d671-9d18-4912-8abd-f50da733f074",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T02:22:00Z",
+      "endTs": "2026-07-11T02:34:00Z",
+      "notes": "走去签注机，顺便吃饭。想想要给jonathan家什么礼物。感觉还是多带点好"
+    },
+    {
+      "id": "bb850aca-23b1-464d-bba4-e709f9f815be",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T02:34:00Z",
+      "endTs": "2026-07-11T02:45:00Z",
+      "notes": "在做记录，顺便想给jonathan家买什么好。已经给他们一个搅拌棒了要不盘子送他们一个？一会儿去便利店可以看看小学生喜欢什么东西"
+    },
+    {
+      "id": "adeaaaf5-8583-4433-a29e-3a457982f545",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T02:45:00Z",
+      "endTs": "2026-07-11T03:07:00Z",
+      "notes": "吃饭，挺咸的\n吃得很饱啊"
+    },
+    {
+      "id": "3d0986d7-c7b4-4be4-90e6-225f84b06303",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T03:07:00Z",
+      "endTs": "2026-07-11T03:10:00Z",
+      "notes": "路过文具店纠结了好久要买什么东西送给邻居家的小朋友玩。现在想来感觉还是应该买那个豹子汪汪的。但又觉得其实是有点太贵了hhhh\n买了东西，然后又搞了签注，现在走回家"
+    },
+    {
+      "id": "801afe43-1cbb-41e3-93b5-286d23f8549e",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T03:10:00Z",
+      "endTs": "2026-07-11T03:33:00Z",
+      "notes": "文具店买东西"
+    },
+    {
+      "id": "161892b0-7984-4632-b0e3-df68df8bc377",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T03:33:00Z",
+      "endTs": "2026-07-11T03:42:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8fd4cc63-e381-44db-a378-d1bdf9fc1c97",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T03:42:00Z",
+      "endTs": "2026-07-11T03:49:00Z",
+      "notes": "签注机"
+    },
+    {
+      "id": "93887d97-4562-4887-b856-05b38aea0197",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T03:49:00Z",
+      "endTs": "2026-07-11T03:57:00Z",
+      "notes": ""
+    },
+    {
+      "id": "b23f9d71-2d44-430f-b47d-073e48d4af39",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T03:57:00Z",
+      "endTs": "2026-07-11T04:18:00Z",
+      "notes": "回到家"
+    },
+    {
+      "id": "66e68ebe-522b-4e83-8f95-d2e251a678a2",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T04:18:00Z",
+      "endTs": "2026-07-11T04:37:00Z",
+      "notes": ""
+    },
+    {
+      "id": "63ef4fe0-f4a3-4afb-91af-8d686e2f554b",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T04:37:00Z",
+      "endTs": "2026-07-11T04:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "aaa7c2ff-e6e2-4f2f-a2cd-321da1bf68a3",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T04:59:00Z",
+      "endTs": "2026-07-11T05:53:00Z",
+      "notes": "收拾了东西，尝试了一下纳物app"
+    },
+    {
+      "id": "21f97d0c-2c6a-40af-8fd1-4013052ee29f",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T05:53:00Z",
+      "endTs": "2026-07-11T06:23:00Z",
+      "notes": "两个箱子都称了重，这个新买的箱子太好用了！又便宜又好用，不枉我挑了那么久"
+    },
+    {
+      "id": "19362724-ed45-42d3-9df7-a890208ae43a",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T06:23:00Z",
+      "endTs": "2026-07-11T06:42:00Z",
+      "notes": "吃了百香果研究了一会儿ios小组件。感觉用别人的轮子总有一种不爽的感觉？还是希望那种我想要啥都可以要的感觉！"
+    },
+    {
+      "id": "38f6fa23-05ed-4098-9265-f00db8de2b40",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T06:42:00Z",
+      "endTs": "2026-07-11T12:52:00Z",
+      "notes": "一直在算分成模型……以后还是不能和f人一起工作！"
+    },
+    {
+      "id": "6b5aeeb5-0319-4a9b-80a3-60f085b37630",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T12:52:00Z",
+      "endTs": "2026-07-11T19:41:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3fee30ba-dced-4823-a2e0-94250ab3842c",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T19:41:00Z",
+      "endTs": "2026-07-11T20:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8d2988d7-5cac-4c2c-a52a-b59ae5f4efe0",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T20:00:00Z",
+      "endTs": "2026-07-11T21:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a16df59c-70ac-47ec-9443-169223f1b804",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T21:30:00Z",
+      "endTs": "2026-07-11T23:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f88724a9-cebd-43f1-adba-37f260c5a132",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T23:00:00Z",
+      "endTs": "2026-07-11T23:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "91314dbe-7f16-497a-bc36-a4501349df3b",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T23:50:00Z",
+      "endTs": "2026-07-11T23:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7efd95ea-f9c5-46fd-b6a7-4655081547bf",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-11T23:50:00Z",
+      "endTs": "2026-07-12T03:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3ef043bf-232c-4359-bda9-7afe6dc1ef87",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T03:15:00Z",
+      "endTs": "2026-07-12T03:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "446af4ff-ee17-43f8-ba4c-c60e32f74586",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T03:35:00Z",
+      "endTs": "2026-07-12T06:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "34ca9947-e7c4-46f4-b712-dfa6b9079ec4",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T06:04:00Z",
+      "endTs": "2026-07-12T06:13:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1bfdad2a-fd4f-4401-afd7-ee0d273eac76",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T06:13:00Z",
+      "endTs": "2026-07-12T07:27:00Z",
+      "notes": "和家人一起烧烤，我在阳台烤羊肉，羊肉很嫩"
+    },
+    {
+      "id": "6660bbe6-513e-4ac8-951f-dd03da9139a0",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T07:27:00Z",
+      "endTs": "2026-07-12T07:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6db37f4f-b4e9-4167-b9fe-ade0bb5e78a9",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T07:30:00Z",
+      "endTs": "2026-07-12T07:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "87193c67-aa43-46f2-8f6a-afb5a752caf4",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T07:50:00Z",
+      "endTs": "2026-07-12T07:52:00Z",
+      "notes": ""
+    },
+    {
+      "id": "952be486-d741-4ff8-80ca-546c70554fba",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T07:52:00Z",
+      "endTs": "2026-07-12T08:32:00Z",
+      "notes": "在看啥啊卧槽，好像在看摩登家庭"
+    },
+    {
+      "id": "c6cb30dc-ad06-4566-a339-21a5029c515d",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T08:32:00Z",
+      "endTs": "2026-07-12T11:01:00Z",
+      "notes": "收拾行李"
+    },
+    {
+      "id": "e598708b-271a-40f7-91fc-46041d0f4fd5",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T11:01:00Z",
+      "endTs": "2026-07-12T11:41:00Z",
+      "notes": "看争洛阳！服了，能看40分钟啊！就是很想要再看看争洛阳。说不定看看三国志好过"
+    },
+    {
+      "id": "cfa448ad-c494-4a29-9e74-d4eeefbc11a9",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T11:41:00Z",
+      "endTs": "2026-07-12T12:08:00Z",
+      "notes": ""
+    },
+    {
+      "id": "aad2e87e-b271-40d5-8685-a2949fdb0e12",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T12:08:00Z",
+      "endTs": "2026-07-12T12:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "069f58c6-a3b1-4112-9b29-56059ed6cb58",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T12:20:00Z",
+      "endTs": "2026-07-12T12:47:00Z",
+      "notes": ""
+    },
+    {
+      "id": "bea920af-4e8c-4e4b-b111-298849dc0230",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T12:47:00Z",
+      "endTs": "2026-07-12T14:00:00Z",
+      "notes": "在做tmd荣格八维，又在看mbti"
+    },
+    {
+      "id": "f69326fd-c803-4cc3-9c5d-57136d896743",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T14:00:00Z",
+      "endTs": "2026-07-12T20:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0267fc1b-62b0-4ca6-8d92-933bca59d57b",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T20:20:00Z",
+      "endTs": "2026-07-12T20:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6bd95af1-d509-4327-ad13-679713be56d5",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T20:50:00Z",
+      "endTs": "2026-07-12T21:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ca8d1d20-b407-4172-9d9b-6622f1eb2938",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T21:18:00Z",
+      "endTs": "2026-07-12T21:33:00Z",
+      "notes": ""
+    },
+    {
+      "id": "aac5657d-c292-4e1e-a3ab-87c3c5ceb87a",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T21:33:00Z",
+      "endTs": "2026-07-12T21:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ae0370fd-050f-4c20-9a46-83fc64a0bc43",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T21:45:00Z",
+      "endTs": "2026-07-12T22:10:00Z",
+      "notes": "和爸妈吃早茶，聊了三国话题。爸对历史记得很牢啊"
+    },
+    {
+      "id": "fc8bd565-dd50-470e-8b64-f1818fb218b3",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T22:10:00Z",
+      "endTs": "2026-07-12T22:14:00Z",
+      "notes": ""
+    },
+    {
+      "id": "294b5a99-4957-40cf-b127-709f021279f1",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-12T22:14:00Z",
+      "endTs": "2026-07-13T00:40:00Z",
+      "notes": "爸真的是没什么感情。要和爸相处好就只能屏蔽所有感情。\n可以用我的方式规训我爸。\n他训人的方式总是也带着他的情绪，并不是没有情绪的。\n不过后来他还是服软了哈哈哈"
+    },
+    {
+      "id": "4f754c22-d663-4d3a-ae8e-cddfda066e44",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T00:40:00Z",
+      "endTs": "2026-07-13T00:56:00Z",
+      "notes": ""
+    },
+    {
+      "id": "58467110-1be5-464e-8d7e-022ba51121eb",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T00:56:00Z",
+      "endTs": "2026-07-13T01:39:00Z",
+      "notes": "看三国mbti，喜欢看三国！\n感觉已经用完了今天的小红书screen time了"
+    },
+    {
+      "id": "4b23d1ba-ec5f-4f41-9168-ff32bba147f7",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T01:39:00Z",
+      "endTs": "2026-07-13T01:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "80a93ce4-8acd-4e27-afc1-bc03f75d8e58",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T01:55:00Z",
+      "endTs": "2026-07-13T01:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "43f92011-fd39-4472-971c-dce3749c728d",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T01:59:00Z",
+      "endTs": "2026-07-13T02:52:00Z",
+      "notes": "吃了烧腊饭"
+    },
+    {
+      "id": "deada820-58e7-4193-970a-69478599cef8",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T02:52:00Z",
+      "endTs": "2026-07-13T03:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3c774db7-b893-408a-a74c-1674c984f2c8",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T03:40:00Z",
+      "endTs": "2026-07-13T06:10:00Z",
+      "notes": "看八仙，好看！"
+    },
+    {
+      "id": "d54883ac-7eb7-4316-9629-f9d9bfa4cec3",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T06:10:00Z",
+      "endTs": "2026-07-13T06:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f7d0620b-0dc4-460b-b86a-396fedb31206",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T06:45:00Z",
+      "endTs": "2026-07-13T07:00:00Z",
+      "notes": "处理了邮件"
+    },
+    {
+      "id": "69f24943-7129-4fd8-9f3e-4cc9ee9538af",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T07:00:00Z",
+      "endTs": "2026-07-13T08:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f3ef9990-8ffe-4cb6-b31d-395ccf1e163f",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T08:05:00Z",
+      "endTs": "2026-07-13T09:30:00Z",
+      "notes": "看窦靖童。感觉有时候不想面对一些事情就看歌手\n\n好像还玩了一下 monage，很好玩！转换视角的游戏"
+    },
+    {
+      "id": "f246eadc-3cd5-49f4-ae69-87ba1f02f432",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T09:30:00Z",
+      "endTs": "2026-07-13T09:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "97a146c4-f9f5-426c-9651-21dd71e410ea",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T09:45:00Z",
+      "endTs": "2026-07-13T10:40:00Z",
+      "notes": "在那儿焦虑 riiff 的事情吧…我真服了能焦虑这么久。确实很难管住我这个脑子，一旦头脑开始暴走很难保持距离"
+    },
+    {
+      "id": "00aca9c5-830f-486e-ba88-bbf8e369b0ea",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T10:40:00Z",
+      "endTs": "2026-07-13T10:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4441c69d-e5f3-4e68-82c2-3143683065e6",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T10:55:00Z",
+      "endTs": "2026-07-13T12:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0180aa67-2f8b-4c99-a7ae-29ecf890bc2f",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T12:00:00Z",
+      "endTs": "2026-07-13T12:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5e6b4dd6-6242-4cbe-bced-56f30ae5e4da",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T12:20:00Z",
+      "endTs": "2026-07-13T12:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "bc38afdb-e0d6-4b6e-99f7-b9ef91cc0db4",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T12:35:00Z",
+      "endTs": "2026-07-13T13:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9574741f-8ffe-496c-8a81-361bc3f23315",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T13:00:00Z",
+      "endTs": "2026-07-13T17:11:00Z",
+      "notes": "热🥵 不太习惯国内的酒店被子这么厚啊！"
+    },
+    {
+      "id": "f77e3ed7-75e5-420d-87bd-00260c8bcdcd",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T17:11:00Z",
+      "endTs": "2026-07-13T19:55:00Z",
+      "notes": "坐车的时候有点blame司机的意思，感觉有点让我的情绪carried away了\n\n夏颐萱也是小朋友啊，脾气来得快去得也快。现在因为我愿意听她的音乐就和我套近乎了。"
+    },
+    {
+      "id": "2846f880-b8c4-4409-970c-e6c62e34baca",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T19:55:00Z",
+      "endTs": "2026-07-13T20:18:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "732be071-b884-4ca8-8db2-3b96be550bea",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T20:18:00Z",
+      "endTs": "2026-07-13T20:43:00Z",
+      "notes": "登机前再玩手机，好像在看八仙小红书？"
+    },
+    {
+      "id": "23d6a3f5-96c8-4786-b8da-0277637c87e5",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T20:43:00Z",
+      "endTs": "2026-07-13T21:30:00Z",
+      "notes": "因为下雨飞机延迟了很久起飞。希望换乘不会太晚\n哦我的天，9 点就要登机，这换乘哪里来得及\n\n以后还是能直飞亚特兰大尽量直飞亚特兰大吧！这遭老罪的\n\n唉但我们那嘎达也没什么好直飞的选项\n尴尬，尴尬！"
+    },
+    {
+      "id": "3eef90ee-3f0c-4810-8147-deb99186a858",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T21:30:00Z",
+      "endTs": "2026-07-13T22:30:00Z",
+      "notes": "起飞前赶紧存了很多八仙的图，但是感觉应该抓紧时间生成一些 mbti 小人的"
+    },
+    {
+      "id": "54c6bcc0-fdae-4506-a926-3db766fdd7fe",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T22:30:00Z",
+      "endTs": "2026-07-13T23:00:00Z",
+      "notes": "飞机起飞啦"
+    },
+    {
+      "id": "09468b2e-a268-4983-b545-8b9283dd3b51",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-13T23:00:00Z",
+      "endTs": "2026-07-14T00:00:00Z",
+      "notes": "delta 飞机上吃了鸡饭"
+    },
+    {
+      "id": "0c56c7cb-bac5-48cf-a03b-8e6f4b771aa3",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T00:00:00Z",
+      "endTs": "2026-07-14T04:00:00Z",
+      "notes": "在飞机上睡觉做了弥天大梦…梦见我收拾超级乱糟糟的课室，然后我竟然带了胸贴忘记穿衣服，结果被很多男的看到，很难为情。有点搞笑，这难不成是拍写真后遗症？"
+    },
+    {
+      "id": "4a023e1b-37f7-42c5-82d6-a932db0aba67",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T04:00:00Z",
+      "endTs": "2026-07-14T05:00:00Z",
+      "notes": "delta 飞机中途居然有一个 twisted pizza 可以吃！我知道和国内披萨的区别了——就是奶味儿重很多。感觉是鲜奶"
+    },
+    {
+      "id": "5d65d62d-2fe6-4bcb-83fa-b8b10290028a",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T05:00:00Z",
+      "endTs": "2026-07-14T06:00:00Z",
+      "notes": "有点睡不着了，起来问问空姐我的飞机延误了还能赶上不，她说可以免费改签的因为是他们延误。也是高校，我 checkin 的时候 delta 的工作人员可能都不知道飞机会要延误。这估计是非常 last minute 的一个事儿，因为我看我的机票还写的是正常的时间"
+    },
+    {
+      "id": "626c0d22-c781-437f-9c84-2ca0b735a9e8",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T06:00:00Z",
+      "endTs": "2026-07-14T06:10:00Z",
+      "notes": "三国志真不错，写得超级干练，没有废话。好像个 t 人文章"
+    },
+    {
+      "id": "eb93369c-e277-419f-81f9-9add34d4066e",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T06:10:00Z",
+      "endTs": "2026-07-14T06:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a1fc24fd-ad86-42f5-b4df-20b40908c1d8",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T06:25:00Z",
+      "endTs": "2026-07-14T06:40:00Z",
+      "notes": "感觉看自己的记录好开心啊，我的语气好可爱。或者说我扮演的这个角色的语气很可爱？不知道。萨古鲁这样的方式也是有一点点精分的感觉😂 或者我的头脑说话方式很可爱吧！"
+    },
+    {
+      "id": "6dc06739-4325-46a1-bd72-cacea9f57f3c",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T06:40:00Z",
+      "endTs": "2026-07-14T07:20:00Z",
+      "notes": "尝试睡但说实话已经睡不着了"
+    },
+    {
+      "id": "6e7de043-3325-4938-9fec-506fd546e80f",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "startTs": "2026-07-14T07:20:00Z",
+      "endTs": "2026-07-14T07:45:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "acb7d2e8-8c17-4a82-a169-5392332d66e2",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T07:45:00Z",
+      "endTs": "2026-07-14T08:02:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9069e344-1f1a-4fea-a774-1166e199cc35",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T08:02:00Z",
+      "endTs": "2026-07-14T08:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5fc69b7b-4f8e-4f47-854a-8ac1eab71bf4",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T08:10:00Z",
+      "endTs": "2026-07-14T10:44:00Z",
+      "notes": "看拯救计划，石头太萌萌了！啊啊啊 好喜欢外星生物。这可真是比三体里的三体人友善多了\n看完了《拯救计划》 这也太可爱了点。石头是 esfp 吗太可爱了\n主角应该是 infp？哈哈哈 但是也有点 entp 的感觉\n\n没想到结局这么可爱啊啊\n\n主角没对象没狗居然还得被嘲讽…好惨😂"
+    },
+    {
+      "id": "3272f4bc-1bf2-4e04-90cb-96cec0b5f96a",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T10:44:00Z",
+      "endTs": "2026-07-14T11:13:00Z",
+      "notes": "在看自己的行程以及做记录。没想到只剩下 56 分就要降落了\n说起来可能可以每次看手机之前做个计划，到底要看什么？哈哈哈"
+    },
+    {
+      "id": "c2f3f28a-a9dc-416a-bdf4-1194f0234d54",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T11:13:00Z",
+      "endTs": "2026-07-14T11:25:00Z",
+      "notes": "看会儿三国志\n\n看了一会儿渤海小史写的前言，能感受到他的热情啊"
+    },
+    {
+      "id": "69356d05-5093-4696-8f49-2b311e1b578d",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T11:25:00Z",
+      "endTs": "2026-07-14T12:31:00Z",
+      "notes": "太好了！时差直接换回来了！"
+    },
+    {
+      "id": "09faa38d-c8a2-4ea5-94e8-e536639ab5af",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T12:31:00Z",
+      "endTs": "2026-07-14T14:30:00Z",
+      "notes": "我服了差点就误机了！ delta 太无良了。以后在美国坐飞机必须买延误险…"
+    },
+    {
+      "id": "c867b21a-a7bc-4ab8-ba5c-ec397da828c6",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T14:30:00Z",
+      "endTs": "2026-07-14T15:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "17eb688c-1ecd-4dd3-9f0b-8c428a56f160",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T15:05:00Z",
+      "endTs": "2026-07-14T15:05:00Z",
+      "notes": "我服了差点就误机了！ delta 太无良了"
+    },
+    {
+      "id": "08dd4697-7c89-4268-aab4-a7d1259d3d43",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T15:05:00Z",
+      "endTs": "2026-07-14T15:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d4183000-25fa-4eca-aecb-e37bd19f7ce4",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T15:32:00Z",
+      "endTs": "2026-07-14T15:36:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7b4752da-8ace-4b18-8a37-294455cb74ed",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T15:36:00Z",
+      "endTs": "2026-07-14T15:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "25eb8c2f-6a5d-4004-b17f-1151915fe4d4",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T15:55:00Z",
+      "endTs": "2026-07-14T21:45:00Z",
+      "notes": "果然不应该直接在股东群里发这个消息！把小河惹毛了\n现在想来，这种意愿的不对等确实是会让人有点退却？\n\n不过感觉这一遭之后我们俩的信任程度应该都降低了不少，不如说我本来也没有很信任小河，只是小河意识到了我的意愿也没有很高。"
+    },
+    {
+      "id": "8da8fb59-4be2-4a05-874f-5e95749e084c",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-14T21:45:00Z",
+      "endTs": "2026-07-15T00:16:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3dd9115c-e2af-4369-90dd-8f31a0e239e2",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T00:16:00Z",
+      "endTs": "2026-07-15T01:26:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f0993b6f-ecc9-4f00-9ed2-d9d0652a4729",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T01:26:00Z",
+      "endTs": "2026-07-15T07:15:00Z",
+      "notes": "香巴维2香巴维"
+    },
+    {
+      "id": "ddf3139a-ef84-424a-9769-833b3bee9a4b",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T07:15:00Z",
+      "endTs": "2026-07-15T07:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0fcd97b0-1bd0-4759-a55c-30552726a5f6",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-15T07:45:00Z",
+      "endTs": "2026-07-15T08:25:00Z",
+      "notes": "香巴维香巴维香巴维香巴维"
+    },
+    {
+      "id": "3d7e72f6-99d3-464c-bf8e-3023337c285c",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T08:25:00Z",
+      "endTs": "2026-07-15T08:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e786914f-0950-4d62-addc-95cded6eb80d",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T08:30:00Z",
+      "endTs": "2026-07-15T09:30:00Z",
+      "notes": "遛狗，和邻居聊天, 我们这个neighbourhood关系很好真不错"
+    },
+    {
+      "id": "2796f1b5-b14f-46ea-bd7f-432dd4f29e4c",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T09:30:00Z",
+      "endTs": "2026-07-15T09:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "df535c45-a5cb-43b9-88a5-c5079dd7ff76",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T09:40:00Z",
+      "endTs": "2026-07-15T09:57:00Z",
+      "notes": ""
+    },
+    {
+      "id": "64b8f421-6ed4-4067-af4d-7797411e0727",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T09:57:00Z",
+      "endTs": "2026-07-15T10:48:00Z",
+      "notes": "洗澡，吃饭"
+    },
+    {
+      "id": "8f3acb5c-9912-44c6-b535-262279964f1b",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T10:48:00Z",
+      "endTs": "2026-07-15T13:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "b8730de5-072d-4b46-b471-f6e18b850721",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": "33c6d80b-8178-4da7-a860-7c2281d807f2",
+      "startTs": "2026-07-15T13:00:00Z",
+      "endTs": "2026-07-15T14:25:00Z",
+      "notes": "Unpack 我的 行李unpack"
+    },
+    {
+      "id": "55730b67-d0e1-4e56-a119-16de4593e25f",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T14:25:00Z",
+      "endTs": "2026-07-15T14:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "baacc63d-e787-450e-ac9c-8a583e4b2a81",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": "3aecf8f7-c556-46d2-a0b0-782dee485906",
+      "startTs": "2026-07-15T14:55:00Z",
+      "endTs": "2026-07-15T16:15:00Z",
+      "notes": "发 riiff"
+    },
+    {
+      "id": "a3678830-d3b7-4185-acf7-1f0b278be31d",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T16:15:00Z",
+      "endTs": "2026-07-15T16:42:00Z",
+      "notes": ""
+    },
+    {
+      "id": "fae1a0f6-d3ca-4489-9425-803cf9730c8e",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T16:42:00Z",
+      "endTs": "2026-07-15T17:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8889627b-b7c9-4004-9529-7b3327963abf",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T17:00:00Z",
+      "endTs": "2026-07-15T18:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "47a22350-1331-4e0a-8e57-1689955df688",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "startTs": "2026-07-15T18:00:00Z",
+      "endTs": "2026-07-15T18:25:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "285dd01d-109c-415c-a2b5-ffdf91aab515",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T18:25:00Z",
+      "endTs": "2026-07-15T18:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "98cd7c0a-eb36-4a1d-91d2-9f80e736a75d",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T18:50:00Z",
+      "endTs": "2026-07-15T19:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3f00fd57-ad58-4e7e-963a-d1d5c0021d07",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T19:15:00Z",
+      "endTs": "2026-07-15T20:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4241bece-d7ba-4594-8e91-b3d4c8d234ff",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T20:05:00Z",
+      "endTs": "2026-07-15T20:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d3b54b76-94e7-4cfa-8196-7351a686c51a",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T20:25:00Z",
+      "endTs": "2026-07-15T20:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "fc62b158-0095-4f04-9a92-e25047fed534",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T20:40:00Z",
+      "endTs": "2026-07-15T20:41:00Z",
+      "notes": ""
+    },
+    {
+      "id": "b853b6cf-9d61-4aeb-b982-129471487910",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T20:41:00Z",
+      "endTs": "2026-07-15T20:41:00Z",
+      "notes": ""
+    },
+    {
+      "id": "64cf32ad-907f-4585-805e-39da7d8c8931",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T20:41:00Z",
+      "endTs": "2026-07-15T22:34:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1fcb2f2a-c351-4fcd-b7d3-f76eb65029c8",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T22:34:00Z",
+      "endTs": "2026-07-15T23:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8c9a56fc-6d20-4634-aa4e-1a89aa3b5990",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": "3aecf8f7-c556-46d2-a0b0-782dee485906",
+      "startTs": "2026-07-15T23:00:00Z",
+      "endTs": "2026-07-15T23:15:00Z",
+      "notes": "发 riiff"
+    },
+    {
+      "id": "cfb96630-daa0-43f3-b85a-d9d2bc8461e7",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T23:15:00Z",
+      "endTs": "2026-07-15T23:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d113faed-ce5e-49b7-befc-833778180ae3",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T23:40:00Z",
+      "endTs": "2026-07-15T23:43:00Z",
+      "notes": ""
+    },
+    {
+      "id": "64158616-9f9d-49c2-a096-e56b5c5236b1",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T23:43:00Z",
+      "endTs": "2026-07-15T23:56:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e927bbf0-0223-4f2e-8b4b-3628f3e188c6",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-15T23:56:00Z",
+      "endTs": "2026-07-16T00:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "438a3f81-5c45-4efa-b214-89ec71956259",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T00:00:00Z",
+      "endTs": "2026-07-16T06:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "967acbe8-4c76-4e37-ae1a-fa0a66030ba6",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T06:35:00Z",
+      "endTs": "2026-07-16T06:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "b65b7fe6-332a-4d76-bfb1-6fb619683f62",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T06:59:00Z",
+      "endTs": "2026-07-16T07:33:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ea1c2bcb-b750-4d0f-bdb8-49f60ac4bb2e",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T07:33:00Z",
+      "endTs": "2026-07-16T07:39:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6d253ee0-a9e4-46ff-bdff-b73cabf3f96e",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T07:39:00Z",
+      "endTs": "2026-07-16T07:48:00Z",
+      "notes": ""
+    },
+    {
+      "id": "cee8ae79-d367-4714-9266-5e0548cc11a4",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-16T07:48:00Z",
+      "endTs": "2026-07-16T08:11:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "cbf4b60b-2654-481d-b30d-fa3f6c04167b",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:11:00Z",
+      "endTs": "2026-07-16T08:12:00Z",
+      "notes": ""
+    },
+    {
+      "id": "09af9535-cb26-4a18-ae66-50e24083668c",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:12:00Z",
+      "endTs": "2026-07-16T08:12:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6e985b55-3965-47a7-980f-fe2e112401f2",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:12:00Z",
+      "endTs": "2026-07-16T08:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "45370041-556c-4d11-b3f4-89b26f26a55f",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:30:00Z",
+      "endTs": "2026-07-16T08:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "65c7e5b0-d291-40b3-98f7-367e5ca2d1a3",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:30:00Z",
+      "endTs": "2026-07-16T08:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "be9ea6ad-2cf4-4073-942a-5743259f75c1",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:35:00Z",
+      "endTs": "2026-07-16T08:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "47a70e70-6374-4451-9a32-ab64f501ca5d",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T08:45:00Z",
+      "endTs": "2026-07-16T09:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4ea05e02-7771-49cf-adba-86d276efcc73",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T09:00:00Z",
+      "endTs": "2026-07-16T10:00:00Z",
+      "notes": "和老爸咨询"
+    },
+    {
+      "id": "d30568db-598d-4b2c-ad19-8f87e61871e6",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T10:00:00Z",
+      "endTs": "2026-07-16T10:23:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5db74ec0-41f5-4da9-afe0-024e93c70df5",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T10:23:00Z",
+      "endTs": "2026-07-16T11:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e7e68113-baf2-461c-b617-7f59a1db0102",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T11:00:00Z",
+      "endTs": "2026-07-16T13:41:00Z",
+      "notes": "正反打开会"
+    },
+    {
+      "id": "0ef068e8-b30c-4163-919b-d9d1e1172671",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T13:41:00Z",
+      "endTs": "2026-07-16T13:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c60ff6de-fd13-4e39-8ae4-19c7f09c9cf7",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T13:59:00Z",
+      "endTs": "2026-07-16T16:00:00Z",
+      "notes": "在收拾东西\n不知道为什么超级困，找了很久todo list app, 但是没有找到比to do list更完美的 app，毕竟它的交互体验是最好的\n\n以后还是中午做做香巴维吧把自己弄醒一点"
+    },
+    {
+      "id": "105afdee-3cfa-41cc-b47f-d0a6a8efb8c6",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T16:00:00Z",
+      "endTs": "2026-07-16T16:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9749e720-23aa-44e4-a04b-828c61de07cd",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T16:10:00Z",
+      "endTs": "2026-07-16T17:00:00Z",
+      "notes": "和 jana 喝茶，jana居然用咖啡机做茶，有种暴殄天物的感觉。jana原来也是一个艺术家啊，真的有在实践自己的创作呢。"
+    },
+    {
+      "id": "1fcea83c-595f-4db2-86b3-d0ec8821e570",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T17:00:00Z",
+      "endTs": "2026-07-16T17:44:00Z",
+      "notes": ""
+    },
+    {
+      "id": "405ace0a-000f-4025-a444-9ebe638c7de8",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T17:44:00Z",
+      "endTs": "2026-07-16T18:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ac5cca20-99aa-4908-9690-75d054f994a3",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T18:30:00Z",
+      "endTs": "2026-07-16T18:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3b890ef9-c026-4ed3-ada3-59fe044a0c66",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T18:50:00Z",
+      "endTs": "2026-07-16T18:53:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f073d0a9-f535-4cd0-8b04-447a50d9fb02",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T18:53:00Z",
+      "endTs": "2026-07-16T19:57:00Z",
+      "notes": "修改植得"
+    },
+    {
+      "id": "4ceac25b-6aca-4fb1-8e0b-9b774197a235",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T19:57:00Z",
+      "endTs": "2026-07-16T20:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5e4bd894-5f88-478b-bfc6-6cdc0398c35a",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T20:00:00Z",
+      "endTs": "2026-07-16T20:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "62528367-8202-4231-b4a9-a08f52130ffb",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T20:25:00Z",
+      "endTs": "2026-07-16T20:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d5cb0c75-ecdc-4a54-959b-8865aad39686",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T20:25:00Z",
+      "endTs": "2026-07-16T21:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "415a27f1-fb07-4837-8685-7c5ba4c20e5a",
+      "categoryId": "0be49125-17b2-41e8-8634-5bee823aa071",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T21:00:00Z",
+      "endTs": "2026-07-16T21:22:00Z",
+      "notes": ""
+    },
+    {
+      "id": "580208e1-6172-4223-867f-68b58e67d221",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T21:22:00Z",
+      "endTs": "2026-07-16T21:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3615110e-8252-4aa2-aa0f-190ad1115d95",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T21:29:00Z",
+      "endTs": "2026-07-16T21:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "baad4d79-eb6c-40d4-85a1-53cd2b150763",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "startTs": "2026-07-16T21:59:00Z",
+      "endTs": "2026-07-16T22:21:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "37a3ebd3-c0c3-4573-84c7-e4564a878a6a",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:21:00Z",
+      "endTs": "2026-07-16T22:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "473b7090-c7b6-4654-9e52-18e4a436f441",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:25:00Z",
+      "endTs": "2026-07-16T22:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "177eebb5-7ea8-42a8-a20f-62ccf73746e2",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:29:00Z",
+      "endTs": "2026-07-16T22:30:00Z",
+      "notes": "kimi3 看起来很厉害的样子"
+    },
+    {
+      "id": "89fe405f-a2b8-486e-bc06-d390895420d3",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:30:00Z",
+      "endTs": "2026-07-16T22:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6d467c1d-bc38-4c2d-8072-a8abacc0c664",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:40:00Z",
+      "endTs": "2026-07-16T22:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4d3987f8-fe14-474e-b66a-e2a455a00e81",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:45:00Z",
+      "endTs": "2026-07-16T22:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "77217fca-2d74-4069-ac5f-4c865c7f839f",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:50:00Z",
+      "endTs": "2026-07-16T22:52:00Z",
+      "notes": "kimi3 看起来很厉害的样子"
+    },
+    {
+      "id": "24a4c136-f846-4d34-b2b9-c6841e56dc9f",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T22:52:00Z",
+      "endTs": "2026-07-16T23:26:00Z",
+      "notes": "在 temu 选购商品"
+    },
+    {
+      "id": "539c6be4-62a6-4a9e-a7ad-c4c837fe8145",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-16T23:26:00Z",
+      "endTs": "2026-07-17T06:10:00Z",
+      "notes": "梦见一个电视剧，\n梦见有一家餐馆，有很好吃的活鳗拌饭 还有个很好吃的是什么！我忘了…好像是什么鱼\n梦见了一个电影，是一个来自广东的片子把两个东北人骗去和他一起躺平。色调是灰色，土色和金色"
+    },
+    {
+      "id": "2c7bc0ba-2f03-4c92-8c96-49459d009f58",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T06:10:00Z",
+      "endTs": "2026-07-17T06:45:00Z",
+      "notes": "半梦半醒"
+    },
+    {
+      "id": "3b6e8a51-9388-4dd8-bf05-b26d4bd5c160",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T06:45:00Z",
+      "endTs": "2026-07-17T07:17:00Z",
+      "notes": "不知道在看什么，好像和彭浩旻聊了一会儿天。彭浩旻做的ai mv效果太好了！不愧是他啊，向他学习"
+    },
+    {
+      "id": "8afb9420-e9ea-4f07-ab78-1431cd825090",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T07:17:00Z",
+      "endTs": "2026-07-17T07:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8763c000-5d29-4338-aa9c-8e049bfdd166",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T07:25:00Z",
+      "endTs": "2026-07-17T08:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1dbbfa82-63e9-454d-91ab-6a6b2a3b89b2",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "54dae8d3-bd01-45ce-93f6-7847e8a30b63",
+      "startTs": "2026-07-17T08:00:00Z",
+      "endTs": "2026-07-17T08:25:00Z",
+      "notes": "运动-跳绳"
+    },
+    {
+      "id": "551729e3-632a-4fff-b190-8a1f88f6e779",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T08:25:00Z",
+      "endTs": "2026-07-17T08:45:00Z",
+      "notes": "洗澡"
+    },
+    {
+      "id": "3da64811-4365-4a57-9c91-b38f226d42b9",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-17T08:45:00Z",
+      "endTs": "2026-07-17T09:09:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "bad9e588-55ef-4111-98b4-b5033e94fb54",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T09:09:00Z",
+      "endTs": "2026-07-17T09:16:00Z",
+      "notes": ""
+    },
+    {
+      "id": "289c3e81-a32e-4eb8-8a98-02a2c6306862",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T09:16:00Z",
+      "endTs": "2026-07-17T09:19:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ed518afd-86c4-43f4-8c1b-48b75c433381",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T09:19:00Z",
+      "endTs": "2026-07-17T09:24:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d12d8c99-a661-4ab8-be8e-a7824522b195",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T09:24:00Z",
+      "endTs": "2026-07-17T09:31:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8476a115-573b-48b3-a22e-8e0e6f768b8e",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T09:31:00Z",
+      "endTs": "2026-07-17T11:02:00Z",
+      "notes": "Claude design做app"
+    },
+    {
+      "id": "67350ad0-fe76-4b4c-9f90-272be8fb5d15",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T11:02:00Z",
+      "endTs": "2026-07-17T11:07:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8aaff8d4-7134-47cd-bc4e-d0999ad5cc4e",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T11:07:00Z",
+      "endTs": "2026-07-17T11:29:00Z",
+      "notes": "看了一下徐师傅"
+    },
+    {
+      "id": "08082264-1471-4130-9dae-f69698ec65d6",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T11:29:00Z",
+      "endTs": "2026-07-17T11:58:00Z",
+      "notes": ""
+    },
+    {
+      "id": "cddc0ad2-f9a2-4298-babf-4d9d9c359413",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T11:58:00Z",
+      "endTs": "2026-07-17T12:14:00Z",
+      "notes": "看看微信公众号，看看八仙的评论"
+    },
+    {
+      "id": "6d5fb9bd-2ff1-4baa-a098-b705c3ee5a0f",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T12:14:00Z",
+      "endTs": "2026-07-17T13:39:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0131766a-19b5-42a1-857c-ef8828915ba3",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T13:39:00Z",
+      "endTs": "2026-07-17T13:39:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1510f7b3-6ba0-41bc-a253-c595aa740714",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T13:39:00Z",
+      "endTs": "2026-07-17T13:56:00Z",
+      "notes": ""
+    },
+    {
+      "id": "75a184ab-3ac4-4959-89ef-3ee2959cd977",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T13:56:00Z",
+      "endTs": "2026-07-17T14:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c0efcbcc-4668-43cb-963d-69bf7c5ce1a7",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T14:10:00Z",
+      "endTs": "2026-07-17T14:28:00Z",
+      "notes": ""
+    },
+    {
+      "id": "05aff35e-ee11-487a-a390-caf35d119b80",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T14:28:00Z",
+      "endTs": "2026-07-17T14:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a4ce0e1f-e3d9-4832-8816-7383013d9611",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T14:40:00Z",
+      "endTs": "2026-07-17T14:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "88cd7aef-8574-4037-b1e4-8ef4e958c625",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T14:55:00Z",
+      "endTs": "2026-07-17T14:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f56e75ff-7f4b-47de-a3ea-c560646bba03",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T14:59:00Z",
+      "endTs": "2026-07-17T15:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a5fc542b-4051-4545-b5e7-b2f97a5503a1",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T15:00:00Z",
+      "endTs": "2026-07-17T15:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "481bdde1-620f-4281-a0ca-a9afa7a8b885",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T15:05:00Z",
+      "endTs": "2026-07-17T15:07:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6d1ed431-6e66-4efa-bd68-487a2106b71a",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T15:07:00Z",
+      "endTs": "2026-07-17T15:15:00Z",
+      "notes": "看了一会儿影视飓风的视频"
+    },
+    {
+      "id": "ed6be6aa-dcfd-41a1-9234-91bcc152870e",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T15:15:00Z",
+      "endTs": "2026-07-17T15:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "97bc22bf-c419-4b6d-a448-f0a3ff78c8ab",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T15:25:00Z",
+      "endTs": "2026-07-17T15:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e33ff7f0-3196-4fe6-b482-17d08290db1a",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T15:29:00Z",
+      "endTs": "2026-07-17T16:37:00Z",
+      "notes": "回邮件用 ai 做东西"
+    },
+    {
+      "id": "0c41996c-21ef-43a7-ab53-b315cf9fa003",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T16:37:00Z",
+      "endTs": "2026-07-17T16:57:00Z",
+      "notes": ""
+    },
+    {
+      "id": "68ca7aa4-8acd-4f1d-a061-d7ebcbd49849",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T16:57:00Z",
+      "endTs": "2026-07-17T16:58:00Z",
+      "notes": ""
+    },
+    {
+      "id": "fef33c3e-01e1-4942-97cc-f2a910ef7d42",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T16:58:00Z",
+      "endTs": "2026-07-17T17:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "68a0c633-7f2b-4775-9c64-77f1e67d26fa",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T17:25:00Z",
+      "endTs": "2026-07-17T17:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7fc1adfb-1c3a-4ad7-b8ee-6509efc2c0a8",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T17:35:00Z",
+      "endTs": "2026-07-17T17:39:00Z",
+      "notes": ""
+    },
+    {
+      "id": "46861a6f-0901-48f5-a3f1-b8f7bab1501d",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "startTs": "2026-07-17T17:39:00Z",
+      "endTs": "2026-07-17T18:00:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "0ff67cc3-74f7-4876-aa53-632d8ef608e5",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T18:00:00Z",
+      "endTs": "2026-07-17T18:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c3da8371-a855-44db-a6b3-a6a2b8a1c97a",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T18:25:00Z",
+      "endTs": "2026-07-17T18:52:00Z",
+      "notes": ""
+    },
+    {
+      "id": "42d843af-117f-4326-a309-de8dc5d3c9fd",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T18:52:00Z",
+      "endTs": "2026-07-17T19:11:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3498ab3b-6e69-4190-9832-9f66b4078342",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T19:11:00Z",
+      "endTs": "2026-07-17T19:11:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7f0ac6da-21d3-42f8-a2f0-1e39ed6079a7",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T19:11:00Z",
+      "endTs": "2026-07-17T19:58:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2a30b729-3810-405b-9a0a-f4e88c99fb7f",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T19:58:00Z",
+      "endTs": "2026-07-17T20:31:00Z",
+      "notes": ""
+    },
+    {
+      "id": "f75b0885-ef30-4788-a610-7cb800f8dcc1",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T20:31:00Z",
+      "endTs": "2026-07-17T20:48:00Z",
+      "notes": ""
+    },
+    {
+      "id": "fc14eaaf-32a2-4d98-babf-ecf4fb7fa6f0",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T20:48:00Z",
+      "endTs": "2026-07-17T20:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7e256f4d-238b-4372-acc2-fb47f90b404e",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T20:55:00Z",
+      "endTs": "2026-07-17T22:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6c77d89d-0a16-46a1-9178-47b62e6d36bd",
+      "categoryId": "43e81aeb-0873-4ffa-be93-b6279ac2f1a4",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T22:29:00Z",
+      "endTs": "2026-07-17T23:21:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6248b693-c377-4539-8002-0d06c5fa6758",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-17T23:21:00Z",
+      "endTs": "2026-07-18T07:34:00Z",
+      "notes": ""
+    },
+    {
+      "id": "80bb3176-7e9f-4a3e-b2c6-5787e63d797d",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T07:34:00Z",
+      "endTs": "2026-07-18T08:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "61a76e5f-cec2-4b33-b302-9ce8ab2410a6",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T08:05:00Z",
+      "endTs": "2026-07-18T08:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "80e6e0ff-2091-4de7-b4d4-eabfce3e2e9b",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T08:15:00Z",
+      "endTs": "2026-07-18T08:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9d37bdb7-16d7-4133-8e3e-9b4b0535e946",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T08:20:00Z",
+      "endTs": "2026-07-18T08:28:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3f81925e-166c-48ce-83a8-462504cbf5f2",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T08:28:00Z",
+      "endTs": "2026-07-18T08:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d6da5c3e-22a1-4c5b-b72b-acc501ebd652",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T08:32:00Z",
+      "endTs": "2026-07-18T08:36:00Z",
+      "notes": ""
+    },
+    {
+      "id": "bac76aab-c118-44df-b3ba-a65c780ec15c",
+      "categoryId": "95fbf60c-7035-4825-842b-3e13ec176936",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T08:36:00Z",
+      "endTs": "2026-07-18T11:49:00Z",
+      "notes": "触目开会"
+    },
+    {
+      "id": "fe0e391f-12a2-4b47-883e-f756084a5a40",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T11:49:00Z",
+      "endTs": "2026-07-18T12:42:00Z",
+      "notes": "定了票"
+    },
+    {
+      "id": "093433f2-655a-4349-af04-3be2292e2bb1",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T12:42:00Z",
+      "endTs": "2026-07-18T13:11:00Z",
+      "notes": "看八仙啊"
+    },
+    {
+      "id": "34fb377a-9836-4935-a81c-18e1475bda07",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-18T13:11:00Z",
+      "endTs": "2026-07-18T13:29:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "330832d6-edb2-4026-a4f4-8efda1a463ec",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T13:29:00Z",
+      "endTs": "2026-07-18T13:31:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9657c54e-ee44-4b9e-9fd3-02ff72bfc597",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T13:31:00Z",
+      "endTs": "2026-07-18T13:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9b0e06e8-292a-43d6-92e0-1d31848c96b6",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T13:40:00Z",
+      "endTs": "2026-07-18T13:50:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3646c248-e751-467c-a490-7eacceda760e",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T13:50:00Z",
+      "endTs": "2026-07-18T13:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "899b2fa8-2225-4062-9b1e-d4cda2fc60c8",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T13:55:00Z",
+      "endTs": "2026-07-18T14:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "38e0be41-b934-460c-906e-bfdd69e9b4c8",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T14:05:00Z",
+      "endTs": "2026-07-18T14:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e7cc0b88-7324-451c-b86d-40a00393d241",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T14:10:00Z",
+      "endTs": "2026-07-18T14:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "45991dfc-4061-4453-9f27-8d00264c42f7",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T14:15:00Z",
+      "endTs": "2026-07-18T14:39:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4c381cc7-3e98-4397-9658-54031d736373",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T14:39:00Z",
+      "endTs": "2026-07-18T15:30:00Z",
+      "notes": ""
+    },
+    {
+      "id": "20141de7-4037-42c4-9146-1b78084e56de",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T15:30:00Z",
+      "endTs": "2026-07-18T15:57:00Z",
+      "notes": ""
+    },
+    {
+      "id": "69ca1be0-1803-4b24-ac23-04adc354b08c",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T15:57:00Z",
+      "endTs": "2026-07-18T16:06:00Z",
+      "notes": ""
+    },
+    {
+      "id": "dca04289-d733-4a51-b5e6-dba6d2f30cb1",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T16:06:00Z",
+      "endTs": "2026-07-18T19:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c3ac41c2-f5fa-4dc3-b364-08462f61e875",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T19:25:00Z",
+      "endTs": "2026-07-18T19:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ea8b35c1-259d-44da-9a30-d933faad3fbb",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T19:40:00Z",
+      "endTs": "2026-07-18T19:42:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3b6f18f4-589b-4e5e-9b70-e6cc41733858",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "startTs": "2026-07-18T19:42:00Z",
+      "endTs": "2026-07-18T20:10:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "cf4673bb-819d-4b0c-a2fa-59d2a34cb035",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T20:10:00Z",
+      "endTs": "2026-07-18T20:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c06983be-2d02-48f6-a166-74a6984fab8d",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T20:10:00Z",
+      "endTs": "2026-07-18T20:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6eebb920-1362-46fb-a4f5-e3c682208a0b",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T20:55:00Z",
+      "endTs": "2026-07-18T21:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5d462d3a-e259-4855-ab26-a4047be12023",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:00:00Z",
+      "endTs": "2026-07-18T21:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5271f19f-aa22-427f-b320-ca669fe513eb",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:15:00Z",
+      "endTs": "2026-07-18T21:23:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6df19492-c534-459c-9eac-1487d26141d5",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:23:00Z",
+      "endTs": "2026-07-18T21:23:00Z",
+      "notes": ""
+    },
+    {
+      "id": "63a48af5-41fc-4625-a673-670e03580175",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:23:00Z",
+      "endTs": "2026-07-18T21:23:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4b97f919-b38e-47ff-a0fe-515c328fc84a",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:23:00Z",
+      "endTs": "2026-07-18T21:24:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1da477d7-c835-4f58-914f-973ac7f1b2d8",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:24:00Z",
+      "endTs": "2026-07-18T21:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0f1cc4ba-bee4-45cf-8980-64fa66fbe6ca",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:25:00Z",
+      "endTs": "2026-07-18T21:26:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4b5dce9c-2aeb-4222-9d40-d0d362ed0635",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:26:00Z",
+      "endTs": "2026-07-18T21:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "778c581a-4f82-48b5-84d1-d3685cc2046b",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:32:00Z",
+      "endTs": "2026-07-18T21:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "73331c3e-26be-4c12-85b1-344039544afd",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:32:00Z",
+      "endTs": "2026-07-18T21:44:00Z",
+      "notes": ""
+    },
+    {
+      "id": "33087e48-4753-4f25-8f51-fd8ed98d40f4",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:44:00Z",
+      "endTs": "2026-07-18T21:58:00Z",
+      "notes": ""
+    },
+    {
+      "id": "63562e47-4412-4bab-82ce-0cb648cb0919",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T21:58:00Z",
+      "endTs": "2026-07-18T22:09:00Z",
+      "notes": ""
+    },
+    {
+      "id": "11320967-b8d7-493c-89fc-ccceef2f0214",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:09:00Z",
+      "endTs": "2026-07-18T22:13:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6bce555b-0236-4ef3-aa6c-a93e02cba425",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:13:00Z",
+      "endTs": "2026-07-18T22:13:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e0750b10-be6e-4fb5-9f1b-353268740acc",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:13:00Z",
+      "endTs": "2026-07-18T22:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e2e3e22b-0723-4069-9adf-bc6b1493bb14",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:18:00Z",
+      "endTs": "2026-07-18T22:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2e2e6728-0552-4575-bc78-6a1a20f3fa36",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:18:00Z",
+      "endTs": "2026-07-18T22:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "684fe32e-4dd8-4179-b390-3f22a77c5eb6",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:18:00Z",
+      "endTs": "2026-07-18T22:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4de8a72d-269a-4a44-8692-e0fa5713cb16",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:20:00Z",
+      "endTs": "2026-07-18T22:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "56a86700-1b94-48ed-8879-7fc09a52899b",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-18T22:45:00Z",
+      "endTs": "2026-07-19T07:02:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6328f6cd-dbcd-4c17-b61f-31d249addf04",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T07:02:00Z",
+      "endTs": "2026-07-19T07:29:00Z",
+      "notes": ""
+    },
+    {
+      "id": "98230e39-6728-4ef8-9ee9-93f7c543036b",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T07:29:00Z",
+      "endTs": "2026-07-19T07:47:00Z",
+      "notes": ""
+    },
+    {
+      "id": "eb319237-9937-4c22-8102-dd3e4854c050",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T07:47:00Z",
+      "endTs": "2026-07-19T08:22:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1bfe6fc7-6212-4feb-a608-8af0906ea8e5",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T08:22:00Z",
+      "endTs": "2026-07-19T08:23:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0e4b2bd9-c19b-47de-926c-5042c1d69e00",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T08:23:00Z",
+      "endTs": "2026-07-19T08:55:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2a4b8a8a-e53a-4176-ba1f-377589524636",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T08:55:00Z",
+      "endTs": "2026-07-19T09:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "804b6d57-4b14-411b-91ae-99853206fd77",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T09:05:00Z",
+      "endTs": "2026-07-19T09:12:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5e015d05-62f5-4be7-80f5-1a8cdc89bbb3",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-19T09:12:00Z",
+      "endTs": "2026-07-19T09:35:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "5bdd0d02-4738-4f06-b9e8-3c201767184e",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T09:35:00Z",
+      "endTs": "2026-07-19T09:37:00Z",
+      "notes": ""
+    },
+    {
+      "id": "778cbcea-c954-4d49-a0a9-18783d19898e",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T09:37:00Z",
+      "endTs": "2026-07-19T09:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9eb0ae6a-3d62-411d-840e-a101c9bf48cb",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "54dae8d3-bd01-45ce-93f6-7847e8a30b63",
+      "startTs": "2026-07-19T09:45:00Z",
+      "endTs": "2026-07-19T10:00:00Z",
+      "notes": "运动-跳绳"
+    },
+    {
+      "id": "c2bdb810-d9a2-438d-a321-048c43df058f",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T10:00:00Z",
+      "endTs": "2026-07-19T10:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7b1fa24c-0c57-439a-a055-96cea1c0a8c8",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T10:05:00Z",
+      "endTs": "2026-07-19T10:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "cd537c97-931b-49aa-bbb8-0da3bc1c8099",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T10:15:00Z",
+      "endTs": "2026-07-19T10:59:00Z",
+      "notes": "主要是刷八仙。感觉可能精神摄入有点匮乏了"
+    },
+    {
+      "id": "1310e5c4-907d-4390-82e4-9719dc74a8aa",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T10:59:00Z",
+      "endTs": "2026-07-19T12:21:00Z",
+      "notes": ""
+    },
+    {
+      "id": "97d1e324-ec33-4d21-a883-b410347303b9",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T12:21:00Z",
+      "endTs": "2026-07-19T12:46:00Z",
+      "notes": "又看八仙"
+    },
+    {
+      "id": "83bcf62b-3894-4907-8f7f-b19ba6d50259",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T12:46:00Z",
+      "endTs": "2026-07-19T12:47:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "19fa2d38-1e77-4eeb-be9e-91214313bf31",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T12:47:00Z",
+      "endTs": "2026-07-19T13:14:00Z",
+      "notes": ""
+    },
+    {
+      "id": "174c31b3-d9c1-4a7a-9a49-46f38432fb6f",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T13:14:00Z",
+      "endTs": "2026-07-19T13:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4abcc3e5-6839-4f5f-af03-fc88e325c7a2",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T13:18:00Z",
+      "endTs": "2026-07-19T13:37:00Z",
+      "notes": ""
+    },
+    {
+      "id": "5fa8bc47-8a82-4da1-9910-562aa25f1d11",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T13:37:00Z",
+      "endTs": "2026-07-19T14:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9df2ce7d-a9de-4b9a-b04a-2c0e5c362062",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T14:10:00Z",
+      "endTs": "2026-07-19T14:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c35a6901-022f-42a4-b76b-21fdf27cdba2",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T14:40:00Z",
+      "endTs": "2026-07-19T14:42:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d0b89f41-3be9-4e4c-8f0c-e3cacd46f8ae",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T14:42:00Z",
+      "endTs": "2026-07-19T17:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d42c9eea-edae-463c-bd52-da51dbfa333c",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T17:35:00Z",
+      "endTs": "2026-07-19T18:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "91365a09-54d9-4594-b97c-c191c275dffa",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T18:00:00Z",
+      "endTs": "2026-07-19T19:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "31fc4c73-6110-4491-82b4-d875e2b62097",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T19:00:00Z",
+      "endTs": "2026-07-19T19:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "9b450c24-44ce-410d-8c3d-a18dac6c73be",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T19:05:00Z",
+      "endTs": "2026-07-19T19:27:00Z",
+      "notes": ""
+    },
+    {
+      "id": "2250500e-71e1-40d2-90b6-6840138e741f",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T19:27:00Z",
+      "endTs": "2026-07-19T19:27:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1f08298e-2ccb-435e-8f2b-f3973cd12bcf",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T19:27:00Z",
+      "endTs": "2026-07-19T19:46:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "0d2abd71-179e-4a03-80a3-24c4c0e8d311",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T19:46:00Z",
+      "endTs": "2026-07-19T20:21:00Z",
+      "notes": ""
+    },
+    {
+      "id": "56bbedfb-743c-4052-a04c-cd8fe4601761",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T20:21:00Z",
+      "endTs": "2026-07-19T21:05:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d50ede68-2386-4de1-bb2d-fb18c2aae304",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T21:05:00Z",
+      "endTs": "2026-07-19T21:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "620ab309-6311-4e1f-857c-a437c233ec86",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T21:25:00Z",
+      "endTs": "2026-07-19T22:22:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d282ffaf-b7e5-48a8-aff6-33ae83d59780",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T22:22:00Z",
+      "endTs": "2026-07-19T23:03:00Z",
+      "notes": ""
+    },
+    {
+      "id": "79546fe8-3ade-4b12-9caa-4e31a3996aaa",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T23:03:00Z",
+      "endTs": "2026-07-19T23:08:00Z",
+      "notes": ""
+    },
+    {
+      "id": "887d2074-bc1d-4836-b4bc-3d67ee10f000",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T23:08:00Z",
+      "endTs": "2026-07-19T23:44:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3d7f95a2-e238-496e-a5e2-2e10ea7b8e11",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-19T23:44:00Z",
+      "endTs": "2026-07-20T08:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7c7780ab-b74d-47f2-bb74-6663321b4499",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T08:15:00Z",
+      "endTs": "2026-07-20T08:49:00Z",
+      "notes": ""
+    },
+    {
+      "id": "19aa49e0-f40e-4926-82c4-4ad293628018",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T08:49:00Z",
+      "endTs": "2026-07-20T09:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "1e02bc6f-b0c4-4348-a8e4-165baaea30bf",
+      "categoryId": "95fbf60c-7035-4825-842b-3e13ec176936",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T09:20:00Z",
+      "endTs": "2026-07-20T10:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "23a15835-1307-4f86-aac1-c1a39cbb45df",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T10:10:00Z",
+      "endTs": "2026-07-20T10:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "bdccd12d-3a23-490c-878e-748e3a5f819d",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T10:20:00Z",
+      "endTs": "2026-07-20T11:20:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0dd87f8f-854a-496a-a7c1-c13d760a98a3",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T11:20:00Z",
+      "endTs": "2026-07-20T14:31:00Z",
+      "notes": ""
+    },
+    {
+      "id": "ed7003b5-250f-41d7-91c7-00eb93664256",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-20T14:31:00Z",
+      "endTs": "2026-07-20T14:56:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "787facf1-41c4-4b56-a4ba-e189789f636a",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T14:56:00Z",
+      "endTs": "2026-07-20T14:59:00Z",
+      "notes": ""
+    },
+    {
+      "id": "a23411c3-d856-40ea-9351-870e6db915be",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T14:59:00Z",
+      "endTs": "2026-07-20T15:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4bf7e0a1-f4ce-45d0-9dfb-b913f8a7cb25",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T15:32:00Z",
+      "endTs": "2026-07-20T15:32:00Z",
+      "notes": ""
+    },
+    {
+      "id": "02a7f79c-bdf7-4224-a6cf-e6ca845b3084",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T15:32:00Z",
+      "endTs": "2026-07-20T16:35:00Z",
+      "notes": ""
+    },
+    {
+      "id": "0b4fee3d-3e25-47ae-8a2f-53ee6062f609",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T16:35:00Z",
+      "endTs": "2026-07-20T16:36:00Z",
+      "notes": ""
+    },
+    {
+      "id": "85558e91-7c96-4fb1-a2fc-fa7c503d7c66",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T16:36:00Z",
+      "endTs": "2026-07-20T16:43:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d53784ee-b9ea-44e7-a9d3-7c0deee34ffa",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T16:43:00Z",
+      "endTs": "2026-07-20T17:09:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3c3ba896-8534-4dbd-94b0-7bc10ff3b617",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T17:09:00Z",
+      "endTs": "2026-07-20T17:17:00Z",
+      "notes": ""
+    },
+    {
+      "id": "d05eafcb-fffb-4b71-b3d7-44f51631bc38",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T17:17:00Z",
+      "endTs": "2026-07-20T17:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8b8ed72c-ec81-43a7-9ae4-8dcb3a6fc287",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T17:25:00Z",
+      "endTs": "2026-07-20T18:00:00Z",
+      "notes": ""
+    },
+    {
+      "id": "7d3afcef-d976-4f4b-a323-827b9db9010a",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T18:00:00Z",
+      "endTs": "2026-07-20T18:15:00Z",
+      "notes": ""
+    },
+    {
+      "id": "8b6608a4-4d1a-4ee7-92f5-d0ac766eb7c5",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T18:15:00Z",
+      "endTs": "2026-07-20T18:25:00Z",
+      "notes": ""
+    },
+    {
+      "id": "109b263d-1732-402e-978c-1eaa163ad175",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T18:25:00Z",
+      "endTs": "2026-07-20T18:45:00Z",
+      "notes": ""
+    },
+    {
+      "id": "accd7006-d359-42ab-8fc3-5def1d173584",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T18:45:00Z",
+      "endTs": "2026-07-20T18:49:00Z",
+      "notes": ""
+    },
+    {
+      "id": "29a9f2e4-cf49-4e45-aeca-77b80ceac8d0",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T18:49:00Z",
+      "endTs": "2026-07-20T20:10:00Z",
+      "notes": ""
+    },
+    {
+      "id": "709dd8ee-e269-4c3b-b0b4-40b425d01083",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "startTs": "2026-07-20T20:10:00Z",
+      "endTs": "2026-07-20T20:30:00Z",
+      "notes": "香巴维2"
+    },
+    {
+      "id": "ea2cbd4b-49c3-4a6f-a37d-0011671bb02e",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T20:30:00Z",
+      "endTs": "2026-07-20T22:40:00Z",
+      "notes": ""
+    },
+    {
+      "id": "175b6852-8bb1-423f-ad31-143cbae8d113",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-20T22:42:00Z",
+      "endTs": "2026-07-21T00:04:00Z",
+      "notes": ""
+    },
+    {
+      "id": "be88c02b-72a0-48cd-b8b0-72791d1f52e1",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T00:04:00Z",
+      "endTs": "2026-07-21T00:36:00Z",
+      "notes": ""
+    },
+    {
+      "id": "661dbb87-e8f5-48a0-8240-dfc4d4372dd9",
+      "categoryId": "8a9b15ad-06ec-48b2-a1d4-c3cc66f7d0b5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T00:36:00Z",
+      "endTs": "2026-07-21T07:26:00Z",
+      "notes": "梦见一个纪录片漫画，还挺惊心动魄，民国时期的孤儿院团体，梦见我和另一个男孩逃出来，我在梦里做白日梦，想和这个男孩有些什么"
+    },
+    {
+      "id": "84d19620-a08d-4514-8dfb-654156925469",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T07:26:00Z",
+      "endTs": "2026-07-21T07:52:00Z",
+      "notes": ""
+    },
+    {
+      "id": "c31f4587-4e30-4802-bfd2-1dcbf11e6015",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T07:52:00Z",
+      "endTs": "2026-07-21T08:26:00Z",
+      "notes": "遛狗路上遇见一只猫咪，一开始还没有注意到。知道路那开始疯狂的冲向他的时候，我才意识到右边有一坨小东西。超级小超级可爱的猫咪，弱小可怜又无助。"
+    },
+    {
+      "id": "b0115728-6baa-405c-b7fa-22831f580a30",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T08:26:00Z",
+      "endTs": "2026-07-21T08:56:00Z",
+      "notes": ""
+    },
+    {
+      "id": "e307b9c9-3606-4180-a410-805c930ecdad",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T08:56:00Z",
+      "endTs": "2026-07-21T09:04:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4fe5954f-1e70-423f-be6e-85b199b47e8d",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "54dae8d3-bd01-45ce-93f6-7847e8a30b63",
+      "startTs": "2026-07-21T09:04:00Z",
+      "endTs": "2026-07-21T09:04:00Z",
+      "notes": "运动-跳绳"
+    },
+    {
+      "id": "01fc9ec3-ec55-4e36-8e38-241b516308f4",
+      "categoryId": "7c900f81-1740-4261-bbfd-5cf1e5a381e5",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T09:04:00Z",
+      "endTs": "2026-07-21T09:18:00Z",
+      "notes": ""
+    },
+    {
+      "id": "b98090f9-a144-44fa-8534-0b19398975e1",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "linkedPlanId": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "startTs": "2026-07-21T09:18:00Z",
+      "endTs": "2026-07-21T09:41:00Z",
+      "notes": "香巴维"
+    },
+    {
+      "id": "7df413d8-7c18-413d-940f-4817aa8d240d",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T09:41:00Z",
+      "endTs": "2026-07-21T10:37:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6b1a872d-8582-47e9-bde8-c7861073070d",
+      "categoryId": "3631d62e-6223-4234-a081-7af9bffd1698",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T10:37:00Z",
+      "endTs": "2026-07-21T13:58:00Z",
+      "notes": ""
+    },
+    {
+      "id": "3f4ea6f0-45a1-4795-94db-639ab96e37c9",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T13:58:00Z",
+      "endTs": "2026-07-21T14:43:00Z",
+      "notes": ""
+    },
+    {
+      "id": "19b7b04b-46b6-48ff-ae36-027f06118378",
+      "categoryId": "849c11f8-7673-4ebd-8f9a-97dd592149aa",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T14:43:00Z",
+      "endTs": "2026-07-21T14:56:00Z",
+      "notes": ""
+    },
+    {
+      "id": "6c43e408-176c-4e81-b1b2-08277b649ee0",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T14:56:00Z",
+      "endTs": "2026-07-21T15:37:00Z",
+      "notes": ""
+    },
+    {
+      "id": "4a0d86f7-09e3-4932-9a29-76f79a1e5b7c",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "linkedPlanId": null,
+      "startTs": "2026-07-21T15:37:00Z",
+      "endTs": null,
+      "notes": ""
+    }
+  ],
+  "plans": [
+    {
+      "id": "ad40829a-1b84-48c6-a93e-dd57247f9174",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 480,
+      "endMin": 500,
+      "todo": "运动-跳绳",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "28eafd9f-0c08-4302-9cfe-7fc62174e9f4",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "f60b407c-1679-48b8-aafa-b9e4c69e603b",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": false,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "84165363-e80b-4d03-a300-c633ff57593d",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 480,
+      "endMin": 500,
+      "todo": "运动-跳绳",
+      "done": false,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "494e5fc7-0629-4287-a2d7-1440b8ec80ca",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 840,
+      "endMin": 861,
+      "todo": "香巴维2",
+      "done": false,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "a7fdaa35-0bef-4b0f-a13f-7627c3aadf1a",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 840,
+      "endMin": 861,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "acfa4132-b8a4-40d7-8953-8648405b3158",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "d9751929-d523-419c-be32-bff26def8d83",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 840,
+      "endMin": 861,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "9bbf13ec-f52a-4791-b0f2-a58ebf89cb96",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 480,
+      "endMin": 500,
+      "todo": "运动-跳绳",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "863821ec-f5ac-4d6d-9577-ffd0326ff72b",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "d73dbfc9-1aa0-42f4-87a2-38bee0a0ad7b",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 840,
+      "endMin": 861,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "60ed5524-c892-4688-b4f7-a51ef246e35a",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "a54ac238-9808-4f39-8862-9d8e81ad3fa2",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 840,
+      "endMin": 861,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "c2aaa308-1c82-4e03-aae0-01f647566ee3",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "da3e9c4c-8190-4b0c-8fe4-b26c706158f3",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 480,
+      "endMin": 500,
+      "todo": "运动-跳绳",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "91c286ce-ffad-4208-8726-db4c6f5ece42",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1260,
+      "endMin": 1320,
+      "todo": "健身房",
+      "done": false,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "021c328b-3b1f-42ce-ab47-575044ed5d8e",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1161,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "f2019c29-51fd-47b1-91e6-11040ad28293",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1200,
+      "endMin": 1260,
+      "todo": "送车",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "c6970e8c-8d13-4af5-ba41-c25436355c11",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "54dae8d3-bd01-45ce-93f6-7847e8a30b63",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 480,
+      "endMin": 500,
+      "todo": "运动-跳绳",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "b3d9cffd-9127-4adb-bfc9-9fa72a3264cc",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "3aecf8f7-c556-46d2-a0b0-782dee485906",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 900,
+      "endMin": 930,
+      "todo": "发 riiff",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "6844879e-d48f-4274-9e3c-773545ab0c5e",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1161,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "33c6d80b-8178-4da7-a860-7c2281d807f2",
+      "categoryId": "4c02b35d-05bd-4247-8359-a35c0ae26e13",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 780,
+      "endMin": 840,
+      "todo": "unpack",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "11aeccae-e437-446d-9a89-aa70b680ff7a",
+      "categoryId": "92d4e5f7-eeb3-4fad-95da-653f37716f4c",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 720,
+      "endMin": 780,
+      "todo": "fsp 会议",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "9bc50488-8ef6-4cf9-b6c4-175b3690fe35",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 420,
+      "endMin": 480,
+      "todo": "运动",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "a002e2d6-a191-48f0-b7d1-163512f4e796",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1161,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "a2f1c846-8a9a-441d-ae23-0ddf5a808438",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "515e5562-7b73-4f77-9384-f8d9b9793e46",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1161,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "8ef10972-468c-4b1b-9282-c7cb487f06c2",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 540,
+      "endMin": 600,
+      "todo": "课程设计",
+      "done": false,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "44f2e077-32db-4572-805d-086484033986",
+      "categoryId": "119fbe27-d676-4636-b242-a1e890003b6f",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "798c29ac-ece9-4159-8b47-9f6983c4c5f9",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1161,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "e6412b0b-58af-41a2-b6a3-fda479fce989",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "645d9707-0ccb-49a7-8ca2-e74b1b624794",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1161,
+      "todo": "香巴维2",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "ef8d7682-ef95-478a-822f-4998b346b4d2",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 390,
+      "endMin": 411,
+      "todo": "香巴维",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "e730e65e-4c95-43cc-9f8b-ead27dbd9219",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1134,
+      "endMin": 1194,
+      "todo": "给那个小哥发邮件",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "2be7947a-6879-4a53-a6e4-b0f56c98ae32",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1134,
+      "endMin": 1194,
+      "todo": "给amanda回邮件",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "478b41ad-2f68-4b3e-a1ef-77c4133a6779",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1020,
+      "endMin": 1140,
+      "todo": "备课",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "f22d789f-3c0e-44d1-969c-9b56081a20ee",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 900,
+      "endMin": 1020,
+      "todo": "收拾",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "d4bbad1d-391d-477b-8659-3cb181cb58ca",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 870,
+      "endMin": 890,
+      "todo": "签注机",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "d4dadddd-fb2b-496d-89f7-d213b41e8354",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 800,
+      "endMin": 860,
+      "todo": "回复conference信息",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "783add5c-674a-4fd6-9aae-a41687a3724c",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 795,
+      "endMin": 855,
+      "todo": "买去亚特兰大机票",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "f31a82dd-39f2-46f8-b82f-47156c5075f8",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 830,
+      "endMin": 890,
+      "todo": "atlanta airbnb",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "9602f608-af04-4105-a9f8-eecfb95363b3",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 788,
+      "endMin": 848,
+      "todo": "预约德国大使馆",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "fd48159b-6293-413e-ab42-c957742a0eb2",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1140,
+      "endMin": 1320,
+      "todo": "看萨古鲁视频",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "c8e6b099-9bdc-4156-97f9-fa44c1fd8fd1",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1260,
+      "endMin": 1320,
+      "todo": "给eno发文件",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "3f152cb4-3d4b-4752-8119-e5f55d2eed5a",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 1290,
+      "endMin": 1320,
+      "todo": "确认购买树莓派",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "9e65ddfe-2481-4a5f-8d55-a40f05662672",
+      "categoryId": "8a505bd5-acdf-4c0f-9cdd-5097b3d9741a",
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 645,
+      "endMin": 651,
+      "todo": "拿桌游",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    },
+    {
+      "id": "8dcb145d-5923-48e0-a3f6-0e05bc68c5f3",
+      "categoryId": null,
+      "date": "2026-07-21T00:00:00Z",
+      "startMin": 540,
+      "endMin": 600,
+      "todo": "问卷",
+      "done": true,
+      "repeatType": "none",
+      "everyN": 1,
+      "weekdayMask": 0,
+      "monthlyDay": 1,
+      "monthlyNth": 1,
+      "monthlyWeekday": 1
+    }
+  ],
+  "memos": []
+}

@@ -7,20 +7,90 @@ private enum StatsMode {
     var next: StatsMode { self == .pie ? .waterfall : .pie }
 }
 
+private enum StatsDistributionScope: String, CaseIterable, Identifiable {
+    case day
+    case monthAverage
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .day: return "当天时间分布"
+        case .monthAverage: return "当月平均时间分布"
+        }
+    }
+}
+
+private enum WaterfallItem: Identifiable {
+    case entry(TimeEntry)
+    case summary(DailySummary, timestamp: Date)
+
+    var id: String {
+        switch self {
+        case .entry(let entry): return "entry-\(entry.id.uuidString)"
+        case .summary(let summary, _): return "summary-\(summary.id.uuidString)"
+        }
+    }
+
+    /// Body text the search runs against.
+    var searchText: String {
+        switch self {
+        case .entry(let entry): return entry.notes
+        case .summary(let summary, _): return summary.text
+        }
+    }
+
+    /// Secondary searchable text — category or summary title.
+    var searchSubtitle: String {
+        switch self {
+        case .entry(let entry): return entry.category?.name ?? ""
+        case .summary(let summary, _): return summary.kind.title
+        }
+    }
+
+    var timestamp: Date {
+        switch self {
+        case .entry(let entry): return entry.startTs
+        case .summary(_, let timestamp): return timestamp
+        }
+    }
+}
+
 struct StatsView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query private var allEntries: [TimeEntry]
+    @Query private var allSummaries: [DailySummary]
+
+    let reselectSignal: Int
+    let openWaterfallSignal: Int
 
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
     @State private var mode: StatsMode = .pie
-    @State private var sortAscending = true
-    @State private var editingEntry: TimeEntry?
+    @State private var distributionScope: StatsDistributionScope = .day
+    /// Shared with the notes-waterfall widget, so both read the same order.
+    @AppStorage("waterfallSortAscending", store: UserDefaults(suiteName: AppGroup.id))
+    private var sortAscending = true
+    @State private var expandedEntryID: UUID?
+    @State private var waterfallQuery = ""
+    /// How many days back the waterfall has paged in so far.
+    @State private var loadedDayCount = StatsView.waterfallPageSize
+    @State private var editingEntryID: UUID?
+    @State private var waterfallDraftNotes = ""
+    @FocusState private var waterfallNotesFocused: Bool
+    @FocusState private var searchFocused: Bool
 
     /// Hidden category ids, persisted across launches as comma-joined UUID strings.
     @AppStorage("statsHiddenCategories") private var hiddenCSV: String = ""
+    @AppStorage("statsHideRemaining") private var hideRemaining = false
+    /// Legend/pie ordering by time spent, also persisted.
+    @AppStorage("statsLegendSortDescending") private var legendSortDescending: Bool = true
 
     private static let remainingColorHex = "#8B8F97"
+
+    init(reselectSignal: Int = 0, openWaterfallSignal: Int = 0) {
+        self.reselectSignal = reselectSignal
+        self.openWaterfallSignal = openWaterfallSignal
+    }
 
     private var hiddenIDs: Set<UUID> {
         Set(hiddenCSV.split(separator: ",").compactMap { UUID(uuidString: String($0)) })
@@ -30,14 +100,6 @@ struct StatsView: View {
         var ids = hiddenIDs
         if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
         hiddenCSV = ids.map(\.uuidString).joined(separator: ",")
-    }
-
-    private var totals: [UUID: Double] {
-        DayStats.totals(for: selectedDay, entries: allEntries)
-    }
-
-    private var remainingMs: Double {
-        max(0, 86_400_000 - totals.values.reduce(0, +))
     }
 
     var body: some View {
@@ -54,6 +116,7 @@ struct StatsView: View {
                 }
             }
             .navigationTitle("统计")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
@@ -65,43 +128,135 @@ struct StatsView: View {
                         Image(systemName: "arrow.triangle.2.circlepath")
                     }
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    if editingEntryID != nil {
+                        Button("完成", action: finishWaterfallNotesEditing)
+                    } else if searchFocused {
+                        Button("完成") { searchFocused = false }
+                    }
+                }
             }
         }
-        .sheet(item: $editingEntry) { entry in
-            EntryEditSheet(entry: entry)
+        .onChange(of: reselectSignal) {
+            mode = mode.next
+        }
+        // The waterfall widget reads this same setting, but a widget only
+        // rebuilds when its timeline is reloaded — without this it would keep
+        // the old order until its next scheduled refresh.
+        .onChange(of: sortAscending) {
+            WidgetRefresher.reloadWidgetTimelines()
+        }
+        .onChange(of: openWaterfallSignal) { _, signal in
+            guard signal > 0 else { return }
+            selectedDay = Calendar.current.startOfDay(for: .now)
+            mode = .waterfall
+        }
+        .onAppear {
+            DailySummaryStore.ensureSummaries(on: selectedDay, in: context)
+        }
+        .onChange(of: selectedDay) {
+            DailySummaryStore.ensureSummaries(on: selectedDay, in: context)
+            // Picking a day from the strip re-anchors the window on it, rather
+            // than keeping whatever depth was paged in from the previous day.
+            loadedDayCount = Self.waterfallPageSize
         }
     }
 
     // MARK: - Pie
 
-    private struct Slice {
+    private struct Slice: Identifiable {
+        let id: String
         let color: Color
         let value: Double
+        let name: String
     }
 
-    private var slices: [Slice] {
+    /// Category rows ordered by time spent, per the legend sort toggle.
+    private func sortedCategories(using totals: [UUID: Double]) -> [Category] {
+        categories.sorted { lhs, rhs in
+            let l = totals[lhs.id] ?? 0
+            let r = totals[rhs.id] ?? 0
+            if l == r { return lhs.sortOrder < rhs.sortOrder }
+            return legendSortDescending ? l > r : l < r
+        }
+    }
+
+    private func slices(
+        categories: [Category],
+        totals: [UUID: Double],
+        remainingMs: Double
+    ) -> [Slice] {
         var result: [Slice] = categories.compactMap { category in
             guard !hiddenIDs.contains(category.id), let ms = totals[category.id], ms > 0 else { return nil }
-            return Slice(color: Color(hex: category.colorHex), value: ms)
+            return Slice(id: category.id.uuidString, color: Color(hex: category.colorHex), value: ms, name: category.name)
         }
-        result.append(Slice(color: Color(hex: Self.remainingColorHex), value: remainingMs))
+        if !hideRemaining {
+            result.append(Slice(id: "remaining", color: Color(hex: Self.remainingColorHex), value: remainingMs, name: "剩余时间"))
+        }
         return result
     }
 
     private var pieBody: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                donut
-                    .frame(width: 220, height: 220)
-                    .padding(.top, 12)
+        let monthAverage = distributionScope == .monthAverage
+            ? MonthAverageStats.calculate(monthContaining: selectedDay, entries: allEntries)
+            : MonthAverageStatsResult(totals: [:], recordedDayCount: 0)
+        let displayTotals = distributionScope == .day
+            ? DayStats.totals(for: selectedDay, entries: allEntries)
+            : monthAverage.totals
+        let remainingMs = max(0, 86_400_000 - displayTotals.values.reduce(0, +))
+        let displayCategories = sortedCategories(using: displayTotals)
+        let displaySlices = slices(
+            categories: displayCategories,
+            totals: displayTotals,
+            remainingMs: remainingMs
+        )
+
+        return ScrollView {
+            VStack(spacing: 12) {
+                Picker("统计分支", selection: $distributionScope) {
+                    ForEach(StatsDistributionScope.allCases) { scope in
+                        Text(scope.title).tag(scope)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                if distributionScope == .monthAverage {
+                    Text("按本月 \(monthAverage.recordedDayCount) 个有记录的日期计算每日平均")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack {
+                    Spacer()
+                    Button {
+                        legendSortDescending.toggle()
+                    } label: {
+                        Text(legendSortDescending ? "时长降序 ↓" : "时长升序 ↑")
+                            .font(.caption)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color(.systemGray5))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal)
+
+                DonutChart(slices: displaySlices.map {
+                    DonutChart.Slice(id: $0.id, color: $0.color, value: $0.value, name: $0.name)
+                })
+                .frame(height: 260)
+                .padding(.horizontal, 4)
 
                 VStack(spacing: 0) {
-                    ForEach(categories) { category in
+                    ForEach(displayCategories) { category in
                         legendRow(
                             id: category.id,
                             color: Color(hex: category.colorHex),
                             name: category.name,
-                            ms: totals[category.id] ?? 0,
+                            ms: displayTotals[category.id] ?? 0,
                             hidden: hiddenIDs.contains(category.id),
                             togglable: true
                         )
@@ -111,8 +266,8 @@ struct StatsView: View {
                         color: Color(hex: Self.remainingColorHex),
                         name: "剩余时间",
                         ms: remainingMs,
-                        hidden: false,
-                        togglable: false
+                        hidden: hideRemaining,
+                        togglable: true
                     )
                 }
                 .padding(.horizontal)
@@ -121,36 +276,14 @@ struct StatsView: View {
         }
     }
 
-    private var donut: some View {
-        let total = max(1, slices.reduce(0) { $0 + $1.value })
-        return ZStack {
-            Canvas { canvasContext, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let lineWidth: CGFloat = 34
-                let radius = min(size.width, size.height) / 2 - lineWidth / 2
-                var startAngle = Angle.degrees(-90)
-                for slice in slices {
-                    let sweep = Angle.degrees(slice.value / total * 360)
-                    let endAngle = startAngle + sweep
-                    var path = Path()
-                    path.addArc(center: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: false)
-                    canvasContext.stroke(path, with: .color(slice.color), lineWidth: lineWidth)
-                    startAngle = endAngle
-                }
-            }
-            VStack(spacing: 2) {
-                Text("总时长")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Text(TimeFormatting.fmtDur(slices.reduce(0) { $0 + $1.value }))
-                    .font(.headline)
-            }
-        }
-    }
-
     private func legendRow(id: UUID?, color: Color, name: String, ms: Double, hidden: Bool, togglable: Bool) -> some View {
         Button {
-            if let id, togglable { toggleHidden(id) }
+            guard togglable else { return }
+            if let id {
+                toggleHidden(id)
+            } else {
+                hideRemaining.toggle()
+            }
         } label: {
             HStack {
                 Circle().fill(color).frame(width: 10, height: 10)
@@ -167,23 +300,60 @@ struct StatsView: View {
                     .monospacedDigit()
                     .frame(width: 48, alignment: .trailing)
             }
+            .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
+            .padding(.horizontal, 9)
+            .background(color.opacity(hidden ? 0.04 : 0.12), in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
             .opacity(hidden ? 0.35 : 1)
         }
         .buttonStyle(.plain)
         .disabled(!togglable)
-        .overlay(Divider(), alignment: .bottom)
+        .padding(.vertical, 2)
     }
 
     // MARK: - Waterfall
 
-    private var dayNotedEntries: [TimeEntry] {
-        let dayStart = Calendar.current.startOfDay(for: selectedDay)
-        guard let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart) else { return [] }
-        let entries = allEntries
-            .filter { $0.startTs < dayEnd && ($0.endTs ?? .now) > dayStart && !$0.notes.isEmpty }
-            .sorted { $0.startTs < $1.startTs }
-        return sortAscending ? entries : entries.reversed()
+    /// Everything the waterfall can show, newest day first, before windowing.
+    private var allWaterfallItems: [WaterfallItem] {
+        var items = allEntries
+            .filter { !$0.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map(WaterfallItem.entry)
+        items.append(contentsOf: allSummaries.compactMap { summary in
+            guard !summary.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return .summary(summary, timestamp: DailySummaryPreferences.timestamp(for: summary))
+        })
+        return items
+    }
+
+    /// The loaded window: `selectedDay` and however many days back have been
+    /// paged in so far.
+    private var waterfallDays: [Date] {
+        NoteFeed.days(endingAt: selectedDay, count: loadedDayCount)
+    }
+
+    /// Laid-out feed for the current window, honouring sort order and search.
+    private var waterfallFeed: [NoteFeed.Item] {
+        let source = allWaterfallItems
+        let notes = source.enumerated().map { index, item in
+            NoteFeed.Note(
+                index: index,
+                timestamp: item.timestamp,
+                text: item.searchText,
+                subtitle: item.searchSubtitle
+            )
+        }
+        return NoteFeed.items(
+            notes: notes,
+            days: waterfallDays,
+            ascending: sortAscending,
+            query: waterfallQuery
+        )
+    }
+
+    private func waterfallItem(at index: Int) -> WaterfallItem? {
+        let source = allWaterfallItems
+        return source.indices.contains(index) ? source[index] : nil
     }
 
     private func hhmm(_ date: Date) -> String {
@@ -191,10 +361,49 @@ struct StatsView: View {
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
     }
 
+    static let waterfallPageSize = 7
+    private var waterfallTopAnchorID: String { "waterfall-top" }
+    private var waterfallNewestAnchorID: String { "waterfall-newest" }
+    private var waterfallLoadMoreID: String { "waterfall-more" }
+
+    private func waterfallDayHeader(_ day: Date) -> some View {
+        HStack(spacing: 6) {
+            Text(day.formatted(date: .abbreviated, time: .omitted))
+                .font(.caption.bold())
+            if Calendar.current.isDateInToday(day) {
+                Text("今天")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Color.accentColor, in: Capsule())
+            }
+            Rectangle()
+                .fill(Color(.separator))
+                .frame(height: 0.5)
+        }
+        .padding(.top, 4)
+    }
+
+    /// Opening the waterfall always lands on the newest note, whichever
+    /// direction it is sorted in: bottom when ascending, top when descending.
+    private func scrollToNewest(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation(.none) {
+                // Ascending puts the newest note last, descending puts it first.
+                proxy.scrollTo(
+                    sortAscending ? waterfallNewestAnchorID : waterfallTopAnchorID,
+                    anchor: sortAscending ? .bottom : .top
+                )
+            }
+        }
+    }
+
     private var waterfallBody: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("备注瀑布流")
+                Text("备注瀑布流（单击展开 · 双击编辑）")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -213,46 +422,178 @@ struct StatsView: View {
             .padding(.horizontal)
             .padding(.vertical, 6)
 
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(dayNotedEntries) { entry in
-                        Button {
-                            editingEntry = entry
-                        } label: {
-                            HStack(alignment: .top, spacing: 8) {
-                                Circle()
-                                    .fill(Color(hex: entry.category?.colorHex ?? "#8B8F97"))
-                                    .frame(width: 8, height: 8)
-                                    .padding(.top, 4)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(entry.category?.name ?? "未分类")
-                                            .font(.caption.bold())
-                                        Text("\(hhmm(entry.startTs))–\(entry.endTs.map(hhmm) ?? "现在")")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Text(entry.notes)
-                                        .font(.caption)
-                                        .multilineTextAlignment(.leading)
-                                }
-                                Spacer()
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    if dayNotedEntries.isEmpty {
-                        Text("这一天还没有带备注的记录")
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("搜索备注…", text: $waterfallQuery)
+                    .font(.caption)
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                    .onSubmit { searchFocused = false }
+                if !waterfallQuery.isEmpty {
+                    Button {
+                        waterfallQuery = ""
+                        searchFocused = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 24)
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 12)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Color(.systemGray6), in: Capsule())
+            .padding(.horizontal)
+            .padding(.bottom, 6)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        Color.clear.frame(height: 1).id(waterfallTopAnchorID)
+
+                        ForEach(Array(waterfallFeed.enumerated()), id: \.offset) { _, feedItem in
+                            switch feedItem {
+                            case .dayHeader(let headerDay):
+                                waterfallDayHeader(headerDay)
+                            case .note(let index, _, _):
+                                if let item = waterfallItem(at: index) {
+                                    switch item {
+                                    case .entry(let entry):
+                                        waterfallEntryRow(entry)
+                                    case .summary(let summary, let timestamp):
+                                        DailySummaryEditorRow(summary: summary, timestamp: timestamp)
+                                    }
+                                }
+                            }
+                        }
+
+                        if waterfallFeed.isEmpty {
+                            Text(waterfallQuery.isEmpty ? "这几天还没有带备注的记录" : "没有匹配的备注")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 24)
+                        }
+
+                        // Reaching the far end pages in earlier days.
+                        Button {
+                            loadedDayCount += Self.waterfallPageSize
+                        } label: {
+                            Text("载入更早的 \(Self.waterfallPageSize) 天")
+                                .font(.caption)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 9))
+                        }
+                        .buttonStyle(.plain)
+                        .id(waterfallLoadMoreID)
+
+                        Color.clear.frame(height: 1).id(waterfallNewestAnchorID)
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 12)
+                }
+                // Dragging the list puts the search keyboard away, the way
+                // every other iOS search field behaves.
+                .scrollDismissesKeyboard(.immediately)
+                .onAppear { scrollToNewest(proxy) }
+                .onChange(of: sortAscending) { scrollToNewest(proxy) }
+                .onChange(of: openWaterfallSignal) { scrollToNewest(proxy) }
             }
         }
+        // Tapping anywhere off the search field dismisses it. On the background
+        // only — a `.all` gesture over the whole view would swallow taps meant
+        // for the rows and their own note editors.
+        .background(
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { searchFocused = false }
+        )
+        .onChange(of: waterfallNotesFocused) { _, focused in
+            if !focused { commitWaterfallNotes() }
+        }
+    }
+
+    private func waterfallEntryRow(_ entry: TimeEntry) -> some View {
+        let isExpanded = expandedEntryID == entry.id
+        return VStack(spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                Circle()
+                    .fill(Color(hex: entry.category?.colorHex ?? "#8B8F97"))
+                    .frame(width: 8, height: 8)
+                    .padding(.top, 4)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(entry.category?.name ?? "未分类")
+                            .font(.caption.bold())
+                        Text("\(hhmm(entry.startTs))–\(entry.endTs.map(hhmm) ?? "现在")")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    if editingEntryID == entry.id {
+                        TextField("备注…", text: $waterfallDraftNotes, axis: .vertical)
+                            .font(.caption)
+                            .lineLimit(2...14)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .focused($waterfallNotesFocused)
+                    } else {
+                        Text(entry.notes)
+                            .font(.caption)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                TapGesture(count: 2)
+                    .exclusively(before: TapGesture(count: 1))
+                    .onEnded { tap in
+                        switch tap {
+                        case .first:
+                            startEditingWaterfallNotes(entry)
+                        case .second:
+                            guard editingEntryID == nil else { return }
+                            expandedEntryID = isExpanded ? nil : entry.id
+                        }
+                    }
+            )
+
+            if isExpanded {
+                EntryEditorCard(entry: entry) {
+                    expandedEntryID = nil
+                }
+            }
+        }
+        .padding(8)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func startEditingWaterfallNotes(_ entry: TimeEntry) {
+        expandedEntryID = nil
+        editingEntryID = entry.id
+        waterfallDraftNotes = entry.notes
+        Task { @MainActor in waterfallNotesFocused = true }
+    }
+
+    private func commitWaterfallNotes() {
+        guard let editingEntryID,
+              let entry = allEntries.first(where: { $0.id == editingEntryID })
+        else { return }
+        if waterfallDraftNotes != entry.notes {
+            entry.notes = waterfallDraftNotes
+            try? context.save()
+        }
+        self.editingEntryID = nil
+    }
+
+    private func finishWaterfallNotesEditing() {
+        commitWaterfallNotes()
+        waterfallNotesFocused = false
     }
 }

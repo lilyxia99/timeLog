@@ -2,14 +2,19 @@ import SwiftData
 import Foundation
 
 enum LogAssignment {
-    static func overlappingClosedEntries(startTs rangeStart: Date, endTs rangeEnd: Date, in context: ModelContext) -> [TimeEntry] {
+    /// Any entry — running or closed — whose time overlaps the given range.
+    /// A running entry's effective end is `now`, so it counts as "recorded
+    /// time" too and must not be silently clobbered without asking.
+    static func overlappingEntries(startTs rangeStart: Date, endTs rangeEnd: Date, in context: ModelContext, now: Date = .now) -> [TimeEntry] {
         let all = (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? []
         return all.filter { entry in
-            guard let entryEnd = entry.endTs else { return false }
+            let entryEnd = entry.endTs ?? now
             return entry.startTs < rangeEnd && entryEnd > rangeStart
         }
     }
 
+    /// Overwrites/trims/splits every entry that overlaps [startTs, endTs) and
+    /// inserts the new entry in their place.
     @discardableResult
     static func commit(category: Category, startTs: Date, endTs: Date, in context: ModelContext, now: Date = .now) -> TimeEntry {
         let all = (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? []
@@ -28,7 +33,7 @@ enum LogAssignment {
             } else if entry.startTs < startTs && entryEnd > endTs {
                 let originalEnd = entry.endTs
                 entry.endTs = startTs
-                context.insert(TimeEntry(category: entry.category, startTs: endTs, endTs: originalEnd, notes: entry.notes))
+                context.insert(TimeEntry(category: entry.category, linkedPlan: entry.linkedPlan, startTs: endTs, endTs: originalEnd, notes: entry.notes))
             } else if entry.startTs < startTs {
                 entry.endTs = startTs
             } else if entryEnd > endTs {
@@ -42,5 +47,36 @@ enum LogAssignment {
         context.insert(newEntry)
         try? context.save()
         return newEntry
+    }
+
+    /// Leaves every overlapping entry untouched and instead records the new
+    /// category only in the sub-ranges of [startTs, endTs) that are still
+    /// blank. Creates zero entries if the range is fully covered already.
+    static func commitOnlyGaps(category: Category, startTs: Date, endTs: Date, in context: ModelContext, now: Date = .now) {
+        let dayStart = Calendar.current.startOfDay(for: startTs)
+        let selection = (
+            start: Int(startTs.timeIntervalSince(dayStart) / 60),
+            end: Int((endTs.timeIntervalSince(dayStart) / 60).rounded())
+        )
+
+        let all = (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? []
+        let occupied: [(start: Int, end: Int)] = all.compactMap { entry in
+            let entryEnd = entry.endTs ?? now
+            guard entry.startTs < endTs && entryEnd > startTs else { return nil }
+            let s = max(0, Int(entry.startTs.timeIntervalSince(dayStart) / 60))
+            let e = min(1440, Int((entryEnd.timeIntervalSince(dayStart) / 60).rounded()))
+            return (s, e)
+        }
+
+        let gaps = IntervalMath.gaps(in: selection, excluding: occupied)
+        for gap in gaps where gap.end > gap.start {
+            context.insert(TimeEntry(
+                category: category,
+                startTs: dayStart.addingTimeInterval(Double(gap.start) * 60),
+                endTs: dayStart.addingTimeInterval(Double(gap.end) * 60),
+                notes: ""
+            ))
+        }
+        try? context.save()
     }
 }

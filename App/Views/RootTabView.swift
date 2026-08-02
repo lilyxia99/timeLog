@@ -1,16 +1,167 @@
 import SwiftUI
 
+private enum RootTab: Hashable {
+    case timeline, plan, stats, settings
+
+    var title: String {
+        switch self {
+        case .timeline: return "时间线"
+        case .plan: return "计划"
+        case .stats: return "统计"
+        case .settings: return "设置"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .timeline: return "clock"
+        case .plan: return "calendar"
+        case .stats: return "chart.pie"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
 struct RootTabView: View {
+    @State private var selectedTab: RootTab = .timeline
+    @State private var timelineReselectSignal = 0
+    @State private var planReselectSignal = 0
+    @State private var planOverlayOpenSignal = 0
+    @State private var statsReselectSignal = 0
+    @State private var timelineNoteFocusSignal = 0
+    @State private var statsWaterfallSignal = 0
+    @State private var planTodoListSignal = 0
+
     var body: some View {
-        TabView {
-            TimelineView()
-                .tabItem { Label("时间线", systemImage: "clock") }
-            PlanView()
-                .tabItem { Label("计划", systemImage: "calendar") }
-            StatsView()
-                .tabItem { Label("统计", systemImage: "chart.pie") }
-            SettingsView()
-                .tabItem { Label("设置", systemImage: "gearshape") }
+        VStack(spacing: 0) {
+            ZStack {
+                tabContent(.timeline) {
+                    TimelineView(
+                        reselectSignal: timelineReselectSignal,
+                        noteFocusSignal: timelineNoteFocusSignal
+                    )
+                }
+                tabContent(.plan) {
+                    PlanView(
+                        reselectSignal: planReselectSignal,
+                        openOverlaySignal: planOverlayOpenSignal,
+                        openTodoListSignal: planTodoListSignal
+                    )
+                }
+                tabContent(.stats) {
+                    StatsView(
+                        reselectSignal: statsReselectSignal,
+                        openWaterfallSignal: statsWaterfallSignal
+                    )
+                }
+                tabContent(.settings) {
+                    SettingsView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+
+            Divider()
+            fixedTabBar
+        }
+        // The tab bar belongs at the bottom of the screen at all times. Without
+        // this the keyboard shrinks the safe area and lifts the whole stack,
+        // leaving the four tabs floating on top of the keyboard.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onOpenURL { url in
+            guard url.scheme?.lowercased() == "timelog" else { return }
+            switch url.host?.lowercased() {
+            case "plan-and-actual":
+                selectedTab = .plan
+                planOverlayOpenSignal += 1
+            case "note":
+                // From the widget / Live Activity "记备注" button: jump to the
+                // running entry's note. A widget has no keyboard, so the most
+                // it can do is take you straight to the field.
+                selectedTab = .timeline
+                timelineNoteFocusSignal += 1
+            case "waterfall":
+                // Tapping the notes-waterfall widget lands on the same view.
+                selectedTab = .stats
+                statsWaterfallSignal += 1
+            case "todos":
+                // Tapping the todo widget lands on the todo list, not the
+                // plan/actual overlay.
+                selectedTab = .plan
+                planTodoListSignal += 1
+            default:
+                break
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tabContent<Content: View>(
+        _ tab: RootTab,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .opacity(selectedTab == tab ? 1 : 0)
+            .allowsHitTesting(selectedTab == tab)
+            .accessibilityHidden(selectedTab != tab)
+            .zIndex(selectedTab == tab ? 1 : 0)
+    }
+
+    private var fixedTabBar: some View {
+        HStack(spacing: 6) {
+            fixedTabButton(.timeline)
+            fixedTabButton(.plan)
+            fixedTabButton(.stats)
+            fixedTabButton(.settings)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+        .frame(height: 68)
+        .background(Color(.systemBackground))
+    }
+
+    private func fixedTabButton(_ tab: RootTab) -> some View {
+        Button {
+            select(tab)
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: tab.systemImage)
+                    .font(.system(size: 22, weight: .semibold))
+                Text(tab.title)
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+            }
+            .foregroundStyle(selectedTab == tab ? Color.accentColor : Color.primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(selectedTab == tab ? Color.accentColor.opacity(0.12) : Color(.secondarySystemBackground))
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
+    }
+
+    private func select(_ tab: RootTab) {
+        if selectedTab == tab {
+            sendReselectSignal(for: tab)
+        } else {
+            selectedTab = tab
+        }
+    }
+
+    private func sendReselectSignal(for tab: RootTab) {
+        switch tab {
+        case .timeline:
+            timelineReselectSignal += 1
+        case .plan:
+            planReselectSignal += 1
+        case .stats:
+            statsReselectSignal += 1
+        case .settings:
+            break
         }
     }
 }

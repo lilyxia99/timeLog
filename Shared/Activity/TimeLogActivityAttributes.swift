@@ -8,5 +8,7 @@ struct TimeLogActivityAttributes: ActivityAttributes {
         var categoryColorHex: String
         var startTs: Date
         var remainingMs: Double
+        /// Absolute deadline keeps the countdown stable across system redraws.
+        var remainingEndTs: Date?
     }
 }

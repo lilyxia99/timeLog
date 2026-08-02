@@ -54,28 +54,69 @@ final class TrackingServiceTests: XCTestCase {
         XCTAssertNil(TrackingService.runningEntry(in: context))
     }
 
-    func testRemainingMsIsDayMinusLoggedTime() throws {
+    func testRemainingMsIsTimeUntilNextMidnight() throws {
         let context = makeContext()
-        let cat = try firstCategory(context)
         let dayStart = Calendar.current.startOfDay(for: Date())
-        let t0 = dayStart.addingTimeInterval(3600) // 01:00
-        _ = TrackingService.start(category: cat, in: context, now: t0)
-        let t1 = t0.addingTimeInterval(1800) // ran 30 min
-        TrackingService.stop(in: context, now: t1)
+        let now = dayStart.addingTimeInterval(9 * 3600)
+        let dayEnd = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: dayStart))
 
-        let remaining = TrackingService.remainingMs(for: dayStart, in: context, now: t1)
-        XCTAssertEqual(remaining, 86_400_000 - 1_800_000, accuracy: 1)
+        let remaining = TrackingService.remainingMs(for: dayStart, in: context, now: now)
+        XCTAssertEqual(remaining, dayEnd.timeIntervalSince(now) * 1000, accuracy: 1)
     }
 
     func testRemainingMsClampsAtZero() throws {
         let context = makeContext()
-        let cat = try firstCategory(context)
         let dayStart = Calendar.current.startOfDay(for: Date())
-        let entry = TimeEntry(category: cat, startTs: dayStart, endTs: dayStart.addingTimeInterval(90_000))
-        context.insert(entry)
+        let dayEnd = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: dayStart))
+
+        let remaining = TrackingService.remainingMs(for: dayStart, in: context, now: dayEnd.addingTimeInterval(60))
+        XCTAssertEqual(remaining, 0)
+    }
+
+    func testStartingClosesEveryDuplicateRunningEntry() throws {
+        let context = makeContext()
+        let categories = try context.fetch(FetchDescriptor<Category>(sortBy: [SortDescriptor(\.sortOrder)]))
+        let first = try XCTUnwrap(categories.first)
+        let second = try XCTUnwrap(categories.dropFirst().first)
+        let now = Date()
+        let older = TimeEntry(category: first, startTs: now.addingTimeInterval(-120))
+        let newer = TimeEntry(category: first, startTs: now.addingTimeInterval(-60))
+        context.insert(older)
+        context.insert(newer)
         try context.save()
 
-        let remaining = TrackingService.remainingMs(for: dayStart, in: context, now: dayStart.addingTimeInterval(90_000))
-        XCTAssertEqual(remaining, 0)
+        let started = TrackingService.start(category: second, in: context, now: now)
+
+        XCTAssertEqual(older.endTs, now)
+        XCTAssertEqual(newer.endTs, now)
+        XCTAssertEqual(TrackingService.runningEntry(in: context)?.id, started.id)
+    }
+
+    func testRunningEntryChoosesMostRecentlyStartedWhenDuplicatesExist() throws {
+        let context = makeContext()
+        let cat = try firstCategory(context)
+        let now = Date()
+        let older = TimeEntry(category: cat, startTs: now.addingTimeInterval(-120))
+        let newer = TimeEntry(category: cat, startTs: now.addingTimeInterval(-60))
+        context.insert(older)
+        context.insert(newer)
+        try context.save()
+
+        XCTAssertEqual(TrackingService.runningEntry(in: context)?.id, newer.id)
+    }
+
+    func testRemainingMsDoesNotDependOnLoggedEntries() throws {
+        let context = makeContext()
+        let cat = try firstCategory(context)
+        let dayStart = Calendar.current.startOfDay(for: Date())
+        let now = dayStart.addingTimeInterval(9 * 3600)
+        let dayEnd = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: dayStart))
+        context.insert(TimeEntry(category: cat, startTs: dayStart, endTs: dayStart.addingTimeInterval(3600)))
+        context.insert(TimeEntry(category: cat, startTs: dayStart.addingTimeInterval(1800), endTs: dayStart.addingTimeInterval(5400)))
+        try context.save()
+
+        let remaining = TrackingService.remainingMs(for: dayStart, in: context, now: now)
+
+        XCTAssertEqual(remaining, dayEnd.timeIntervalSince(now) * 1000, accuracy: 1)
     }
 }

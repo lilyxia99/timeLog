@@ -2,7 +2,7 @@ import AppIntents
 import SwiftData
 import Foundation
 
-struct StopTrackingIntent: AppIntent {
+struct StopTrackingIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "停止记录"
     static var openAppWhenRun: Bool = false
 
@@ -12,10 +12,14 @@ struct StopTrackingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        let now = Date.now
+        WidgetRefresher.publishOptimisticStop(now: now)
+
         let container = testContainer ?? ModelContainerFactory.makeShared()
         let context = ModelContext(container)
-        TrackingService.stop(in: context)
-        WidgetRefresher.refreshAll(context: context)
+        TrackingService.stop(in: context, now: now)
+        AppGroup.markDataChanged()
+        await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context, now: now)
         return .result()
     }
 }

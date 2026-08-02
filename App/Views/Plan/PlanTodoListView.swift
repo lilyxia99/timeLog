@@ -1,31 +1,166 @@
 import SwiftUI
 import SwiftData
 
+/// One row of the merged plan+memo todo list.
+private struct TodoRow {
+    enum Kind {
+        case plan(DisplayedPlanOccurrence)
+        case memo(Memo)
+        case subscribed(SubscribedTodo)
+    }
+
+    let key: String
+    let kind: Kind
+    let item: TodoOrdering.Item
+}
+
+private struct DisplayedPlanOccurrence: Identifiable {
+    let plan: PlanEntry
+    let day: Date
+
+    var id: String {
+        "\(plan.id.uuidString)-\(day.timeIntervalSinceReferenceDate)"
+    }
+}
+
 struct PlanTodoListView: View {
     let day: Date
     @Environment(\.modelContext) private var context
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query private var allPlans: [PlanEntry]
     @Query private var allMemos: [Memo]
+    @Query private var allEntries: [TimeEntry]
+    @Query private var allCompletions: [PlanCompletion]
+    @Query private var allSubscribedTodos: [SubscribedTodo]
+    @Query private var allScheduleSegments: [PlanScheduleSegment]
 
     @State private var expandedPlanID: UUID?
+    @AppStorage("planTodoShowAll") private var showAllTodos = false
+    @State private var planNotesFocusRequests: [UUID: Int] = [:]
+    @State private var expandedCompletionGroups: Set<UUID> = []
 
-    private var dayPlans: [PlanEntry] {
-        allPlans
-            .filter { PlanRecurrence.occurs($0, on: day) }
-            .sorted { $0.startMin < $1.startMin }
+    @State private var showNextCategorySheet = false
+    @State private var convertingMemo: Memo?
+
+    private var displayedPlanOccurrences: [DisplayedPlanOccurrence] {
+        let occurrences: [DisplayedPlanOccurrence]
+        if showAllTodos {
+            let today = Calendar.current.startOfDay(for: .now)
+            occurrences = allPlans.map { plan in
+                let occurrenceDay = PlanCompletionService.isRecurring(plan)
+                    ? PlanCompletionService.activeOccurrenceDay(
+                        for: plan,
+                        today: today,
+                        completions: allCompletions
+                    )
+                    : Calendar.current.startOfDay(for: plan.date)
+                return DisplayedPlanOccurrence(plan: plan, day: occurrenceDay)
+            }
+        } else {
+            occurrences = PlanDurationStats.availablePlans(on: day, plans: allPlans).map {
+                DisplayedPlanOccurrence(plan: $0, day: Calendar.current.startOfDay(for: day))
+            }
+        }
+        return occurrences.sorted {
+            if $0.day == $1.day { return $0.plan.startMin < $1.plan.startMin }
+            return $0.day < $1.day
+        }
     }
 
     private var dayMemos: [Memo] {
-        allMemos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+        visibleMemos.sorted { $0.date < $1.date }
+    }
+
+    /// Plans and memos interleaved into one list: pending first, then the
+    /// completed ones newest-completion-first.
+    private var orderedTodoRows: [TodoRow] {
+        let planRows = displayedPlanOccurrences.enumerated().map { index, occurrence in
+            TodoRow(
+                key: "plan-\(occurrence.plan.id)-\(occurrence.day.timeIntervalSince1970)",
+                kind: .plan(occurrence),
+                item: TodoOrdering.Item(
+                    id: occurrence.plan.id,
+                    isDone: isDone(occurrence),
+                    completedAt: PlanCompletionService.completionDate(
+                        for: occurrence.plan,
+                        on: occurrence.day,
+                        completions: allCompletions
+                    ),
+                    sortKey: Double(index)
+                )
+            )
+        }
+        let memoRows = dayMemos.enumerated().map { index, memo in
+            TodoRow(
+                key: "memo-\(memo.id)",
+                kind: .memo(memo),
+                item: TodoOrdering.Item(
+                    id: memo.id,
+                    isDone: memo.done,
+                    completedAt: memo.completedAt,
+                    // Memos sort after plans among the pending group.
+                    sortKey: Double(planRows.count + index)
+                )
+            )
+        }
+        let subscribedRows = daySubscribedTodos.enumerated().map { index, todo in
+            TodoRow(
+                key: "sub-\(todo.id)",
+                kind: .subscribed(todo),
+                item: TodoOrdering.Item(
+                    id: todo.id,
+                    isDone: todo.done,
+                    completedAt: todo.completedAt,
+                    sortKey: Double(planRows.count + memoRows.count + index)
+                )
+            )
+        }
+        let all = planRows + memoRows + subscribedRows
+        let byID = Dictionary(all.map { ($0.item.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return TodoOrdering.sorted(all.map(\.item)).compactMap { byID[$0.id] }
+    }
+
+    /// Events pulled in from subscribed calendars for this day.
+    private var daySubscribedTodos: [SubscribedTodo] {
+        let visible = showAllTodos
+            ? allSubscribedTodos
+            : allSubscribedTodos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+        return visible.sorted { ($0.startMin, $0.title) < ($1.startMin, $1.title) }
+    }
+
+    private var visibleMemos: [Memo] {
+        showAllTodos ? allMemos : allMemos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+    }
+
+    private var runningEntry: TimeEntry? {
+        TrackingService.runningEntry(in: context)
+    }
+
+    private var recurringPlansWithHistory: [PlanEntry] {
+        allPlans
+            .filter { PlanCompletionService.isRecurring($0) }
+            .filter { !PlanCompletionService.completedDates(for: $0, completions: allCompletions).isEmpty }
+            .sorted { lhs, rhs in
+                let l = PlanCompletionService.completedDates(for: lhs, completions: allCompletions).first ?? .distantPast
+                let r = PlanCompletionService.completedDates(for: rhs, completions: allCompletions).first ?? .distantPast
+                return l > r
+            }
     }
 
     var body: some View {
         VStack(spacing: 0) {
+            Picker("范围", selection: $showAllTodos) {
+                Text("当日").tag(false)
+                Text("全部").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.top, 6)
+
             HStack(spacing: 10) {
                 addButton("+ 备忘/待办") {
                     context.insert(Memo(date: Calendar.current.startOfDay(for: day)))
-                    try? context.save()
+                    WidgetRefresher.saveAndSyncWidgets(context)
                 }
                 addButton("+ 时间块待办") {
                     let plan = PlanEntry(
@@ -35,7 +170,7 @@ struct PlanTodoListView: View {
                         endMin: 10 * 60
                     )
                     context.insert(plan)
-                    try? context.save()
+                    WidgetRefresher.saveAndSyncWidgets(context)
                     expandedPlanID = plan.id
                 }
             }
@@ -44,20 +179,27 @@ struct PlanTodoListView: View {
 
             ScrollView {
                 LazyVStack(spacing: 8) {
-                    ForEach(dayPlans.filter { !$0.done }) { plan in
-                        planRow(plan)
-                    }
-                    ForEach(dayMemos.filter { !$0.done }) { memo in
-                        memoRow(memo)
-                    }
-                    ForEach(dayPlans.filter(\.done)) { plan in
-                        planRow(plan)
-                    }
-                    ForEach(dayMemos.filter(\.done)) { memo in
-                        memoRow(memo)
+                    // Plans and memos share one ordering so a just-completed
+                    // item lands at the head of the completed group rather
+                    // than at the very bottom of the list.
+                    ForEach(orderedTodoRows, id: \.key) { row in
+                        switch row.kind {
+                        case .plan(let occurrence):
+                            planRow(occurrence.plan, occurrenceDay: occurrence.day)
+                        case .memo(let memo):
+                            memoRow(memo)
+                        case .subscribed(let todo):
+                            subscribedRow(todo)
+                        }
                     }
 
-                    if dayPlans.isEmpty && dayMemos.isEmpty {
+                    if showAllTodos {
+                        ForEach(recurringPlansWithHistory) { plan in
+                            completedHistoryGroup(plan)
+                        }
+                    }
+
+                    if displayedPlanOccurrences.isEmpty && dayMemos.isEmpty {
                         Text("这一天没有计划，切换到「计划」视图创建")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -67,6 +209,31 @@ struct PlanTodoListView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 12)
             }
+        }
+        .sheet(isPresented: $showNextCategorySheet) {
+            CategoryPickerSheet(
+                title: "停止当前记录后，接下来记录哪个分类？",
+                categories: categories,
+                onPick: { category in
+                    showNextCategorySheet = false
+                    // Backdate to where the previous block ended, so the
+                    // seconds spent choosing a category don't come back as an
+                    // "未记录" hole in the timeline.
+                    TrackingService.startContinuingPrevious(category: category, in: context)
+                    WidgetRefresher.refreshAll(context: context)
+                },
+                onCancel: {
+                    showNextCategorySheet = false
+                    WidgetRefresher.refreshAll(context: context)
+                }
+            )
+        }
+        .sheet(item: $convertingMemo) { memo in
+            MemoToTimeBlockSheet(
+                memo: memo,
+                day: day,
+                defaultStartMin: MemoConversion.endOfLastBlockMinute(day: day, in: context)
+            )
         }
     }
 
@@ -88,10 +255,12 @@ struct PlanTodoListView: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(done ? color : Color.clear)
                     .strokeBorder(done ? color : Color(.systemGray3), lineWidth: 1.5)
                     .frame(width: 22, height: 22)
                 if done {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 22, height: 22)
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
@@ -105,76 +274,306 @@ struct PlanTodoListView: View {
         String(format: "%02d:%02d", (minute / 60) % 24, minute % 60)
     }
 
-    private func planRow(_ plan: PlanEntry) -> some View {
+    private func isDone(_ occurrence: DisplayedPlanOccurrence) -> Bool {
+        PlanCompletionService.isDone(
+            occurrence.plan,
+            on: occurrence.day,
+            completions: allCompletions
+        )
+    }
+
+    private func planRow(_ plan: PlanEntry, occurrenceDay: Date) -> some View {
         let color = Color(hex: plan.category?.colorHex ?? "#8B8F97")
         let title = plan.todo.isEmpty ? "\(plan.category?.name ?? "未分类")（未填写待办）" : plan.todo
         let isExpanded = expandedPlanID == plan.id
+        let isDone = PlanCompletionService.isDone(
+            plan,
+            on: occurrenceDay,
+            completions: allCompletions
+        )
+        let duration = PlanDurationStats.summary(for: plan, entries: allEntries)
+
+        let isPlanRunning = runningEntry?.linkedPlan?.id == plan.id
 
         return VStack(spacing: 4) {
             HStack(spacing: 8) {
-                checkbox(done: plan.done, color: color) {
-                    plan.done.toggle()
-                    try? context.save()
-                }
-                Button {
+                checkbox(done: isDone, color: color) {
                     withAnimation(.easeInOut(duration: 0.15)) {
-                        expandedPlanID = isExpanded ? nil : plan.id
+                        PlanCompletionService.setDone(
+                            !isDone,
+                            for: plan,
+                            on: occurrenceDay,
+                            completions: allCompletions,
+                            in: context
+                        )
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(color).frame(width: 7, height: 7)
-                        Text("\(minuteToHHMM(plan.startMin))–\(minuteToHHMM(plan.endMin))")
+                }
+                HStack(spacing: 6) {
+                    Circle().fill(color).frame(width: 7, height: 7)
+
+                    Text(occurrenceDay.formatted(date: .numeric, time: .omitted))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    Text("\(minuteToHHMM(plan.startMin))–\(minuteToHHMM(plan.endMin))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(title)
+                        .font(.caption)
+                        .strikethrough(isDone)
+                        .foregroundStyle(isDone ? .secondary : .primary)
+                        .lineLimit(1)
+                    if duration.totalMs > 0 {
+                        Text(TimeFormatting.fmtDur(duration.totalMs))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                        Text(title)
-                            .font(.caption)
-                            .strikethrough(plan.done)
-                            .foregroundStyle(plan.done ? .secondary : .primary)
-                            .lineLimit(1)
-                        Spacer()
                     }
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color(.systemGray6))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(isExpanded ? color : .clear, lineWidth: 1)
-                    )
+                    Spacer()
                 }
-                .buttonStyle(.plain)
+                .contentShape(Rectangle())
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color(.systemGray6))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(isExpanded ? color : .clear, lineWidth: 1)
+                )
+                .gesture(
+                    TapGesture(count: 2)
+                        .exclusively(before: TapGesture(count: 1))
+                        .onEnded { tap in
+                            switch tap {
+                            case .first:
+                                expandedPlanID = plan.id
+                                planNotesFocusRequests[plan.id, default: 0] += 1
+                            case .second:
+                                expandedPlanID = isExpanded ? nil : plan.id
+                            }
+                        }
+                )
+
+                // Quick Play/Stop Action Button
+                if let category = plan.category {
+                    Button {
+                        if isPlanRunning {
+                            // Stop current tracking and ask which category to start next
+                            TrackingService.stop(in: context)
+                            showNextCategorySheet = true
+                        } else {
+                            let entry = TrackingService.start(category: category, in: context)
+                            // Link through PlanLinking so the todo's text lands
+                            // in the block's notes, exactly as it does when the
+                            // two are linked by hand.
+                            PlanLinking.link(entry: entry, to: plan, in: context)
+                            WidgetRefresher.saveAndSyncWidgets(context)
+                            WidgetRefresher.refreshAll(context: context)
+                        }
+                    } label: {
+                        Image(systemName: isPlanRunning ? "stop.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 24))
+                            .foregroundStyle(isPlanRunning ? Color.red : Color.green)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
 
             if isExpanded {
-                PlanEditorForm(plan: plan) {
+                PlanEditorForm(
+                    plan: plan,
+                    displayDay: occurrenceDay,
+                    notesFocusRequest: planNotesFocusRequests[plan.id, default: 0]
+                ) {
                     expandedPlanID = nil
-                    context.delete(plan)
-                    try? context.save()
+                    PlanDeletion.delete(plan, in: context)
+                    WidgetRefresher.saveAndSyncWidgets(context)
                 }
                 .padding(.leading, 30)
             }
         }
+        .id("\(plan.id)-\(occurrenceDay.timeIntervalSinceReferenceDate)-\(isDone)-\(isExpanded)-\(isPlanRunning)")
+    }
+
+    private func completedHistoryGroup(_ plan: PlanEntry) -> some View {
+        let dates = PlanCompletionService.completedDates(for: plan, completions: allCompletions)
+        let color = Color(hex: plan.category?.colorHex ?? "#8B8F97")
+        let expanded = Binding(
+            get: { expandedCompletionGroups.contains(plan.id) },
+            set: { value in
+                if value { expandedCompletionGroups.insert(plan.id) }
+                else { expandedCompletionGroups.remove(plan.id) }
+            }
+        )
+
+        return DisclosureGroup(isExpanded: expanded) {
+            VStack(spacing: 5) {
+                ForEach(dates, id: \.self) { completedDay in
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(color)
+                        Text(completedDay.formatted(date: .complete, time: .omitted))
+                            .font(.caption)
+                        Spacer()
+                        Button("撤销") {
+                            PlanCompletionService.setDone(
+                                false,
+                                for: plan,
+                                on: completedDay,
+                                completions: allCompletions,
+                                in: context
+                            )
+                        }
+                        .font(.caption2)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .padding(.top, 6)
+        } label: {
+            HStack(spacing: 7) {
+                Circle().fill(color).frame(width: 7, height: 7)
+                Text(plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo)
+                    .font(.caption.bold())
+                    .lineLimit(1)
+                Spacer()
+                Text("已完成 \(dates.count) 次")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func memoRow(_ memo: Memo) -> some View {
+        MemoRowItem(memo: memo, context: context) { convertingMemo = $0 }
+    }
+
+    /// Read-only row for an event from a subscribed calendar: the text and
+    /// time come from the feed, only the checkbox is ours.
+    private func subscribedRow(_ todo: SubscribedTodo) -> some View {
         HStack(spacing: 8) {
-            checkbox(done: memo.done, color: Color(.systemGray)) {
-                memo.done.toggle()
-                try? context.save()
+            Button {
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    todo.setDone(!todo.done)
+                    WidgetRefresher.saveAndSyncWidgets(context)
+                    AppGroup.markDataChanged()
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .strokeBorder(todo.done ? Color(.systemGray) : Color(.systemGray3), lineWidth: 1.5)
+                        .frame(width: 22, height: 22)
+                    if todo.done {
+                        Circle().fill(Color(.systemGray)).frame(width: 22, height: 22)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
             }
+            .buttonStyle(.plain)
+
             HStack(spacing: 6) {
-                Circle().fill(Color(.systemGray3)).frame(width: 7, height: 7)
-                TextField("备忘/待办…", text: Binding(
-                    get: { memo.text },
-                    set: { memo.text = $0; try? context.save() }
-                ))
-                .font(.caption)
-                .strikethrough(memo.done)
+                Image(systemName: "calendar")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                Text(todo.isAllDay
+                     ? "全天"
+                     : String(format: "%02d:%02d", todo.startMin / 60, todo.startMin % 60))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Text(todo.title.isEmpty ? "（无标题）" : todo.title)
+                    .font(.caption)
+                    .strikethrough(todo.done)
+                    .foregroundStyle(todo.done ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+        }
+    }
+}
+
+private struct MemoRowItem: View {
+    @Bindable var memo: Memo
+    let context: ModelContext
+    let onConvert: (Memo) -> Void
+
+    @State private var isEditing = false
+    @State private var showDetails = false
+    @State private var draftText = ""
+    @State private var focused = false
+
+    var body: some View {
+        let isDone = memo.done
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        memo.setDone(!isDone)
+                        WidgetRefresher.saveAndSyncWidgets(context)
+                    }
+                } label: {
+                    ZStack {
+                        Circle()
+                            .strokeBorder(isDone ? Color(.systemGray) : Color(.systemGray3), lineWidth: 1.5)
+                            .frame(width: 22, height: 22)
+                        if isDone {
+                            Circle().fill(Color(.systemGray)).frame(width: 22, height: 22)
+                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 6) {
+                    Circle().fill(Color(.systemGray3)).frame(width: 7, height: 7)
+
+                    Text(memo.date.formatted(date: .numeric, time: .omitted))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    if isEditing {
+                        NotesEditor(
+                            text: $draftText,
+                            isEditing: $focused,
+                            placeholder: "备忘/待办…",
+                            onSubmit: { commitText() }
+                        )
+                        .frame(minHeight: 30)
+                    } else {
+                        Text(memo.text.isEmpty ? "双击添加备忘/待办…" : memo.text)
+                            .font(.caption)
+                            .strikethrough(isDone)
+                            .foregroundStyle(memo.text.isEmpty || isDone ? .secondary : .primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) { startEditing() }
+                    }
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { showDetails.toggle() }
+                    } label: {
+                        Image(systemName: showDetails ? "chevron.up" : "chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color(.systemGray6))
+                )
+
                 Button {
                     context.delete(memo)
-                    try? context.save()
+                    WidgetRefresher.saveAndSyncWidgets(context)
                 } label: {
                     Image(systemName: "xmark")
                         .font(.caption2)
@@ -182,12 +581,48 @@ struct PlanTodoListView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(.systemGray6))
-            )
+
+            if showDetails {
+                VStack(alignment: .leading, spacing: 6) {
+                    DatePicker("日期", selection: $memo.date, displayedComponents: [.date])
+                        .font(.caption)
+                        .onChange(of: memo.date) { _, _ in WidgetRefresher.saveAndSyncWidgets(context) }
+                    Button {
+                        onConvert(memo)
+                        showDetails = false
+                    } label: {
+                        Text("转成时间块")
+                            .font(.caption.bold())
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding(10)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
+            }
         }
+        // No per-row keyboard toolbar: every visible row registered one, so
+        // four memos on screen stacked four "完成" buttons above the keyboard.
+        // Return commits, and tapping anywhere off the field saves too.
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { commitText() }
+        }
+        .id("\(memo.id)-\(isDone)")
+    }
+
+    private func startEditing() {
+        draftText = memo.text
+        isEditing = true
+        focused = true
+    }
+
+    private func commitText() {
+        guard isEditing else { return }
+        if draftText != memo.text {
+            memo.text = draftText
+            WidgetRefresher.saveAndSyncWidgets(context)
+        }
+        focused = false
+        isEditing = false
     }
 }

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>logFormatVersion</key>
+	<integer>13</integer>
+	<key>logs</key>
+	<dict>
+		<key>261D2667-5F19-4A42-A611-1FEB1492F432</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>261D2667-5F19-4A42-A611-1FEB1492F432.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>E</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>1</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>8</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>TimeLog project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>TimeLog</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project TimeLog with scheme TimeLog and configuration Debug</string>
+			<key>timeStartedRecording</key>
+			<real>806600375.78689396</real>
+			<key>timeStoppedRecording</key>
+			<real>806600402.24875796</real>
+			<key>title</key>
+			<string>Building project TimeLog with scheme TimeLog and configuration Debug</string>
+			<key>uniqueIdentifier</key>
+			<string>261D2667-5F19-4A42-A611-1FEB1492F432</string>
+		</dict>
+		<key>F9251FE9-127F-435E-80BE-F38B689DE89D</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>F9251FE9-127F-435E-80BE-F38B689DE89D.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>E</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>1</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>3</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>TimeLog project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>TimeLog</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project TimeLog with scheme TimeLog and configuration Debug</string>
+			<key>timeStartedRecording</key>
+			<real>806600564.26079404</real>
+			<key>timeStoppedRecording</key>
+			<real>806600568.73682594</real>
+			<key>title</key>
+			<string>Building project TimeLog with scheme TimeLog and configuration Debug</string>
+			<key>uniqueIdentifier</key>
+			<string>F9251FE9-127F-435E-80BE-F38B689DE89D</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
