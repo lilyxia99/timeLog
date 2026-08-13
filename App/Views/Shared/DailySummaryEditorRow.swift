@@ -45,7 +45,11 @@ struct DailySummaryEditorRow: View {
         .padding(10)
         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
         .contentShape(Rectangle())
-        .onTapGesture { startEditing() }
+        // Double tap, like every other notes field. With a single-tap gesture
+        // the first tap opened the panel and the second one landed on the
+        // freshly presented sheet and dismissed it again — which read as the
+        // editor flashing open and vanishing.
+        .onTapGesture(count: 2) { startEditing() }
         .onAppear { draft = summary.text }
         .onChange(of: summary.id) { draft = summary.text }
     }
