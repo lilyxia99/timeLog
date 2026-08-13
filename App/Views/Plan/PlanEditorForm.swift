@@ -13,26 +13,36 @@ struct PlanEditorForm: View {
     @Query(sort: \TimeEntry.startTs) private var allEntries: [TimeEntry]
     @Query private var allCompletions: [PlanCompletion]
     @Query private var allScheduleSegments: [PlanScheduleSegment]
+    @Query private var allPlans: [PlanEntry]
+    @Query private var allIrregularOccurrences: [IrregularOccurrence]
     let onDelete: () -> Void
+    /// Deleting just this day's occurrence of a recurring todo. Nil where that
+    /// distinction does not apply.
+    var onDeleteOccurrence: (() -> Void)?
 
     @State private var draftTodo: String
     @State private var showTimeBlockPicker = false
     @State private var categoryPickerExpanded = false
     @State private var confirmingDelete = false
-    @FocusState private var notesFocused: Bool
+    /// The irregular series this todo is about to be folded into.
+    @State private var pendingMerge: PlanEntry?
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
 
     init(
         plan: PlanEntry,
         displayDay: Date? = nil,
         notesFocusRequest: Int = 0,
         usesOverlayLayout: Bool = false,
-        onDelete: @escaping () -> Void
+        onDelete: @escaping () -> Void,
+        onDeleteOccurrence: (() -> Void)? = nil
     ) {
         self.plan = plan
         self.displayDay = displayDay
         self.notesFocusRequest = notesFocusRequest
         self.usesOverlayLayout = usesOverlayLayout
         self.onDelete = onDelete
+        self.onDeleteOccurrence = onDeleteOccurrence
         self._draftTodo = State(initialValue: plan.todo)
     }
 
@@ -203,7 +213,12 @@ struct PlanEditorForm: View {
             isPresented: $confirmingDelete,
             titleVisibility: .visible
         ) {
-            Button("删除", role: .destructive) { onDelete() }
+            if onDeleteOccurrence != nil, PlanCompletionService.isRecurring(plan) {
+                Button("只删除这一天", role: .destructive) { onDeleteOccurrence?() }
+                Button("删除全部重复", role: .destructive) { onDelete() }
+            } else {
+                Button("删除", role: .destructive) { onDelete() }
+            }
             Button("取消", role: .cancel) { confirmingDelete = false }
         } message: {
             let completed = PlanCompletionService.completedDates(for: plan, completions: allCompletions).count
@@ -211,22 +226,13 @@ struct PlanEditorForm: View {
                  ? "「\(plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo)」的所有重复都会被删除，包含 \(completed) 次完成记录。此操作无法撤销。"
                  : "「\(plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo)」的所有重复都会被删除。此操作无法撤销。")
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("完成", action: finishTodoEditing)
-            }
-        }
         .onAppear {
             draftTodo = plan.todo
-            if notesFocusRequest > 0 { notesFocused = true }
+            if notesFocusRequest > 0 { startTodoEditing() }
         }
         .onChange(of: notesFocusRequest) {
             draftTodo = plan.todo
-            notesFocused = true
-        }
-        .onChange(of: notesFocused) { _, focused in
-            if !focused { commitTodo() }
+            startTodoEditing()
         }
         .onDisappear { commitTodo() }
     }
@@ -236,14 +242,74 @@ struct PlanEditorForm: View {
     }
 
     private var todoEditor: some View {
-        TextField("添加备注/待办事项…", text: $draftTodo, axis: .vertical)
+        // Tapping opens the shared bottom panel, like every other notes field.
+        Text(draftTodo.isEmpty ? "添加备注/待办事项…" : draftTodo)
             .font(.caption)
-            .lineLimit(2...14)
+            .foregroundStyle(draftTodo.isEmpty ? .secondary : .primary)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .topLeading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(8)
-            .focused($notesFocused)
             .background(Color(.systemGray6))
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+            .onTapGesture { startTodoEditing() }
+    }
+
+    private func startTodoEditing() {
+        noteEditCenter.open(NoteEditRequest(
+            id: plan.id,
+            subtitle: plan.category?.name ?? "未分类",
+            placeholder: "添加备注/待办事项…",
+            initialText: plan.todo,
+            onCommit: { text in
+                draftTodo = text
+                commitTodo()
+            }
+        ), host: noteEditHost)
+    }
+
+    private var reminderSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("待办提醒", isOn: Binding(
+                get: { plan.reminderEnabled },
+                set: { enabled in
+                    plan.reminderEnabled = enabled
+                    try? context.save()
+                    Task { @MainActor in
+                        if enabled {
+                            let granted = await PlanReminderService.requestAuthorizationAndSchedule(in: context)
+                            if !granted {
+                                plan.reminderEnabled = false
+                                try? context.save()
+                            }
+                        } else {
+                            await PlanReminderService.rescheduleIfAuthorized(in: context)
+                        }
+                    }
+                }
+            ))
+            .font(.caption)
+
+            if plan.reminderEnabled {
+                Picker("提前", selection: Binding(
+                    get: { plan.reminderMinutesBefore },
+                    set: { minutes in
+                        plan.reminderMinutesBefore = minutes
+                        try? context.save()
+                        Task { await PlanReminderService.rescheduleIfAuthorized(in: context) }
+                    }
+                )) {
+                    Text("准时").tag(0)
+                    Text("提前 5 分钟").tag(5)
+                    Text("提前 10 分钟").tag(10)
+                    Text("提前 15 分钟").tag(15)
+                    Text("提前 30 分钟").tag(30)
+                    Text("提前 1 小时").tag(60)
+                }
+                .pickerStyle(.menu)
+                .font(.caption)
+            }
+        }
     }
 
     private var categorySelection: Binding<Category?> {
@@ -331,6 +397,95 @@ struct PlanEditorForm: View {
             return "已做 \(TimeFormatting.fmtDur(durationSummary.totalMs))"
         }
         return "累计 \(TimeFormatting.fmtDur(durationSummary.totalMs)) · 日均 \(TimeFormatting.fmtDur(durationSummary.averageMs))"
+    }
+
+    /// Series this todo could be folded into: every irregular one except
+    /// itself. Hidden entirely when the todo already *is* an irregular series,
+    /// since merging a series into another would lose its own history.
+    private var mergeCandidates: [PlanEntry] {
+        IrregularPlanService.mergeCandidates(for: plan, in: allPlans)
+            .filter { $0.category?.id == plan.category?.id }
+    }
+
+    @ViewBuilder
+    private var mergeIntoIrregularSection: some View {
+        if !mergeCandidates.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("并入不定期系列")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Menu {
+                    ForEach(mergeCandidates) { series in
+                        Button {
+                            pendingMerge = series
+                        } label: {
+                            Text(mergeMenuLabel(series))
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.triangle.merge")
+                        Text("选择一个不定期待办…")
+                        Spacer()
+                        Image(systemName: "chevron.down")
+                    }
+                    .font(.caption)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Color(.systemGray4))
+                    )
+                }
+
+                Text("这条待办会并入所选系列：已记录的时间会转到系列名下，这条本身会被删除。")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            .confirmationDialog(
+                "并入不定期系列？",
+                isPresented: Binding(
+                    get: { pendingMerge != nil },
+                    set: { if !$0 { pendingMerge = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: pendingMerge
+            ) { series in
+                Button("并入「\(seriesName(series))」") { performMerge(into: series) }
+                Button("取消", role: .cancel) { pendingMerge = nil }
+            } message: { series in
+                let linked = PlanDurationStats.linkedEntries(for: plan, entries: allEntries).count
+                Text(linked > 0
+                     ? "\(linked) 条已记录的时间会转到「\(seriesName(series))」名下，这条待办本身会被删除。"
+                     : "这条待办会被删除，\(referenceDay.formatted(date: .abbreviated, time: .omitted)) 会记为「\(seriesName(series))」的一次。")
+            }
+        }
+    }
+
+    private func seriesName(_ series: PlanEntry) -> String {
+        series.todo.isEmpty ? (series.category?.name ?? "未分类") : series.todo
+    }
+
+    private func mergeMenuLabel(_ series: PlanEntry) -> String {
+        let summary = PlanDurationStats.summary(for: series, entries: allEntries)
+        guard summary.activeDayCount > 0 else { return seriesName(series) }
+        return "\(seriesName(series))（共 \(summary.activeDayCount) 次 · 平均 \(TimeFormatting.fmtDur(summary.averageMs))）"
+    }
+
+    private func performMerge(into series: PlanEntry) {
+        pendingMerge = nil
+        IrregularPlanService.convert(
+            plan,
+            into: series,
+            on: referenceDay,
+            occurrences: allIrregularOccurrences,
+            in: context
+        )
+        WidgetRefresher.saveAndSyncWidgets(context)
+        // This form is now showing a deleted plan — get out before anything
+        // reads it.
+        onDelete()
     }
 
     private var linkedTimeBlocksSection: some View {
@@ -431,10 +586,12 @@ struct PlanEditorForm: View {
                         }
                     }
                 }
+                .scrollIndicators(.visible)
+                .frame(maxHeight: .infinity)
             }
         }
         .padding(14)
-        .frame(width: 310, height: min(360, CGFloat(dayEntries.count * 52 + 100)))
+        .frame(width: 330, height: min(520, max(260, CGFloat(dayEntries.count * 58 + 120))))
     }
 
     private func timeEntryLabel(_ entry: TimeEntry) -> String {
@@ -516,6 +673,18 @@ struct PlanEditorForm: View {
             plan.monthlyNth = PlanRecurrence.isLastWeekdayOfMonth(day)
                 ? -1
                 : PlanRecurrence.nthWeekdayOfMonth(day)
+        case .irregular:
+            // An irregular todo is shown only on days it was recorded on, so
+            // switching to it with no occurrences would make the todo vanish
+            // from every day at once. Keep it on the day being edited.
+            IrregularPlanService.adopt(
+                series: plan,
+                on: day,
+                startMin: plan.startMin,
+                endMin: plan.endMin,
+                occurrences: allIrregularOccurrences,
+                in: context
+            )
         default:
             break
         }
@@ -525,11 +694,6 @@ struct PlanEditorForm: View {
         guard draftTodo != plan.todo else { return }
         plan.todo = draftTodo
         try? context.save()
-    }
-
-    private func finishTodoEditing() {
-        commitTodo()
-        notesFocused = false
     }
 
     private var planDateBinding: Binding<Date> {
@@ -546,7 +710,8 @@ struct PlanEditorForm: View {
     /// editing a recurring todo shifts it from that day forward rather than
     /// retroactively moving occurrences that already happened.
     private var effectiveTimes: (startMin: Int, endMin: Int) {
-        PlanSchedule.times(for: plan, on: referenceDay, segments: allScheduleSegments)
+        IrregularPlanService.times(for: plan, on: referenceDay, occurrences: allIrregularOccurrences)
+            ?? PlanSchedule.times(for: plan, on: referenceDay, segments: allScheduleSegments)
     }
 
     private func minuteBinding(_ keyPath: ReferenceWritableKeyPath<PlanEntry, Int>) -> Binding<Date> {
@@ -561,14 +726,19 @@ struct PlanEditorForm: View {
                 let c = Calendar.current.dateComponents([.hour, .minute], from: newDate)
                 let minute = (c.hour ?? 0) * 60 + (c.minute ?? 0)
                 let times = effectiveTimes
-                PlanSchedule.move(
-                    plan,
-                    on: referenceDay,
-                    startMin: isStart ? minute : times.startMin,
-                    endMin: isStart ? times.endMin : minute,
-                    segments: allScheduleSegments,
-                    in: context
-                )
+                let start = isStart ? minute : times.startMin
+                let end = isStart ? times.endMin : minute
+                if IrregularPlanService.isIrregular(plan) {
+                    IrregularPlanService.moveOccurrence(
+                        of: plan, on: referenceDay, startMin: start, endMin: end,
+                        occurrences: allIrregularOccurrences, in: context
+                    )
+                } else {
+                    PlanSchedule.move(
+                        plan, on: referenceDay, startMin: start, endMin: end,
+                        segments: allScheduleSegments, in: context
+                    )
+                }
                 WidgetRefresher.saveAndSyncWidgets(context)
             }
         )

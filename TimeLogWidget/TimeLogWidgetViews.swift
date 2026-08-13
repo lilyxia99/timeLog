@@ -163,15 +163,25 @@ private struct LargePlanActualWidgetView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Circle()
-                    .fill(Color(hex: entry.categoryColorHex))
-                    .frame(width: 7, height: 7)
-                Text(entry.categoryName)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                if entry.isRunning {
-                    Text(entry.startTs ?? entry.date, style: .timer)
-                        .font(.caption.monospacedDigit())
+                if let title = entry.nextPlanTitle, let start = entry.nextPlanStart {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color(hex: entry.nextPlanColorHex ?? "#8B8F97"))
+                            .frame(width: 6, height: 6)
+                        Text("下一项")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(title)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                        Text(start, format: .dateTime.hour().minute())
+                            .font(.caption.monospacedDigit())
+                    }
+                    .frame(maxWidth: 185, alignment: .trailing)
+                } else {
+                    Text("没有下一项待办")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
 

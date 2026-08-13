@@ -41,7 +41,47 @@ enum PlanDeletion {
             context.delete(segment)
         }
 
+        // 4. And, for an irregular series, the days it happened.
+        let occurrences = (try? context.fetch(FetchDescriptor<IrregularOccurrence>())) ?? []
+        for occurrence in occurrences where occurrence.planID == planID {
+            context.delete(occurrence)
+        }
+
+        let skipped = (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? []
+        for occurrence in skipped where occurrence.planID == planID {
+            context.delete(occurrence)
+        }
+
         context.delete(plan)
+    }
+
+    /// Removes only `day` from a repeating series. An irregular series owns
+    /// explicit occurrences, while a rule-based series needs a persisted
+    /// exception so its next scheduled day remains intact.
+    static func deleteOccurrence(_ plan: PlanEntry, on day: Date, in context: ModelContext) {
+        let type = PlanRepeatType(rawValue: plan.repeatType) ?? .none
+        if type == .irregular {
+            let all = (try? context.fetch(FetchDescriptor<IrregularOccurrence>())) ?? []
+            IrregularPlanService.removeOccurrence(of: plan, on: day, occurrences: all, in: context)
+            return
+        }
+        guard type != .none else {
+            delete(plan, in: context)
+            try? context.save()
+            return
+        }
+
+        let key = PlanCompletion.dayKey(for: day)
+        let skipped = (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? []
+        if !skipped.contains(where: { $0.planID == plan.id && $0.dayKey == key }) {
+            context.insert(PlanSkippedOccurrence(planID: plan.id, date: day))
+        }
+        // A deleted occurrence cannot remain in the completed-history group.
+        let completions = (try? context.fetch(FetchDescriptor<PlanCompletion>())) ?? []
+        for completion in completions where completion.planID == plan.id && completion.dayKey == key {
+            context.delete(completion)
+        }
+        try? context.save()
     }
 
     /// Repairs a store that already contains references to plans deleted before
@@ -65,6 +105,18 @@ enum PlanDeletion {
         let segments = (try? context.fetch(FetchDescriptor<PlanScheduleSegment>())) ?? []
         for segment in segments where !livePlanIDs.contains(segment.planID) {
             context.delete(segment)
+            removed += 1
+        }
+
+        let occurrences = (try? context.fetch(FetchDescriptor<IrregularOccurrence>())) ?? []
+        for occurrence in occurrences where !livePlanIDs.contains(occurrence.planID) {
+            context.delete(occurrence)
+            removed += 1
+        }
+
+        let skipped = (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? []
+        for occurrence in skipped where !livePlanIDs.contains(occurrence.planID) {
+            context.delete(occurrence)
             removed += 1
         }
 

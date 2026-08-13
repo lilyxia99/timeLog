@@ -2,9 +2,19 @@ import SwiftUI
 import SwiftData
 
 private enum StatsMode {
-    case pie, waterfall
+    case pie, waterfall, goals
 
-    var next: StatsMode { self == .pie ? .waterfall : .pie }
+    var next: StatsMode {
+        switch self { case .pie: return .waterfall; case .waterfall: return .goals; case .goals: return .pie }
+    }
+
+    var previous: StatsMode {
+        switch self { case .pie: return .goals; case .waterfall: return .pie; case .goals: return .waterfall }
+    }
+
+    var title: String {
+        switch self { case .pie: return "统计"; case .waterfall: return "备注瀑布流"; case .goals: return "一个小目标" }
+    }
 }
 
 private enum StatsDistributionScope: String, CaseIterable, Identifiable {
@@ -63,10 +73,12 @@ struct StatsView: View {
 
     let reselectSignal: Int
     let openWaterfallSignal: Int
+    let openGoalsSignal: Int
 
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
     @State private var mode: StatsMode = .pie
     @State private var distributionScope: StatsDistributionScope = .day
+    @State private var cachedMonthAverage: MonthAverageStatsResult?
     /// Shared with the notes-waterfall widget, so both read the same order.
     @AppStorage("waterfallSortAscending", store: UserDefaults(suiteName: AppGroup.id))
     private var sortAscending = true
@@ -87,9 +99,10 @@ struct StatsView: View {
 
     private static let remainingColorHex = "#8B8F97"
 
-    init(reselectSignal: Int = 0, openWaterfallSignal: Int = 0) {
+    init(reselectSignal: Int = 0, openWaterfallSignal: Int = 0, openGoalsSignal: Int = 0) {
         self.reselectSignal = reselectSignal
         self.openWaterfallSignal = openWaterfallSignal
+        self.openGoalsSignal = openGoalsSignal
     }
 
     private var hiddenIDs: Set<UUID> {
@@ -113,19 +126,24 @@ struct StatsView: View {
                     pieBody
                 case .waterfall:
                     waterfallBody
+                case .goals:
+                    HabitGoalsView(selectedDay: selectedDay)
                 }
             }
-            .navigationTitle("统计")
+            .navigationTitle(mode.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        mode = mode.next
+                    Menu {
+                        Button("当天时间分布") { mode = .pie; distributionScope = .day }
+                        Button("当月平均时间分布") { mode = .pie; distributionScope = .monthAverage }
+                        Button("备注瀑布流") { mode = .waterfall }
+                        Button("一个小目标") { mode = .goals }
                     } label: {
-                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Image(systemName: "square.grid.2x2")
                     }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -152,14 +170,29 @@ struct StatsView: View {
             selectedDay = Calendar.current.startOfDay(for: .now)
             mode = .waterfall
         }
+        .onChange(of: openGoalsSignal) { _, signal in
+            guard signal > 0 else { return }
+            selectedDay = Calendar.current.startOfDay(for: .now)
+            mode = .goals
+        }
         .onAppear {
             DailySummaryStore.ensureSummaries(on: selectedDay, in: context)
+            cachedMonthAverage = MonthAverageStats.cached(monthContaining: selectedDay)
         }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    guard let direction = EdgeSwipe.horizontalDirection(value) else { return }
+                    let destination = direction < 0 ? mode.next : mode.previous
+                    DispatchQueue.main.async { mode = destination }
+                }
+        )
         .onChange(of: selectedDay) {
             DailySummaryStore.ensureSummaries(on: selectedDay, in: context)
             // Picking a day from the strip re-anchors the window on it, rather
             // than keeping whatever depth was paged in from the previous day.
             loadedDayCount = Self.waterfallPageSize
+            cachedMonthAverage = MonthAverageStats.cached(monthContaining: selectedDay)
         }
     }
 
@@ -199,7 +232,7 @@ struct StatsView: View {
 
     private var pieBody: some View {
         let monthAverage = distributionScope == .monthAverage
-            ? MonthAverageStats.calculate(monthContaining: selectedDay, entries: allEntries)
+            ? (cachedMonthAverage ?? MonthAverageStatsResult(totals: [:], recordedDayCount: 0))
             : MonthAverageStatsResult(totals: [:], recordedDayCount: 0)
         let displayTotals = distributionScope == .day
             ? DayStats.totals(for: selectedDay, entries: allEntries)
@@ -223,9 +256,22 @@ struct StatsView: View {
                 .padding(.horizontal)
 
                 if distributionScope == .monthAverage {
-                    Text("按本月 \(monthAverage.recordedDayCount) 个有记录的日期计算每日平均")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text(cachedMonthAverage == nil
+                             ? "尚未计算本月平均"
+                             : "按本月全部 \(monthAverage.recordedDayCount) 天计算")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("计算") {
+                            cachedMonthAverage = MonthAverageStats.recalculateAndCache(
+                                monthContaining: selectedDay, entries: allEntries
+                            )
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal)
                 }
 
                 HStack {
@@ -456,6 +502,10 @@ struct StatsView: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         Color.clear.frame(height: 1).id(waterfallTopAnchorID)
 
+                        if sortAscending {
+                            waterfallLoadMoreButton
+                        }
+
                         ForEach(Array(waterfallFeed.enumerated()), id: \.offset) { _, feedItem in
                             switch feedItem {
                             case .dayHeader(let headerDay):
@@ -480,18 +530,9 @@ struct StatsView: View {
                                 .padding(.top, 24)
                         }
 
-                        // Reaching the far end pages in earlier days.
-                        Button {
-                            loadedDayCount += Self.waterfallPageSize
-                        } label: {
-                            Text("载入更早的 \(Self.waterfallPageSize) 天")
-                                .font(.caption)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
-                                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 9))
+                        if !sortAscending {
+                            waterfallLoadMoreButton
                         }
-                        .buttonStyle(.plain)
-                        .id(waterfallLoadMoreID)
 
                         Color.clear.frame(height: 1).id(waterfallNewestAnchorID)
                     }
@@ -517,6 +558,22 @@ struct StatsView: View {
         .onChange(of: waterfallNotesFocused) { _, focused in
             if !focused { commitWaterfallNotes() }
         }
+    }
+
+    /// The earlier end is top in chronological order and bottom in reverse
+    /// chronological order. Keep pagination physically adjacent to that end.
+    private var waterfallLoadMoreButton: some View {
+        Button {
+            loadedDayCount += Self.waterfallPageSize
+        } label: {
+            Text("载入更早的 \(Self.waterfallPageSize) 天")
+                .font(.caption)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 9))
+        }
+        .buttonStyle(.plain)
+        .id(waterfallLoadMoreID)
     }
 
     private func waterfallEntryRow(_ entry: TimeEntry) -> some View {

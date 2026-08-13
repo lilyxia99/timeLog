@@ -33,6 +33,11 @@ struct PlanTodoListView: View {
     @Query private var allCompletions: [PlanCompletion]
     @Query private var allSubscribedTodos: [SubscribedTodo]
     @Query private var allScheduleSegments: [PlanScheduleSegment]
+    @Query private var allIrregularOccurrences: [IrregularOccurrence]
+    @Query private var allSkippedOccurrences: [PlanSkippedOccurrence]
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
+    @State private var detailSubscribedTodo: SubscribedTodo?
 
     @State private var expandedPlanID: UUID?
     @AppStorage("planTodoShowAll") private var showAllTodos = false
@@ -57,7 +62,14 @@ struct PlanTodoListView: View {
                 return DisplayedPlanOccurrence(plan: plan, day: occurrenceDay)
             }
         } else {
-            occurrences = PlanDurationStats.availablePlans(on: day, plans: allPlans).map {
+            // Irregular series have no schedule, so they are merged in from the
+            // days they were actually recorded on rather than computed.
+            occurrences = PlanDayList.sortedPlans(
+                on: day,
+                plans: allPlans,
+                skipped: allSkippedOccurrences,
+                irregular: allIrregularOccurrences
+            ).map {
                 DisplayedPlanOccurrence(plan: $0, day: Calendar.current.startOfDay(for: day))
             }
         }
@@ -126,6 +138,24 @@ struct PlanTodoListView: View {
             ? allSubscribedTodos
             : allSubscribedTodos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
         return visible.sorted { ($0.startMin, $0.title) < ($1.startMin, $1.title) }
+    }
+
+    /// Long-running irregular series (备课、背菜…) that today's list can adopt.
+    private var irregularSeries: [PlanEntry] {
+        IrregularPlanService.series(in: allPlans)
+            .sorted { $0.todo < $1.todo }
+    }
+
+    private func adoptIrregular(_ series: PlanEntry) {
+        IrregularPlanService.adopt(
+            series: series,
+            on: day,
+            startMin: series.startMin,
+            endMin: series.endMin,
+            occurrences: allIrregularOccurrences,
+            in: context
+        )
+        WidgetRefresher.saveAndSyncWidgets(context)
     }
 
     private var visibleMemos: [Memo] {
@@ -503,10 +533,9 @@ private struct MemoRowItem: View {
     let context: ModelContext
     let onConvert: (Memo) -> Void
 
-    @State private var isEditing = false
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
     @State private var showDetails = false
-    @State private var draftText = ""
-    @State private var focused = false
 
     var body: some View {
         let isDone = memo.done
@@ -537,15 +566,7 @@ private struct MemoRowItem: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
 
-                    if isEditing {
-                        NotesEditor(
-                            text: $draftText,
-                            isEditing: $focused,
-                            placeholder: "备忘/待办…",
-                            onSubmit: { commitText() }
-                        )
-                        .frame(minHeight: 30)
-                    } else {
+                    Group {
                         Text(memo.text.isEmpty ? "双击添加备忘/待办…" : memo.text)
                             .font(.caption)
                             .strikethrough(isDone)
@@ -604,25 +625,22 @@ private struct MemoRowItem: View {
         // No per-row keyboard toolbar: every visible row registered one, so
         // four memos on screen stacked four "完成" buttons above the keyboard.
         // Return commits, and tapping anywhere off the field saves too.
-        .onChange(of: focused) { _, isFocused in
-            if !isFocused { commitText() }
-        }
         .id("\(memo.id)-\(isDone)")
     }
 
     private func startEditing() {
-        draftText = memo.text
-        isEditing = true
-        focused = true
+        noteEditCenter.open(NoteEditRequest(
+            id: memo.id,
+            subtitle: memo.date.formatted(date: .numeric, time: .omitted),
+            placeholder: "备忘/待办…",
+            initialText: memo.text,
+            onCommit: { commitText($0) }
+        ), host: noteEditHost)
     }
 
-    private func commitText() {
-        guard isEditing else { return }
-        if draftText != memo.text {
-            memo.text = draftText
-            WidgetRefresher.saveAndSyncWidgets(context)
-        }
-        focused = false
-        isEditing = false
+    private func commitText(_ text: String) {
+        guard text != memo.text else { return }
+        memo.text = text
+        WidgetRefresher.saveAndSyncWidgets(context)
     }
 }

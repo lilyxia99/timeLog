@@ -11,6 +11,15 @@ final class CalendarSubscription {
     var enabled: Bool
     var lastFetched: Date?
     var lastError: String?
+    /// `ics` is a public webcal/ICS feed; `outlook` is fetched with the
+    /// account owner's delegated Microsoft Graph permission.
+    var source: String = "ics"
+    /// Graph calendar ID. `default` represents `/me/calendarView`.
+    var outlookCalendarID: String?
+    /// `EKCalendar.calendarIdentifier` for a locally authorised iPhone
+    /// calendar. Kept separate from URLs so no private account data is
+    /// exposed in the settings interface.
+    var deviceCalendarID: String?
 
     init(
         id: UUID = UUID(),
@@ -18,7 +27,10 @@ final class CalendarSubscription {
         title: String = "订阅日历",
         enabled: Bool = true,
         lastFetched: Date? = nil,
-        lastError: String? = nil
+        lastError: String? = nil,
+        source: String = "ics",
+        outlookCalendarID: String? = nil,
+        deviceCalendarID: String? = nil
     ) {
         self.id = id
         self.url = url
@@ -26,6 +38,9 @@ final class CalendarSubscription {
         self.enabled = enabled
         self.lastFetched = lastFetched
         self.lastError = lastError
+        self.source = source
+        self.outlookCalendarID = outlookCalendarID
+        self.deviceCalendarID = deviceCalendarID
     }
 }
 
@@ -49,6 +64,14 @@ final class SubscribedTodo {
     var isAllDay: Bool
     var done: Bool
     var completedAt: Date?
+    /// A local display preference. Feed refreshes must preserve it, just like
+    /// completion state, so hidden events remain available in the todo list.
+    var showsInPlan: Bool = true
+    /// Feed-owned detail, shown on the event's own page. Refreshed from the
+    /// feed each time, unlike `done`/`showsInPlan`.
+    var location: String = ""
+    var notes: String = ""
+    var url: String = ""
 
     init(
         id: UUID = UUID(),
@@ -61,6 +84,10 @@ final class SubscribedTodo {
         isAllDay: Bool,
         done: Bool = false,
         completedAt: Date? = nil,
+        showsInPlan: Bool = true,
+        location: String = "",
+        notes: String = "",
+        url: String = "",
         calendar: Calendar = .current
     ) {
         self.id = id
@@ -74,6 +101,10 @@ final class SubscribedTodo {
         self.isAllDay = isAllDay
         self.done = done
         self.completedAt = completedAt
+        self.showsInPlan = showsInPlan
+        self.location = location
+        self.notes = notes
+        self.url = url
     }
 
     func setDone(_ isDone: Bool, at now: Date = .now) {

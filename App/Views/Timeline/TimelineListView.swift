@@ -302,10 +302,8 @@ private struct TimelineEntryRow: View {
     let onCloseDetail: () -> Void
 
     @Environment(\.modelContext) private var context
-    @State private var isEditingNotes = false
-    @State private var draftNotes: String = ""
-    /// Drives the notes editor's first-responder state both ways.
-    @State private var notesEditingActive = false
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
 
     private var isRunning: Bool { entry.isRunning }
     private var durationMs: Double { ((entry.endTs ?? now).timeIntervalSince(entry.startTs)) * 1000 }
@@ -363,21 +361,7 @@ private struct TimelineEntryRow: View {
                     .onTapGesture(count: 2) { startEditingNotes() }
                     .onTapGesture(count: 1) { rowTapped() }
 
-                    if isEditingNotes {
-                        NotesEditor(
-                            text: $draftNotes,
-                            isEditing: $notesEditingActive,
-                            placeholder: "备注…",
-                            onSubmit: { commitNotes() }
-                        )
-                        .frame(minHeight: 34)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
-                        // LazyVStack destroys off-screen rows; commit the
-                        // draft before it is lost.
-                        .onDisappear { commitNotes() }
-                    } else if !entry.notes.isEmpty {
+                    if !entry.notes.isEmpty {
                         Text(entry.notes)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -409,47 +393,32 @@ private struct TimelineEntryRow: View {
                 .padding(.leading, 46)
             }
         }
-        .onChange(of: dismissKeyboardSignal) {
-            if isEditingNotes { commitAndDismiss() }
-        }
         .onChange(of: beginEditingSignal) { _, signal in
-            guard signal > 0, !isEditingNotes else { return }
+            guard signal > 0 else { return }
             startEditingNotes()
         }
     }
 
-    /// A single tap means "save and put the keyboard away" while editing, and
-    /// "open the detail card" otherwise.
     private func rowTapped() {
-        if isEditingNotes {
-            commitAndDismiss()
-        } else {
-            onOpenDetail()
-        }
-    }
-
-    private func commitAndDismiss() {
-        notesEditingActive = false
-        commitNotes()
+        onOpenDetail()
     }
 
     private func startEditingNotes() {
         onCloseDetail()
-        draftNotes = entry.notes
-        isEditingNotes = true
-        notesEditingActive = true
-        onEditingChanged(true)
+        noteEditCenter.open(NoteEditRequest(
+            id: entry.id,
+            subtitle: "\(hhmm(entry.startTs))–\(entry.endTs.map(hhmm) ?? "现在") · \(entry.category?.name ?? "未分类")",
+            initialText: entry.notes,
+            onCommit: { commitNotes($0) }
+        ), host: noteEditHost)
     }
 
-    private func commitNotes() {
-        guard isEditingNotes else { return }
-        isEditingNotes = false
-        notesEditingActive = false
-        onEditingChanged(false)
-        guard draftNotes != entry.notes else { return }
-        entry.notes = draftNotes
+    private func commitNotes(_ text: String) {
+        guard text != entry.notes else { return }
+        entry.notes = text
         // The notes-waterfall widget renders exactly this text, so it has to be
         // told; a bare save left it showing stale notes until its next refresh.
         WidgetRefresher.saveAndSyncWidgets(context)
     }
 }
+

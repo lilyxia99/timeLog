@@ -22,6 +22,16 @@
                 <string>timelog</string>
             </array>
         </dict>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>CFBundleURLName</key>
+            <string>com.homarr.timelog.microsoft-auth</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>msauth.com.homarr.timelog</string>
+            </array>
+        </dict>
     </array>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
@@ -41,6 +51,8 @@
     <true/>
     <key>NSSupportsLiveActivities</key>
     <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>TimeLog 需要读取你选择的 Outlook/Exchange 日历，将日程作为只读待办同步。不会新增、修改或删除系统日历事件。</string>
     <key>UIBackgroundModes</key>
     <array>
         <string>fetch</string>

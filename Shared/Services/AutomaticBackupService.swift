@@ -95,6 +95,7 @@ extension BackupPayload {
         let memos = try context.fetch(FetchDescriptor<Memo>())
         let completions = try context.fetch(FetchDescriptor<PlanCompletion>())
         let summaries = try context.fetch(FetchDescriptor<DailySummary>())
+        let habitGoals = try context.fetch(FetchDescriptor<HabitGoal>())
 
         return BackupPayload(
             categories: categories.map {
@@ -135,7 +136,8 @@ extension BackupPayload {
             },
             dailySummaries: summaries.map {
                 DailySummaryDTO(id: $0.id, date: $0.date, kindRaw: $0.kindRaw, text: $0.text)
-            }
+            },
+            habitGoals: habitGoals.map(HabitGoalDTO.init(goal:))
         )
     }
 }

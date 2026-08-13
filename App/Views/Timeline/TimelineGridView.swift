@@ -61,6 +61,7 @@ struct TimelineGridView: View {
                 startMin: max(0, Int(entry.startTs.timeIntervalSince(dayStart) / 60)),
                 endMin: min(1440, Int(((entry.endTs ?? .now).timeIntervalSince(dayStart) / 60).rounded())),
                 color: Color(hex: entry.category?.colorHex ?? "#8B8F97"),
+                textColor: Color(hex: entry.category?.textColorHex ?? "#FFFFFF"),
                 name: BlockLabel.title(detail: entry.notes, category: entry.category?.name),
                 linkedTodoCount: entry.linkedMemos.count,
                 draggable: !entry.isRunning
@@ -259,9 +260,12 @@ struct TimelineGridView: View {
             set: { if !$0 { sheetEntry = nil } }
         )) {
             if let entry = sheetEntry {
-                EntryEditorCard(entry: entry) { sheetEntry = nil }
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
+                ScrollView {
+                    EntryEditorCard(entry: entry) { sheetEntry = nil }
+                        .padding(.bottom, 12)
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
             }
         }
     }

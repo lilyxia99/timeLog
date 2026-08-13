@@ -78,5 +78,18 @@ struct TimelineView: View {
             selectedDay = Calendar.current.startOfDay(for: .now)
             mode = .list
         }
+        .simultaneousGesture(modeSwipeGesture)
+    }
+
+    private var modeSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                guard let direction = EdgeSwipe.horizontalDirection(value) else { return }
+                let modes = TimelineMode.allCases
+                guard let index = modes.firstIndex(of: mode) else { return }
+                let offset = direction < 0 ? 1 : -1
+                let destination = modes[(index + offset + modes.count) % modes.count]
+                DispatchQueue.main.async { mode = destination }
+            }
     }
 }

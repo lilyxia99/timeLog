@@ -35,23 +35,50 @@ struct CategoryRowView: View {
                         nameFocused = false
                     }
 
-                Circle()
-                    .fill(Color(hex: category.colorHex))
-                    .frame(width: 24, height: 24)
-                    .onTapGesture { pickerOpen.toggle() }
+                // Swatch shows both colours at once: the block's fill and the
+                // text drawn on it.
+                Button {
+                    pickerOpen.toggle()
+                } label: {
+                    Text("Aa")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color(hex: category.textColorHex))
+                        .frame(width: 30, height: 26)
+                        .background(Color(hex: category.colorHex), in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
 
+                // Kept well clear of the swatch — they used to sit close enough
+                // that reaching for the colour hit delete.
                 Button(role: .destructive) {
                     showingDeleteConfirmation = true
                 } label: {
                     Image(systemName: "trash")
+                        .frame(width: 34, height: 30)
                 }
                 .buttonStyle(.borderless)
+                .padding(.leading, 10)
             }
             if pickerOpen {
-                ColorPickerGrid(selected: category.colorHex) { hex in
-                    category.colorHex = hex
-                    pickerOpen = false
-                    onChange()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("方块颜色")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    ColorPickerGrid(selected: category.colorHex) { hex in
+                        category.colorHex = hex
+                        onChange()
+                    }
+
+                    Text("方块里的字体颜色")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    ColorPickerGrid(
+                        selected: category.textColorHex,
+                        swatches: ColorPickerGrid.textPalette
+                    ) { hex in
+                        category.textColorHex = hex
+                        onChange()
+                    }
                 }
             }
         }

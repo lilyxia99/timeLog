@@ -16,6 +16,10 @@ final class PlanEntry {
     var monthlyDay: Int     // 1…31
     var monthlyNth: Int     // 1…5, -1 = last
     var monthlyWeekday: Int // 1 = Monday … 7 = Sunday
+    /// Reminders are opt-in per todo. The offset is measured from the
+    /// occurrence's scheduled start, not from when the todo was created.
+    var reminderEnabled: Bool = false
+    var reminderMinutesBefore: Int = 10
     @Relationship(deleteRule: .cascade, inverse: \PlanCompletion.plan)
     var completions: [PlanCompletion] = []
 
@@ -32,7 +36,9 @@ final class PlanEntry {
         weekdayMask: Int = 0,
         monthlyDay: Int = 1,
         monthlyNth: Int = 1,
-        monthlyWeekday: Int = 1
+        monthlyWeekday: Int = 1,
+        reminderEnabled: Bool = false,
+        reminderMinutesBefore: Int = 10
     ) {
         self.id = id
         self.category = category
@@ -47,6 +53,8 @@ final class PlanEntry {
         self.monthlyDay = monthlyDay
         self.monthlyNth = monthlyNth
         self.monthlyWeekday = monthlyWeekday
+        self.reminderEnabled = reminderEnabled
+        self.reminderMinutesBefore = reminderMinutesBefore
     }
 }
 

@@ -1,7 +1,7 @@
 import Foundation
 
 enum PlanRepeatType: String, CaseIterable {
-    case none, daily, everyN, weekly, monthlyDate, monthlyWeekday
+    case none, daily, everyN, weekly, monthlyDate, monthlyWeekday, irregular
 
     var label: String {
         switch self {
@@ -11,8 +11,13 @@ enum PlanRepeatType: String, CaseIterable {
         case .weekly: return "每周"
         case .monthlyDate: return "每月(同日期)"
         case .monthlyWeekday: return "每月(第几周几)"
+        case .irregular: return "不定期"
         }
     }
+
+    /// Recurs on no fixed schedule — it appears only on days it was actually
+    /// done. Things like 备课 or 背菜: ongoing, but not on a calendar.
+    var isIrregular: Bool { self == .irregular }
 }
 
 enum PlanRecurrence {
@@ -39,6 +44,11 @@ enum PlanRecurrence {
         let type = PlanRepeatType(rawValue: plan.repeatType) ?? .none
 
         switch type {
+        case .irregular:
+            // Never scheduled by the calendar. It shows up only on days it was
+            // actually done, which `IrregularOccurrence` records — callers ask
+            // `IrregularPlanService` for those days.
+            return false
         case .none:
             return target == anchor
         case .daily:

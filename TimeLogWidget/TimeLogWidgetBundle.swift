@@ -9,5 +9,7 @@ struct TimeLogWidgetBundle: WidgetBundle {
         TimeLogLockScreenWidget()
         TimeLogWaterfallWidget()
         TimeLogTodoWidget()
+        HabitGoalWidget()
+        MedalWidget()
     }
 }

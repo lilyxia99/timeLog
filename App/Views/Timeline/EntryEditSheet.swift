@@ -6,7 +6,8 @@ struct EntryEditSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Category.sortOrder) private var categories: [Category]
-    @FocusState private var notesFocused: Bool
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
     @State private var draftNotes: String
 
     init(entry: TimeEntry) {
@@ -37,10 +38,23 @@ struct EntryEditSheet: View {
                     }
                 }
                 Section("备注") {
-                    TextField("备注…自动保存", text: $draftNotes, axis: .vertical)
-                        .lineLimit(3...16)
+                    // Same bottom panel as everywhere else.
+                    Text(draftNotes.isEmpty ? "备注…" : draftNotes)
+                        .foregroundStyle(draftNotes.isEmpty ? .secondary : .primary)
+                        .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .focused($notesFocused)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            noteEditCenter.open(NoteEditRequest(
+                                id: entry.id,
+                                subtitle: entry.category?.name ?? "未分类",
+                                initialText: draftNotes,
+                                onCommit: { text in
+                                    draftNotes = text
+                                    commitNotes()
+                                }
+                            ), host: noteEditHost)
+                        }
                 }
                 Button("删除该记录", role: .destructive) {
                     context.delete(entry)
@@ -53,17 +67,7 @@ struct EntryEditSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { commitNotes(); dismiss() }
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") {
-                        commitNotes()
-                        notesFocused = false
-                    }
-                }
             }
-        }
-        .onChange(of: notesFocused) { _, focused in
-            if !focused { commitNotes() }
         }
         .onChange(of: entry.startTs) { try? context.save() }
         .onChange(of: entry.endTs) { try? context.save() }

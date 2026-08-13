@@ -11,6 +11,10 @@ struct ICSEvent: Equatable {
     var rrule: String?
     /// Occurrences the feed explicitly cancelled.
     var exdates: [Date] = []
+    /// Detail fields, shown on the event's own page. Empty when absent.
+    var location: String = ""
+    var notes: String = ""
+    var url: String = ""
 
     init(
         uid: String,
@@ -19,7 +23,10 @@ struct ICSEvent: Equatable {
         end: Date?,
         isAllDay: Bool,
         rrule: String? = nil,
-        exdates: [Date] = []
+        exdates: [Date] = [],
+        location: String = "",
+        notes: String = "",
+        url: String = ""
     ) {
         self.uid = uid
         self.summary = summary
@@ -28,6 +35,9 @@ struct ICSEvent: Equatable {
         self.isAllDay = isAllDay
         self.rrule = rrule
         self.exdates = exdates
+        self.location = location
+        self.notes = notes
+        self.url = url
     }
 
     var isRecurring: Bool { rrule != nil }
@@ -215,7 +225,10 @@ enum ICSParser {
             end: end,
             isAllDay: parsedStart.isAllDay,
             rrule: fields["RRULE"]?.value,
-            exdates: exdates
+            exdates: exdates,
+            location: fields["LOCATION"].map { unescapeText($0.value) } ?? "",
+            notes: fields["DESCRIPTION"].map { unescapeText($0.value) } ?? "",
+            url: fields["URL"]?.value.trimmingCharacters(in: .whitespaces) ?? ""
         )
     }
 }

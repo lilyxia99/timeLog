@@ -12,6 +12,7 @@ struct PlanView: View {
     let reselectSignal: Int
     let openOverlaySignal: Int
     let openTodoListSignal: Int
+    let activationSignal: Int
 
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
     @State private var mode: PlanMode = .overlay
@@ -19,10 +20,11 @@ struct PlanView: View {
     /// overlay does not immediately undo it.
     @State private var pendingTodoListRequest = false
 
-    init(reselectSignal: Int = 0, openOverlaySignal: Int = 0, openTodoListSignal: Int = 0) {
+    init(reselectSignal: Int = 0, openOverlaySignal: Int = 0, openTodoListSignal: Int = 0, activationSignal: Int = 0) {
         self.reselectSignal = reselectSignal
         self.openOverlaySignal = openOverlaySignal
         self.openTodoListSignal = openTodoListSignal
+        self.activationSignal = activationSignal
     }
 
     var body: some View {
@@ -75,5 +77,18 @@ struct PlanView: View {
             pendingTodoListRequest = true
             mode = .todo
         }
+        .onChange(of: activationSignal) { _, signal in
+            guard signal > 0 else { return }
+            selectedDay = Calendar.current.startOfDay(for: .now)
+            mode = .overlay
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    guard EdgeSwipe.horizontalDirection(value) != nil else { return }
+                    let destination = mode.next
+                    DispatchQueue.main.async { mode = destination }
+                }
+        )
     }
 }

@@ -26,6 +26,10 @@ struct WidgetNoteRow: Identifiable {
     let startText: String
     let endText: String
     let note: String
+    /// Used only to interleave summaries with time entries in clock order.
+    var sortTs: Date = .distantPast
+    /// Summaries read as a titled paragraph rather than a category row.
+    var isSummary: Bool = false
 }
 
 // MARK: - Waterfall (large): today's notes
@@ -68,16 +72,42 @@ struct WaterfallProvider: AppIntentTimelineProvider {
             .filter { !$0.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .sorted { $0.startTs < $1.startTs }
 
-        let rows = entries.map { entry in
+        var rows = entries.map { entry in
             WidgetNoteRow(
                 id: entry.id,
                 categoryName: entry.category?.name ?? "未分类",
                 colorHex: entry.category?.colorHex ?? "#8B8F97",
                 startText: Self.hhmm(entry.startTs, calendar: calendar),
                 endText: entry.endTs.map { Self.hhmm($0, calendar: calendar) } ?? "现在",
-                note: entry.notes
+                note: entry.notes,
+                sortTs: entry.startTs
             )
         }
+
+        // The in-app waterfall shows the morning and evening summaries inline;
+        // the widget was dropping them, so the day read as incomplete.
+        let summaryDefaults = UserDefaults(suiteName: AppGroup.id) ?? .standard
+        let summaries = ((try? context.fetch(FetchDescriptor<DailySummary>())) ?? [])
+            .filter { calendar.isDate($0.date, inSameDayAs: dayStart) }
+            .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        for summary in summaries {
+            let ts = DailySummaryPreferences.timestamp(
+                for: summary, defaults: summaryDefaults, calendar: calendar
+            )
+            rows.append(
+                WidgetNoteRow(
+                    id: summary.id,
+                    categoryName: summary.kind.title,
+                    colorHex: summary.kind == .morning ? "#F5A623" : "#5B6BE1",
+                    startText: Self.hhmm(ts, calendar: calendar),
+                    endText: "",
+                    note: summary.text,
+                    sortTs: ts,
+                    isSummary: true
+                )
+            )
+        }
+        rows.sort { $0.sortTs < $1.sortTs }
         // Kept oldest-first here; the view picks the visible window so the
         // newest note is always on screen whichever direction is showing.
         return WaterfallEntry(date: now, notes: rows, ascending: ascending, shortcutName: shortcutName)
@@ -112,9 +142,16 @@ struct WaterfallWidgetView: View {
     let entry: WaterfallEntry
 
     /// Roughly how many wrapped caption2 lines fit below the header.
-    private var lineBudget: Int { family == .systemExtraLarge ? 26 : 17 }
-    /// Characters across at caption2 in this width.
-    private var charsPerLine: Int { family == .systemExtraLarge ? 52 : 34 }
+    /// Fewer lines fit now that the text is larger and more widely spaced.
+    private var lineBudget: Int { family == .systemExtraLarge ? 19 : 12 }
+    /// Characters across at the note font in this width.
+    private var charsPerLine: Int { family == .systemExtraLarge ? 42 : 27 }
+
+    /// The most recent note, which is drawn a size up so the latest thing
+    /// written stands out at a glance.
+    private var newestID: UUID? {
+        entry.notes.max(by: { $0.sortTs < $1.sortTs })?.id
+    }
 
     /// Notes are never truncated, so the count shown depends on how long they
     /// are: the window is budgeted in rendered lines, anchored to the newest.
@@ -153,26 +190,28 @@ struct WaterfallWidgetView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 11) {
                     ForEach(visibleNotes) { row in
-                        HStack(alignment: .top, spacing: 6) {
+                        let isNewest = row.id == newestID
+                        HStack(alignment: .top, spacing: 7) {
                             Circle()
                                 .fill(Color(hex: row.colorHex))
-                                .frame(width: 7, height: 7)
-                                .padding(.top, 4)
-                            VStack(alignment: .leading, spacing: 1) {
+                                .frame(width: 8, height: 8)
+                                .padding(.top, 5)
+                            VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 5) {
                                     Text(row.categoryName)
-                                        .font(.caption2.bold())
-                                    Text("\(row.startText)–\(row.endText)")
-                                        .font(.system(size: 9))
+                                        .font(.system(size: 12, weight: .bold))
+                                    Text(row.endText.isEmpty ? row.startText : "\(row.startText)–\(row.endText)")
+                                        .font(.system(size: 11))
                                         .foregroundStyle(.secondary)
                                 }
                                 // No line limit: a note wraps to show all of
                                 // its text, which is why the window above is
                                 // budgeted by lines rather than by row count.
                                 Text(row.note)
-                                    .font(.caption2)
+                                    .font(.system(size: isNewest ? 15 : 13))
+                                    .lineSpacing(2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
@@ -217,9 +256,15 @@ struct TodoWidgetProvider: TimelineProvider {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: now)
 
-        let plans = ((try? context.fetch(FetchDescriptor<PlanEntry>())) ?? [])
-            .filter { PlanRecurrence.occurs($0, on: day) }
-            .sorted { $0.startMin < $1.startMin }
+        // Same list the app shows, including "delete just today" — listing a
+        // skipped occurrence let the user tick off a todo that no longer exists.
+        let plans = PlanDayList.sortedPlans(
+            on: day,
+            plans: (try? context.fetch(FetchDescriptor<PlanEntry>())) ?? [],
+            skipped: (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? [],
+            irregular: (try? context.fetch(FetchDescriptor<IrregularOccurrence>())) ?? [],
+            calendar: calendar
+        )
         let memos = ((try? context.fetch(FetchDescriptor<Memo>())) ?? [])
             .filter { calendar.isDate($0.date, inSameDayAs: day) }
             .sorted { $0.date < $1.date }

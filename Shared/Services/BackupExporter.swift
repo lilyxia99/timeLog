@@ -41,8 +41,33 @@ enum BackupExporter {
             ("待办事项", todoRows(payload)),
             ("分类清单", categoryRows(payload)),
             ("重复待办完成记录", planCompletionRows(payload)),
-            ("总结日志", dailySummaryRows(payload))
+            ("总结日志", dailySummaryRows(payload)),
+            ("小目标", habitGoalRows(payload))
         ]
+    }
+
+    /// The workbook is the human-readable view of a backup; goals round-trip
+    /// through the JSON payload, so this sheet is written but not parsed back.
+    private static func habitGoalRows(_ payload: BackupPayload) -> [[String]] {
+        let categories = Dictionary(uniqueKeysWithValues: payload.categories.map { ($0.id, $0.name) })
+        let body = payload.habitGoals.sorted { $0.createdAt < $1.createdAt }.map { goal in
+            let extras = goal.additionalCategoryIDsRaw
+                .split(separator: ",")
+                .compactMap { UUID(uuidString: String($0)) }
+                .compactMap { categories[$0] }
+            return [
+                goal.title,
+                (HabitGoalKind(rawValue: goal.kindRaw) ?? .dailyMinimum).title,
+                "\(goal.targetMinutes)",
+                categories[goal.categoryId] ?? "",
+                extras.joined(separator: "、"),
+                goal.customColorHex ?? "",
+                goal.enabled ? "启用中" : "已停用",
+                goal.startDate.map(dateString) ?? "",
+                goal.endDate.map(dateString) ?? ""
+            ]
+        }
+        return [["名称", "类型", "目标（分钟）", "主分类", "附加分类", "自定义颜色", "状态", "开始日期", "结束日期"]] + body
     }
 
     private static func timeRows(_ payload: BackupPayload) -> [[String]] {

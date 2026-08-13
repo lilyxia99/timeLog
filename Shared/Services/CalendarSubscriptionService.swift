@@ -148,6 +148,14 @@ enum CalendarSubscriptionService {
         session: URLSession = .shared,
         calendar: Calendar = .current
     ) async {
+        if subscription.source == "outlook" {
+            await OutlookCalendarService.sync(subscription, in: context, calendar: calendar)
+            return
+        }
+        // EventKit is only available to the main app, where the user grants
+        // calendar access. The app invokes DeviceCalendarService separately;
+        // widgets must not prompt for or read device calendars.
+        if subscription.source == "device" { return }
         guard let url = normalizedURL(subscription.url) else {
             subscription.lastError = SyncError.badURL.localizedDescription
             try? context.save()
@@ -209,6 +217,9 @@ enum CalendarSubscriptionService {
                 startMin: span.startMin,
                 endMin: span.endMin,
                 isAllDay: event.isAllDay,
+                location: event.location,
+                notes: event.notes,
+                url: event.url,
                 calendar: calendar
             ))
         }
@@ -220,6 +231,9 @@ enum CalendarSubscriptionService {
             row.startMin = span.startMin
             row.endMin = span.endMin
             row.isAllDay = change.event.isAllDay
+            row.location = change.event.location
+            row.notes = change.event.notes
+            row.url = change.event.url
         }
         for id in plan.removedIDs {
             if let row = byID[id] { context.delete(row) }

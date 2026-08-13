@@ -25,6 +25,15 @@ final class PlanRecurrenceTests: XCTestCase {
         XCTAssertFalse(PlanRecurrence.occurs(plan, on: date(2026, 7, 18)))
     }
 
+    func testSkippedOccurrenceHidesOnlyThatDay() {
+        let plan = makePlan(anchor: date(2026, 7, 19), type: .daily)
+        let hiddenDay = date(2026, 7, 21)
+        let skipped = PlanSkippedOccurrence(planID: plan.id, date: hiddenDay, calendar: calendar)
+
+        XCTAssertFalse(PlanOccurrenceService.occurs(plan, on: hiddenDay, skipped: [skipped], calendar: calendar))
+        XCTAssertTrue(PlanOccurrenceService.occurs(plan, on: date(2026, 7, 22), skipped: [skipped], calendar: calendar))
+    }
+
     func testEveryNDays() {
         let plan = makePlan(anchor: date(2026, 7, 19), type: .everyN)
         plan.everyN = 2

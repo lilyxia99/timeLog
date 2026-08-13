@@ -4,8 +4,9 @@ import SwiftData
 struct DailySummaryEditorRow: View {
     @Bindable var summary: DailySummary
     let timestamp: Date
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
     @Environment(\.modelContext) private var context
-    @State private var editing = false
     /// Typing goes here, not straight into the model.
     ///
     /// Binding the editor to `summary.text` wrote to SwiftData on every
@@ -31,28 +32,41 @@ struct DailySummaryEditorRow: View {
                         .foregroundStyle(.secondary)
                 }
 
-                NotesEditor(
-                    text: $draft,
-                    isEditing: $editing,
-                    placeholder: summary.kind.prompt,
-                    onSubmit: commit
-                )
-                .frame(minHeight: 34)
+                Text(draft.isEmpty ? summary.kind.prompt : draft)
+                    .font(.caption)
+                    .foregroundStyle(draft.isEmpty ? .secondary : .primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    // The frame has to come *after* fixedSize, or the text
+                    // shrinks to fit itself and everything to the right of a
+                    // short prompt becomes a dead zone that ignores taps.
+                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
             }
         }
         .padding(10)
         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
+        .contentShape(Rectangle())
+        .onTapGesture { startEditing() }
         .onAppear { draft = summary.text }
         .onChange(of: summary.id) { draft = summary.text }
-        .onChange(of: editing) { _, isEditing in
-            if !isEditing { commit() }
-        }
-        .onDisappear { commit() }
     }
 
-    private func commit() {
-        guard draft != summary.text else { return }
-        summary.text = draft
+    private func startEditing() {
+        noteEditCenter.open(
+            NoteEditRequest(
+                id: summary.id,
+                subtitle: "\(summary.kind.title) · \(timestamp.formatted(date: .omitted, time: .shortened))",
+                placeholder: summary.kind.prompt,
+                initialText: summary.text,
+                onCommit: { commit($0) }
+            ),
+            host: noteEditHost
+        )
+    }
+
+    private func commit(_ text: String) {
+        draft = text
+        guard text != summary.text else { return }
+        summary.text = text
         try? context.save()
     }
 }

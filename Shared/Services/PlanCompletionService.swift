@@ -42,6 +42,9 @@ enum PlanCompletionService {
         guard isRecurring(plan) else {
             plan.done = done
             try? context.save()
+            if plan.reminderEnabled {
+                Task { await PlanReminderService.rescheduleIfAuthorized(in: context) }
+            }
             return
         }
 
@@ -65,6 +68,9 @@ enum PlanCompletionService {
             for completion in matches { context.delete(completion) }
         }
         try? context.save()
+        if plan.reminderEnabled {
+            Task { await PlanReminderService.rescheduleIfAuthorized(in: context) }
+        }
     }
 
     /// When this plan's occurrence on `day` was ticked off, if it was.
@@ -85,13 +91,14 @@ enum PlanCompletionService {
         for plan: PlanEntry,
         today: Date,
         completions: [PlanCompletion],
+        skipped: [PlanSkippedOccurrence] = [],
         calendar: Calendar = .current
     ) -> Date {
         let today = calendar.startOfDay(for: today)
         let anchor = calendar.startOfDay(for: plan.date)
 
         if today >= anchor,
-           PlanRecurrence.occurs(plan, on: today, calendar: calendar),
+           PlanOccurrenceService.occurs(plan, on: today, skipped: skipped, calendar: calendar),
            !isDone(plan, on: today, completions: completions, calendar: calendar) {
             return today
         }
@@ -104,7 +111,7 @@ enum PlanCompletionService {
         }
         var base = searchBase
         for _ in 0..<3_660 {
-            guard let next = nextOccurrence(after: base, for: plan, calendar: calendar) else { break }
+            guard let next = nextOccurrence(after: base, for: plan, skipped: skipped, calendar: calendar) else { break }
             if !isDone(plan, on: next, completions: completions, calendar: calendar) {
                 return next
             }
@@ -116,13 +123,14 @@ enum PlanCompletionService {
     static func nextOccurrence(
         after day: Date,
         for plan: PlanEntry,
+        skipped: [PlanSkippedOccurrence] = [],
         calendar: Calendar = .current
     ) -> Date? {
         var candidate = calendar.startOfDay(for: day)
         for _ in 0..<3_660 {
             guard let next = calendar.date(byAdding: .day, value: 1, to: candidate) else { return nil }
             candidate = next
-            if PlanRecurrence.occurs(plan, on: candidate, calendar: calendar) {
+            if PlanOccurrenceService.occurs(plan, on: candidate, skipped: skipped, calendar: calendar) {
                 return candidate
             }
         }

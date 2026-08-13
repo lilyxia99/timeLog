@@ -212,6 +212,7 @@ final class CalendarSubscriptionServiceTests: XCTestCase {
 
         let todo = try XCTUnwrap(try context.fetch(FetchDescriptor<SubscribedTodo>()).first)
         todo.setDone(true)
+        todo.showsInPlan = false
         try context.save()
 
         // Same feed again, with the title changed upstream.
@@ -224,6 +225,7 @@ final class CalendarSubscriptionServiceTests: XCTestCase {
         XCTAssertEqual(after.count, 1, "refresh must not duplicate")
         XCTAssertEqual(after.first?.title, "会议（改名）", "feed owns the title")
         XCTAssertTrue(after.first?.done ?? false, "local completion must survive a refresh")
+        XCTAssertFalse(after.first?.showsInPlan ?? true, "the user's plan-visibility choice must survive a refresh")
     }
 
     @MainActor

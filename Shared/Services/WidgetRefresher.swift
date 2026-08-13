@@ -11,6 +11,26 @@ enum ActivityAction: Equatable {
     case none
 }
 
+enum LiveActivityRestartResult: Equatable {
+    case restarted
+    case noRunningTimer
+    case disabledInApp
+    case disabledBySystem
+    case previousActivityStillEnding
+    case failed(String)
+
+    var message: String {
+        switch self {
+        case .restarted: return "实时活动已重新创建。"
+        case .noRunningTimer: return "当前没有在计时，开始记录后实时活动会自动出现。"
+        case .disabledInApp: return "TimeLog 的「实时活动（锁屏）」开关目前已关闭。"
+        case .disabledBySystem: return "iOS 已禁止 TimeLog 的实时活动。请到「设置 > TimeLog > 实时活动」开启，并确认没有关闭系统的实时活动。"
+        case .previousActivityStillEnding: return "旧实时活动仍在由系统结束；请等两秒后再点一次重启。"
+        case .failed(let error): return "无法创建实时活动：\(error)"
+        }
+    }
+}
+
 enum WidgetRefresher {
     private static let logger = Logger(subsystem: "com.homarr.timelog", category: "LiveActivity")
 
@@ -157,11 +177,34 @@ enum WidgetRefresher {
         reloadWidgetTimelines()
     }
 
-    static func reloadWidgetTimelines() {
+    /// The goal and medal widgets read a long history to draw a heatmap or
+    /// score a medal, so rebuilding them is expensive. Their content also
+    /// changes slowly — a minute of newly recorded time rarely flips a medal —
+    /// so they are reloaded at most this often. Everything else is immediate.
+    private static let slowWidgetInterval: TimeInterval = 60
+    private static var lastSlowWidgetReload: Date = .distantPast
+
+    /// Use after editing a goal or a medal: those edits must show up at once,
+    /// so they bypass the throttle.
+    @MainActor
+    static func saveAndSyncGoalWidgets(_ context: ModelContext) {
+        try? context.save()
+        AppGroup.markDataChanged()
+        reloadWidgetTimelines(forceSlowWidgets: true)
+    }
+
+    static func reloadWidgetTimelines(now: Date = .now, forceSlowWidgets: Bool = false) {
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.homeWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.lockScreenWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.waterfallWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.todoWidgetKind)
+
+        guard forceSlowWidgets
+            || now.timeIntervalSince(lastSlowWidgetReload) >= slowWidgetInterval
+        else { return }
+        lastSlowWidgetReload = now
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.goalWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.medalWidgetKind)
     }
 
     /// Checks Live Activity authorization status and logs guidance.
@@ -204,9 +247,52 @@ enum WidgetRefresher {
     /// timer. Backs the manual "重启实时活动" control, which is the user's
     /// escape hatch when the system has left a zombie or missing activity.
     @MainActor
-    static func restartActivity(context: ModelContext, now: Date = .now) async {
+    static func restartActivity(context: ModelContext, now: Date = .now) async -> LiveActivityRestartResult {
+        guard LiveActivityPreferences.liveActivityEnabled() else {
+            return .disabledInApp
+        }
+        guard let running = TrackingService.runningEntry(in: context), let category = running.category else {
+            await endAllActivities()
+            return .noRunningTimer
+        }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            return .disabledBySystem
+        }
+
         await endAllActivities()
-        await updateActivity(context: context, now: now)
+        // ActivityKit can retain an activity in `activities` briefly after its
+        // immediate end call. Creating while it is still there often makes the
+        // system discard the new request silently or treat the old activity as
+        // current, which made the previous "restart" button look successful
+        // while leaving both Lock Screen and Dynamic Island empty.
+        for _ in 0..<10 where !Activity<TimeLogActivityAttributes>.activities.isEmpty {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard Activity<TimeLogActivityAttributes>.activities.isEmpty else {
+            return .previousActivityStillEnding
+        }
+
+        let remaining = TrackingService.remainingMs(for: now, in: context, now: now)
+        let state = TimeLogActivityAttributes.ContentState(
+            categoryId: category.id,
+            categoryName: category.name,
+            categoryColorHex: category.colorHex,
+            startTs: running.startTs,
+            remainingMs: remaining,
+            remainingEndTs: now.addingTimeInterval(remaining / 1000)
+        )
+        do {
+            _ = try Activity.request(
+                attributes: TimeLogActivityAttributes(),
+                content: ActivityContent(state: state, staleDate: nil),
+                pushType: nil
+            )
+            logger.info("Restarted Live Activity")
+            return .restarted
+        } catch {
+            logger.error("Failed to restart Live Activity: \(error.localizedDescription)")
+            return .failed(error.localizedDescription)
+        }
     }
 
     /// Ends all active Live Activities for this app. Used for cleanup.

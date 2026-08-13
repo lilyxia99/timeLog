@@ -6,6 +6,8 @@ enum AppGroup {
     static let lockScreenWidgetKind = "TimeLogLockScreenWidget"
     static let waterfallWidgetKind = "TimeLogWaterfallWidget"
     static let todoWidgetKind = "TimeLogTodoWidget"
+    static let goalWidgetKind = "TimeLogHabitGoalWidget"
+    static let medalWidgetKind = "TimeLogMedalWidget"
     static let dataRevisionKey = "sharedDataRevision"
 
     static var dataRevision: Int {

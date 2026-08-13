@@ -86,6 +86,8 @@ struct PlanOverlayView: View {
     @Query private var allMemos: [Memo]
     @Query private var allSubscribedTodos: [SubscribedTodo]
     @Query private var allScheduleSegments: [PlanScheduleSegment]
+    @Query private var allIrregularOccurrences: [IrregularOccurrence]
+    @Query private var allSkippedOccurrences: [PlanSkippedOccurrence]
 
     @AppStorage("timelineGranularity") private var granularity: Int = 15
     @AppStorage("memoAutoSort") private var memoAutoSort = true
@@ -107,9 +109,14 @@ struct PlanOverlayView: View {
     @State private var popoverHeight: CGFloat = 0
     @State private var nowTick = Date()
     /// Double-tapping a plan block edits its todo right on the block.
-    @State private var inlineTodoPlanID: UUID?
-    @State private var inlineTodoDraft = ""
-    @State private var inlineTodoEditing = false
+    /// Double-tapping a plan block edits its todo in the shared bottom panel.
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
+    /// Read-only page for a subscribed event's location / link / description.
+    @State private var detailSubscribedTodo: SubscribedTodo?
+    /// Visible subscribed events can be adjusted only through this lightweight
+    /// menu; their feed-owned title and time are never editable here.
+    @State private var selectedSubscribedTodoID: UUID?
 
     private let labelWidth: CGFloat = 22
     private let spaceName = "planOverlay"
@@ -134,7 +141,12 @@ struct PlanOverlayView: View {
     }
 
     private var dayPlans: [PlanEntry] {
-        allPlans.filter { PlanRecurrence.occurs($0, on: day) }
+        PlanDayList.plans(
+            on: day,
+            plans: allPlans,
+            skipped: allSkippedOccurrences,
+            irregular: allIrregularOccurrences
+        )
     }
 
     private var dayMemos: [Memo] {
@@ -160,12 +172,16 @@ struct PlanOverlayView: View {
             )
             // A recurring plan may have been moved at some point; each day
             // shows the timing that was in force on that day.
-            let times = PlanSchedule.times(for: plan, on: day, segments: allScheduleSegments)
+            // An irregular series instead carries its times on the occurrence.
+            let times = IrregularPlanService.times(
+                for: plan, on: day, occurrences: allIrregularOccurrences
+            ) ?? PlanSchedule.times(for: plan, on: day, segments: allScheduleSegments)
             return GridBlock(
                 id: plan.id,
                 startMin: times.startMin,
                 endMin: times.endMin,
                 color: Color(hex: plan.category?.colorHex ?? "#8B8F97"),
+                textColor: Color(hex: plan.category?.textColorHex ?? "#FFFFFF"),
                 name: planBlockTitle(plan),
                 dimmed: isDone,
                 completionMarked: isDone,
@@ -216,6 +232,7 @@ struct PlanOverlayView: View {
                 startMin: max(0, Int(entry.startTs.timeIntervalSince(dayStart) / 60)),
                 endMin: min(1440, Int(((entry.endTs ?? .now).timeIntervalSince(dayStart) / 60).rounded())),
                 color: Color(hex: entry.category?.colorHex ?? "#8B8F97"),
+                textColor: Color(hex: entry.category?.textColorHex ?? "#FFFFFF"),
                 name: BlockLabel.title(detail: entry.notes, category: entry.category?.name),
                 linkedTodoCount: entry.linkedMemos.count,
                 draggable: mode == .viewMove && !entry.isRunning,
@@ -367,8 +384,15 @@ struct PlanOverlayView: View {
             // would leave the sheet mounted with nothing to show — a white
             // screen — until it was dismissed by hand.
             if let entry = allEntries.first(where: { $0.id == selectedEntryID }) {
-                EntryEditorCard(entry: entry) {
-                    selectedEntryID = nil
+                // Scrollable: a long note used to push the rest of the card
+                // past the bottom of a half sheet with no way to reach it.
+                ScrollView {
+                    NoteEditHost {
+                        EntryEditorCard(entry: entry) {
+                            selectedEntryID = nil
+                        }
+                        .padding(.bottom, 12)
+                    }
                 }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -384,12 +408,14 @@ struct PlanOverlayView: View {
             // the plan's date drops it out of `dayPlans` mid-edit.
             if let plan = allPlans.first(where: { $0.id == selectedPlanID }) {
                 ScrollView {
+                    NoteEditHost {
                     PlanEditorForm(plan: plan, displayDay: day, usesOverlayLayout: false) {
                         PlanDeletion.delete(plan, in: context)
                         WidgetRefresher.saveAndSyncWidgets(context)
                         selectedPlanID = nil
                     }
                     .padding()
+                    }
                 }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -468,9 +494,13 @@ struct PlanOverlayView: View {
                     guard let plan = dayPlans.first(where: { $0.id == id }) else { return }
                     selectedPlanID = nil
                     selectedEntryID = nil
-                    inlineTodoDraft = plan.todo
-                    inlineTodoPlanID = id
-                    inlineTodoEditing = true
+                    noteEditCenter.open(NoteEditRequest(
+                        id: id,
+                        subtitle: "\(minuteToHHMM(plan.startMin))–\(minuteToHHMM(plan.endMin)) · \(plan.category?.name ?? "未分类")",
+                        placeholder: "待办…",
+                        initialText: plan.todo,
+                        onCommit: { commitTodo(planID: id, text: $0) }
+                    ), host: noteEditHost)
                 },
                 onCommit: { id, startMin, endMin in
                     guard let plan = dayPlans.first(where: { $0.id == id }) else { return }
@@ -479,17 +509,26 @@ struct PlanOverlayView: View {
                     // reported collisions with blank space.
                     let clashes = dayPlans.filter { other in
                         guard other.id != id else { return false }
-                        let times = PlanSchedule.times(for: other, on: day, segments: allScheduleSegments)
+                        let times = IrregularPlanService.times(
+                            for: other, on: day, occurrences: allIrregularOccurrences
+                        ) ?? PlanSchedule.times(for: other, on: day, segments: allScheduleSegments)
                         return IntervalMath.overlaps((times.startMin, times.endMin), (startMin, endMin))
                     }
                     guard !clashes.isEmpty else {
                         // Recurring plans move from this day forward only, so
                         // occurrences already past — and any completed ones —
                         // keep the time they actually happened at.
-                        PlanSchedule.move(
-                            plan, on: day, startMin: startMin, endMin: endMin,
-                            segments: allScheduleSegments, in: context
-                        )
+                        if IrregularPlanService.isIrregular(plan) {
+                            IrregularPlanService.moveOccurrence(
+                                of: plan, on: day, startMin: startMin, endMin: endMin,
+                                occurrences: allIrregularOccurrences, in: context
+                            )
+                        } else {
+                            PlanSchedule.move(
+                                plan, on: day, startMin: startMin, endMin: endMin,
+                                segments: allScheduleSegments, in: context
+                            )
+                        }
                         WidgetRefresher.saveAndSyncWidgets(context)
                         return
                     }
@@ -579,7 +618,6 @@ struct PlanOverlayView: View {
 
             memoDragOverlay(trackWidth: trackWidth, hourHeight: hourHeight)
 
-            inlineTodoEditor(trackWidth: trackWidth, hourHeight: hourHeight)
         }
         .frame(height: hourHeight * 24 + 12)
         .coordinateSpace(name: spaceName)
@@ -595,6 +633,10 @@ struct PlanOverlayView: View {
             PlanDeletion.delete(plan, in: context)
             WidgetRefresher.saveAndSyncWidgets(context)
             selectedPlanID = nil
+        } onDeleteOccurrence: {
+            PlanDeletion.deleteOccurrence(plan, on: day, in: context)
+            WidgetRefresher.saveAndSyncWidgets(context)
+            selectedPlanID = nil
         }
         .frame(width: popoverWidth)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
@@ -604,53 +646,11 @@ struct PlanOverlayView: View {
         .zIndex(30)
     }
 
-    /// Small text box floating on the double-tapped plan block for editing its
-    /// todo without leaving the overlay.
-    @ViewBuilder
-    private func inlineTodoEditor(trackWidth: CGFloat, hourHeight: CGFloat) -> some View {
-        if let planID = inlineTodoPlanID,
-           let plan = dayPlans.first(where: { $0.id == planID }) {
-            let width = min(trackWidth, max(CGFloat(140), trackWidth))
-            let blockY = CGFloat(plan.startMin / 60) * hourHeight
-            let y = min(max(0, blockY - 6), hourHeight * 24 - 60)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(minuteToHHMM(plan.startMin))–\(minuteToHHMM(plan.endMin))")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
-                NotesEditor(
-                    text: $inlineTodoDraft,
-                    isEditing: $inlineTodoEditing,
-                    placeholder: "待办…",
-                    onSubmit: { commitInlineTodo() }
-                )
-                .frame(minHeight: 30)
-            }
-            .padding(7)
-            .frame(width: width, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color.accentColor, lineWidth: 1.5)
-            )
-            .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
-            .offset(x: 0, y: y)
-            .zIndex(70)
-            .onChange(of: inlineTodoEditing) { _, editing in
-                if !editing { commitInlineTodo() }
-            }
-        }
-    }
-
-    private func commitInlineTodo() {
-        guard let planID = inlineTodoPlanID else { return }
-        if let plan = allPlans.first(where: { $0.id == planID }), plan.todo != inlineTodoDraft {
-            plan.todo = inlineTodoDraft
-            try? context.save()
-            AppGroup.markDataChanged()
-        }
-        inlineTodoPlanID = nil
-        inlineTodoEditing = false
+    private func commitTodo(planID: UUID, text: String) {
+        guard let plan = allPlans.first(where: { $0.id == planID }), plan.todo != text else { return }
+        plan.todo = text
+        try? context.save()
+        AppGroup.markDataChanged()
     }
 
     private func popoverY(blockY: CGFloat, hourHeight: CGFloat) -> CGFloat {
@@ -1114,6 +1114,38 @@ struct PlanOverlayView: View {
             .onEnded { _ in
                 dragAnchor = nil
                 if mode == .complete || mode == .link { selection = nil }
+            }
+    }
+
+    /// The subscribed-calendar layer owns taps so it can offer Hide/Complete.
+    /// A deliberate drag in record mode still has to create a plan selection,
+    /// even when it begins on top of a feed event.
+    private func recordSelectionGesture(trackWidth: CGFloat, hourHeight: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                guard mode == .record else { return }
+                if dragAnchor == nil {
+                    let start = hit(at: value.startLocation, trackWidth: trackWidth, hourHeight: hourHeight)
+                    var snapped = GranularitySnapping.snap(minute: start.minute, granularity: granularity)
+                    if start.side == .actual && isToday {
+                        snapped = min(snapped, nowMinuteOfDay())
+                    }
+                    dragAnchor = (start.side, snapped)
+                }
+                guard let anchor = dragAnchor else { return }
+                var current = GranularitySnapping.snap(
+                    minute: hit(at: value.location, trackWidth: trackWidth, hourHeight: hourHeight).minute,
+                    granularity: granularity
+                )
+                if anchor.side == .actual && isToday {
+                    current = min(current, nowMinuteOfDay())
+                }
+                let start = min(anchor.minute, current)
+                let end = max(anchor.minute, current)
+                selection = (anchor.side, start, end == start ? min(1440, start + granularity) : end)
+            }
+            .onEnded { _ in
+                if mode == .record { dragAnchor = nil }
             }
     }
 

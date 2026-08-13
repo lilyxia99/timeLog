@@ -2,7 +2,7 @@ import XCTest
 import SwiftData
 
 final class MonthAverageStatsTests: XCTestCase {
-    func testAveragesOnlyAcrossDaysThatContainRecordedTime() throws {
+    func testAveragesAcrossEveryDayInMonth() throws {
         let container = ModelContainerFactory.makeInMemoryForTesting()
         let context = ModelContext(container)
         let category = try XCTUnwrap(try context.fetch(FetchDescriptor<Category>()).first)
@@ -22,9 +22,9 @@ final class MonthAverageStatsTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(result.recordedDayCount, 2)
+        XCTAssertEqual(result.recordedDayCount, 31)
         let average = try XCTUnwrap(result.totals[category.id])
-        XCTAssertEqual(average, 2 * 3600 * 1000, accuracy: 1)
+        XCTAssertEqual(average, 4 * 3600 * 1000 / 31, accuracy: 1)
     }
 
     func testEntryCrossingMidnightCountsBothRecordedDaysInOnePass() throws {
@@ -46,8 +46,8 @@ final class MonthAverageStatsTests: XCTestCase {
             calendar: calendar
         )
 
-        XCTAssertEqual(result.recordedDayCount, 2)
+        XCTAssertEqual(result.recordedDayCount, 31)
         let average = try XCTUnwrap(result.totals[category.id])
-        XCTAssertEqual(average, 60 * 60 * 1000, accuracy: 1)
+        XCTAssertEqual(average, 2 * 60 * 60 * 1000 / 31, accuracy: 1)
     }
 }

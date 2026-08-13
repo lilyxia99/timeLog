@@ -44,11 +44,13 @@ struct TimeLogApp: App {
                     if UserDefaults.standard.bool(forKey: DailySummaryPreferences.remindersEnabledKey) {
                         await SummaryReminderService.rescheduleIfAuthorized()
                     }
+                    await PlanReminderService.rescheduleIfAuthorized(in: context)
                     await AutomaticBackupService.backupIfNeeded(in: context)
                     scheduleAutomaticBackupRefresh()
                     // Subscribed calendars are read-only mirrors; pulling them
                     // on launch keeps them current without any user action.
                     await CalendarSubscriptionService.syncAll(in: context)
+                    await DeviceCalendarService.syncAll(in: context)
                 }
                 .task {
                     // Re-assert the Live Activity on a slow loop. iOS ends
@@ -80,6 +82,7 @@ struct TimeLogApp: App {
                             let context = ModelContext(container)
                             await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context)
                             await AutomaticBackupService.backupIfNeeded(in: context)
+                            await PlanReminderService.rescheduleIfAuthorized(in: context)
                             scheduleAutomaticBackupRefresh()
                         }
                     }

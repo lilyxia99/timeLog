@@ -8,6 +8,7 @@ struct WeekStripView: View {
     @Query private var allSummaries: [DailySummary]
     @Query private var allMemos: [Memo]
     @Query private var allSubscribedTodos: [SubscribedTodo]
+    @Query private var allSkippedOccurrences: [PlanSkippedOccurrence]
 
     private var weekDays: [Date] {
         let calendar = Calendar.current
@@ -78,9 +79,13 @@ struct WeekStripView: View {
     /// Counts plans *and* plain memos — both are todos the user ticks off, so
     /// leaving memos out made the badge disagree with the todo list.
     private func todoProgress(on day: Date) -> (done: Int, total: Int) {
-        let plans = allPlans.filter { PlanRecurrence.occurs($0, on: day) }
+        let plans = allPlans.filter { PlanOccurrenceService.occurs($0, on: day, skipped: allSkippedOccurrences) }
         let memos = allMemos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
-        let subscribed = allSubscribedTodos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+        // Events hidden from the plan are hidden from the tally too — a count
+        // that includes rows the user cannot see reads as permanently wrong.
+        let subscribed = allSubscribedTodos.filter {
+            $0.showsInPlan && Calendar.current.isDate($0.date, inSameDayAs: day)
+        }
         let donePlans = plans.filter {
             PlanCompletionService.isDone($0, on: day, completions: allCompletions)
         }.count

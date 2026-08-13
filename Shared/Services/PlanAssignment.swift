@@ -26,8 +26,9 @@ enum PlanAssignment {
     static func dayPlans(on day: Date, in context: ModelContext) -> [DayPlan] {
         let all = (try? context.fetch(FetchDescriptor<PlanEntry>())) ?? []
         let segments = (try? context.fetch(FetchDescriptor<PlanScheduleSegment>())) ?? []
+        let skipped = (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? []
         return all
-            .filter { PlanRecurrence.occurs($0, on: day) }
+            .filter { PlanOccurrenceService.occurs($0, on: day, skipped: skipped) }
             .map { plan in
                 let times = PlanSchedule.times(for: plan, on: day, segments: segments)
                 return DayPlan(plan: plan, startMin: times.startMin, endMin: times.endMin)

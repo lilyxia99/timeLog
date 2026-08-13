@@ -67,12 +67,108 @@ struct BackupPayload: Codable {
         var kindRaw: String
         var text: String
     }
+    /// The comma-joined id fields are carried verbatim rather than as `[UUID]`,
+    /// so a goal keeps exactly what the model stores and the backup format
+    /// does not have to know how those strings are parsed.
+    struct HabitGoalDTO: Codable {
+        var id: UUID
+        var title: String
+        var subtitle: String
+        var categoryId: UUID
+        var kindRaw: String
+        var targetMinutes: Int
+        var weekdayMask: Int
+        var completionSourceRaw: String
+        var completionSourcesRaw: String
+        var completionPlanId: UUID?
+        var additionalPlanIDsRaw: String
+        var completionPeriodRaw: String
+        var completionEveryN: Int
+        var additionalCategoryIDsRaw: String
+        var customColorHex: String?
+        var startDate: Date?
+        var endDate: Date?
+        var createdAt: Date
+        var enabled: Bool
+
+        init(
+            id: UUID,
+            title: String,
+            subtitle: String = "",
+            categoryId: UUID,
+            kindRaw: String,
+            targetMinutes: Int,
+            weekdayMask: Int = 0b111_1111,
+            completionSourceRaw: String = HabitGoalCompletionSource.category.rawValue,
+            completionSourcesRaw: String = "",
+            completionPlanId: UUID? = nil,
+            additionalPlanIDsRaw: String = "",
+            completionPeriodRaw: String = HabitGoalCompletionPeriod.month.rawValue,
+            completionEveryN: Int = 1,
+            additionalCategoryIDsRaw: String = "",
+            customColorHex: String? = nil,
+            startDate: Date? = nil,
+            endDate: Date? = nil,
+            createdAt: Date,
+            enabled: Bool = true
+        ) {
+            self.id = id
+            self.title = title
+            self.subtitle = subtitle
+            self.categoryId = categoryId
+            self.kindRaw = kindRaw
+            self.targetMinutes = targetMinutes
+            self.weekdayMask = weekdayMask
+            self.completionSourceRaw = completionSourceRaw
+            self.completionSourcesRaw = completionSourcesRaw
+            self.completionPlanId = completionPlanId
+            self.additionalPlanIDsRaw = additionalPlanIDsRaw
+            self.completionPeriodRaw = completionPeriodRaw
+            self.completionEveryN = completionEveryN
+            self.additionalCategoryIDsRaw = additionalCategoryIDsRaw
+            self.customColorHex = customColorHex
+            self.startDate = startDate
+            self.endDate = endDate
+            self.createdAt = createdAt
+            self.enabled = enabled
+        }
+
+        /// Every field beyond the identity ones is optional on the way in, so a
+        /// backup written before a field existed still decodes.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            id = try container.decode(UUID.self, forKey: .id)
+            title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+            subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
+            categoryId = try container.decode(UUID.self, forKey: .categoryId)
+            kindRaw = try container.decodeIfPresent(String.self, forKey: .kindRaw)
+                ?? HabitGoalKind.dailyMinimum.rawValue
+            targetMinutes = try container.decodeIfPresent(Int.self, forKey: .targetMinutes) ?? 1
+            weekdayMask = try container.decodeIfPresent(Int.self, forKey: .weekdayMask) ?? 0b111_1111
+            completionSourceRaw = try container.decodeIfPresent(String.self, forKey: .completionSourceRaw)
+                ?? HabitGoalCompletionSource.category.rawValue
+            completionSourcesRaw = try container.decodeIfPresent(String.self, forKey: .completionSourcesRaw) ?? ""
+            completionPlanId = try container.decodeIfPresent(UUID.self, forKey: .completionPlanId)
+            additionalPlanIDsRaw = try container.decodeIfPresent(String.self, forKey: .additionalPlanIDsRaw) ?? ""
+            completionPeriodRaw = try container.decodeIfPresent(String.self, forKey: .completionPeriodRaw)
+                ?? HabitGoalCompletionPeriod.month.rawValue
+            completionEveryN = try container.decodeIfPresent(Int.self, forKey: .completionEveryN) ?? 1
+            additionalCategoryIDsRaw = try container
+                .decodeIfPresent(String.self, forKey: .additionalCategoryIDsRaw) ?? ""
+            customColorHex = try container.decodeIfPresent(String.self, forKey: .customColorHex)
+            startDate = try container.decodeIfPresent(Date.self, forKey: .startDate)
+            endDate = try container.decodeIfPresent(Date.self, forKey: .endDate)
+            createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
+            enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        }
+    }
     var categories: [CategoryDTO]
     var entries: [EntryDTO]
     var plans: [PlanDTO] = []
     var memos: [MemoDTO] = []
     var planCompletions: [PlanCompletionDTO] = []
     var dailySummaries: [DailySummaryDTO] = []
+    var habitGoals: [HabitGoalDTO] = []
 
     init(
         categories: [CategoryDTO],
@@ -80,7 +176,8 @@ struct BackupPayload: Codable {
         plans: [PlanDTO] = [],
         memos: [MemoDTO] = [],
         planCompletions: [PlanCompletionDTO] = [],
-        dailySummaries: [DailySummaryDTO] = []
+        dailySummaries: [DailySummaryDTO] = [],
+        habitGoals: [HabitGoalDTO] = []
     ) {
         self.categories = categories
         self.entries = entries
@@ -88,6 +185,7 @@ struct BackupPayload: Codable {
         self.memos = memos
         self.planCompletions = planCompletions
         self.dailySummaries = dailySummaries
+        self.habitGoals = habitGoals
     }
 
     init(from decoder: Decoder) throws {
@@ -98,6 +196,7 @@ struct BackupPayload: Codable {
         memos = try container.decodeIfPresent([MemoDTO].self, forKey: .memos) ?? []
         planCompletions = try container.decodeIfPresent([PlanCompletionDTO].self, forKey: .planCompletions) ?? []
         dailySummaries = try container.decodeIfPresent([DailySummaryDTO].self, forKey: .dailySummaries) ?? []
+        habitGoals = try container.decodeIfPresent([HabitGoalDTO].self, forKey: .habitGoals) ?? []
     }
 }
 

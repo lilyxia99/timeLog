@@ -13,10 +13,11 @@ enum PlanDurationStats {
     static func availablePlans(
         on day: Date,
         plans: [PlanEntry],
+        skipped: [PlanSkippedOccurrence] = [],
         calendar: Calendar = .current
     ) -> [PlanEntry] {
         plans
-            .filter { PlanRecurrence.occurs($0, on: day, calendar: calendar) }
+            .filter { PlanOccurrenceService.occurs($0, on: day, skipped: skipped, calendar: calendar) }
             .sorted {
                 if $0.startMin == $1.startMin { return $0.todo < $1.todo }
                 return $0.startMin < $1.startMin
@@ -38,7 +39,10 @@ enum PlanDurationStats {
 
     static func linkedEntries(for plan: PlanEntry, entries: [TimeEntry]) -> [TimeEntry] {
         entries
-            .filter { $0.linkedPlan?.id == plan.id }
+            // Reads the plain mirror, not the relationship: faulting
+            // `linkedPlan` on a block whose plan was deleted is an uncatchable
+            // SwiftData abort.
+            .filter { $0.linkedPlanID == plan.id }
             .sorted { $0.startTs > $1.startTs }
     }
 

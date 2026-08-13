@@ -139,3 +139,40 @@ final class ICSParserTests: XCTestCase {
         XCTAssertEqual(ICSParser.parse(text, calendar: utcCalendar).first?.summary, "这是一个很长的标题需要折行")
     }
 }
+
+final class ICSParserDetailTests: XCTestCase {
+    private let feed = """
+    BEGIN:VCALENDAR
+    BEGIN:VEVENT
+    UID:detail-1
+    SUMMARY:面试
+    DTSTART:20260811T090000Z
+    DTEND:20260811T100000Z
+    LOCATION:北京市朝阳区\\, 建国路 1 号
+    DESCRIPTION:第一行\\n第二行
+    URL:https://example.com/meet
+    END:VEVENT
+    END:VCALENDAR
+    """
+
+    func testParsesLocationDescriptionAndURL() {
+        let event = ICSParser.parse(feed).first
+        XCTAssertEqual(event?.location, "北京市朝阳区, 建国路 1 号")
+        XCTAssertEqual(event?.notes, "第一行\n第二行")
+        XCTAssertEqual(event?.url, "https://example.com/meet")
+    }
+
+    func testDetailFieldsDefaultToEmptyWhenAbsent() {
+        let minimal = """
+        BEGIN:VEVENT
+        UID:bare
+        SUMMARY:无详情
+        DTSTART:20260811T090000Z
+        END:VEVENT
+        """
+        let event = ICSParser.parse(minimal).first
+        XCTAssertEqual(event?.location, "")
+        XCTAssertEqual(event?.notes, "")
+        XCTAssertEqual(event?.url, "")
+    }
+}

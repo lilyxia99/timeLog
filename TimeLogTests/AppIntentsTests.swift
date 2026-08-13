@@ -86,3 +86,73 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertNil(TrackingService.runningEntry(in: context))
     }
 }
+
+@MainActor
+final class DailySummaryIntentTests: XCTestCase {
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: Schema([Category.self, TimeEntry.self, PlanEntry.self, PlanCompletion.self, Memo.self, DailySummary.self, CalendarSubscription.self, SubscribedTodo.self, PlanScheduleSegment.self, IrregularOccurrence.self, PlanSkippedOccurrence.self, HabitGoal.self, Medal.self]),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        return ModelContext(container)
+    }
+
+    func testSummaryIsCreatedWhenTheDayHasNoneYet() throws {
+        let context = try makeContext()
+
+        let summary = DailySummaryWriter.summary(for: .morning, on: .now, in: context)
+
+        XCTAssertEqual(summary.kind, .morning)
+        XCTAssertEqual(summary.text, "")
+    }
+
+    func testTheSameSummaryIsReusedOnRepeatedRuns() throws {
+        let context = try makeContext()
+
+        let first = DailySummaryWriter.summary(for: .evening, on: .now, in: context)
+        first.text = "已经写过"
+        let second = DailySummaryWriter.summary(for: .evening, on: .now, in: context)
+
+        XCTAssertEqual(second.id, first.id)
+        XCTAssertEqual(second.text, "已经写过")
+    }
+
+    func testMorningAndEveningAreSeparate() throws {
+        let context = try makeContext()
+
+        let morning = DailySummaryWriter.summary(for: .morning, on: .now, in: context)
+        let evening = DailySummaryWriter.summary(for: .evening, on: .now, in: context)
+
+        XCTAssertNotEqual(morning.id, evening.id)
+    }
+
+    func testReplacingOverwritesAndAppendingAddsALine() {
+        XCTAssertEqual(
+            DailySummaryWriter.merged(existing: "旧的", adding: "新的", append: false),
+            "新的"
+        )
+        XCTAssertEqual(
+            DailySummaryWriter.merged(existing: "旧的", adding: "新的", append: true),
+            "旧的\n新的"
+        )
+    }
+
+    func testAppendingToAnEmptySummaryHasNoLeadingBlankLine() {
+        XCTAssertEqual(
+            DailySummaryWriter.merged(existing: "", adding: "第一句", append: true),
+            "第一句"
+        )
+    }
+
+    func testAppendingNothingLeavesTheSummaryAlone() {
+        XCTAssertEqual(
+            DailySummaryWriter.merged(existing: "已经写过", adding: "", append: true),
+            "已经写过"
+        )
+    }
+
+    func testSlotsMapToTheMatchingKind() {
+        XCTAssertEqual(DailySummarySlot.morning.kind, .morning)
+        XCTAssertEqual(DailySummarySlot.evening.kind, .evening)
+    }
+}

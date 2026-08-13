@@ -140,6 +140,10 @@ struct SettingsView: View {
 
                     DisclosureGroup(isExpanded: $calendarExpanded) {
                         CalendarSubscriptionSection()
+                        Divider().padding(.vertical, 4)
+                        DeviceCalendarSubscriptionSection()
+                        Divider().padding(.vertical, 4)
+                        OutlookCalendarSection()
                     } label: {
                         Label("订阅日历", systemImage: "calendar")
                     }
@@ -180,11 +184,9 @@ struct SettingsView: View {
         isRestartingActivity = true
         restartResult = nil
         Task { @MainActor in
-            await WidgetRefresher.restartActivity(context: context)
+            let result = await WidgetRefresher.restartActivity(context: context)
             isRestartingActivity = false
-            restartResult = TrackingService.runningEntry(in: context) == nil
-                ? "当前没有在计时，开始记录后实时活动会自动出现。"
-                : "已重启实时活动。"
+            restartResult = result.message
         }
     }
 

@@ -10,7 +10,7 @@ enum ModelContainerFactory {
         category: "StoreMigration"
     )
     static func makeShared(migratingLegacyAppStore: Bool = false) -> ModelContainer {
-        let schema = Schema([Category.self, TimeEntry.self, PlanEntry.self, PlanCompletion.self, Memo.self, DailySummary.self, CalendarSubscription.self, SubscribedTodo.self, PlanScheduleSegment.self])
+        let schema = Schema([Category.self, TimeEntry.self, PlanEntry.self, PlanCompletion.self, Memo.self, DailySummary.self, CalendarSubscription.self, SubscribedTodo.self, PlanScheduleSegment.self, IrregularOccurrence.self, PlanSkippedOccurrence.self, HabitGoal.self, Medal.self])
         let groupDefaults = UserDefaults(suiteName: AppGroup.id)
         let shouldMigrateLegacyStore = migratingLegacyAppStore
             && !(groupDefaults?.bool(forKey: legacyMigrationCompletedKey) ?? false)
@@ -378,7 +378,7 @@ enum ModelContainerFactory {
     }
 
     static func makeInMemoryForTesting() -> ModelContainer {
-        let schema = Schema([Category.self, TimeEntry.self, PlanEntry.self, PlanCompletion.self, Memo.self, DailySummary.self, CalendarSubscription.self, SubscribedTodo.self, PlanScheduleSegment.self])
+        let schema = Schema([Category.self, TimeEntry.self, PlanEntry.self, PlanCompletion.self, Memo.self, DailySummary.self, CalendarSubscription.self, SubscribedTodo.self, PlanScheduleSegment.self, IrregularOccurrence.self, PlanSkippedOccurrence.self, HabitGoal.self, Medal.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
         guard let container = try? ModelContainer(for: schema, configurations: [configuration]) else {
             fatalError("Failed to create in-memory ModelContainer")

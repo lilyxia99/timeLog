@@ -7,6 +7,10 @@ struct EntryEditorCard: View {
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query(sort: \PlanEntry.startMin) private var plans: [PlanEntry]
     @Query(sort: \TimeEntry.startTs) private var allEntries: [TimeEntry]
+    @Query private var skippedOccurrences: [PlanSkippedOccurrence]
+    @Query private var irregularOccurrences: [IrregularOccurrence]
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
 
     let showsNotesEditor: Bool
     let onDelete: () -> Void
@@ -16,6 +20,7 @@ struct EntryEditorCard: View {
     @State private var pendingMerge: TimeEntryMergePreview?
     @State private var isSplitting = false
     @State private var splitDate = Date()
+    @State private var showPlanPicker = false
 
     init(
         entry: TimeEntry,
@@ -29,7 +34,15 @@ struct EntryEditorCard: View {
     }
 
     private var availableDayPlans: [PlanEntry] {
-        PlanDurationStats.availablePlans(on: entry.startTs, plans: plans)
+        // The same list the day itself shows, so irregular series (备课、背菜…)
+        // can be linked too — they follow no rule, so a rule-based lookup
+        // never offered them.
+        PlanDayList.sortedPlans(
+            on: entry.startTs,
+            plans: plans,
+            skipped: skippedOccurrences,
+            irregular: irregularOccurrences
+        )
     }
 
     @ViewBuilder
@@ -89,27 +102,21 @@ struct EntryEditorCard: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Menu {
-                    Button("不关联") {
-                        entry.setLinkedPlan(nil)
-                        save()
-                    }
-                    Divider()
-                    if availableDayPlans.isEmpty {
-                        Text("当前日期无待办事项")
-                    } else {
-                        ForEach(availableDayPlans) { plan in
-                            Button(planTitle(plan)) {
-                                entry.setLinkedPlan(plan)
-                                save()
-                            }
-                        }
-                    }
+                Button {
+                    showPlanPicker = true
                 } label: {
                     Image(systemName: entry.linkedPlan == nil ? "link" : "link.circle.fill")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                // A sheet, not a popover: forced into a popover it was clipped
+                // by the half-height sheet it was presented from, so the last
+                // few todos could not be reached without going full screen.
+                .sheet(isPresented: $showPlanPicker) {
+                    planPicker
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                }
                 Button(role: .destructive) {
                     context.delete(entry)
                     save()
@@ -187,17 +194,25 @@ struct EntryEditorCard: View {
             splitSection
 
             if showsNotesEditor {
-                HStack(alignment: .top, spacing: 8) {
-                    NotesEditor(
-                        text: $draftNotes,
-                        isEditing: $notesEditing,
-                        placeholder: "备注…",
-                        onSubmit: { commitNotes() }
-                    )
-                }
-                .frame(minHeight: 56, alignment: .top)
-                .padding(10)
-                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
+                Text(draftNotes.isEmpty ? "备注…" : draftNotes)
+                    .font(.callout)
+                    .foregroundStyle(draftNotes.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(10)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 9))
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        noteEditCenter.open(NoteEditRequest(
+                            id: entry.id,
+                            subtitle: entry.category?.name ?? "未分类",
+                            initialText: entry.notes,
+                            onCommit: { text in
+                                draftNotes = text
+                                commitNotes()
+                            }
+                        ), host: noteEditHost)
+                    }
             }
         }
         .padding(12)
@@ -231,6 +246,51 @@ struct EntryEditorCard: View {
         } message: { preview in
             Text(preview.confirmationText)
         }
+    }
+
+    private var planPicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("关联计划时间块").font(.headline)
+                Spacer()
+                Button("完成") { showPlanPicker = false }.font(.caption.bold())
+            }
+            Button("不关联", role: .destructive) {
+                entry.setLinkedPlan(nil)
+                save()
+                showPlanPicker = false
+            }
+            .buttonStyle(.bordered)
+            if availableDayPlans.isEmpty {
+                Text("当前日期无待办事项")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 100)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(availableDayPlans) { plan in
+                            Button {
+                                entry.setLinkedPlan(plan)
+                                save()
+                                showPlanPicker = false
+                            } label: {
+                                HStack {
+                                    Text(planTitle(plan)).font(.subheadline)
+                                    Spacer()
+                                    if entry.linkedPlanID == plan.id { Image(systemName: "checkmark") }
+                                }
+                                .padding(10)
+                                .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 9))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.visible)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private func commitNotes() {

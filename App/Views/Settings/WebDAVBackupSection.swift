@@ -11,6 +11,7 @@ struct WebDAVBackupSection: View {
     @Query private var planCompletions: [PlanCompletion]
     @Query private var dailySummaries: [DailySummary]
     @Query private var scheduleSegments: [PlanScheduleSegment]
+    @Query private var habitGoals: [HabitGoal]
 
     @State private var urlText: String = KeychainStore.load()?.url ?? ""
     @State private var username: String = KeychainStore.load()?.username ?? ""
@@ -181,7 +182,8 @@ struct WebDAVBackupSection: View {
             },
             dailySummaries: dailySummaries.map {
                 BackupPayload.DailySummaryDTO(id: $0.id, date: $0.date, kindRaw: $0.kindRaw, text: $0.text)
-            }
+            },
+            habitGoals: habitGoals.map(BackupPayload.HabitGoalDTO.init(goal:))
         )
     }
 
@@ -318,6 +320,7 @@ struct WebDAVBackupSection: View {
         for summary in dailySummaries { context.delete(summary) }
         for plan in plans { context.delete(plan) }
         for memo in memos { context.delete(memo) }
+        for goal in habitGoals { context.delete(goal) }
         for category in categories { context.delete(category) }
 
         // Commit the wipe on its own. A backup restores rows under their
@@ -369,6 +372,9 @@ struct WebDAVBackupSection: View {
         for dto in payload.dailySummaries {
             let kind = DailySummaryKind(rawValue: dto.kindRaw) ?? .morning
             context.insert(DailySummary(id: dto.id, date: dto.date, kind: kind, text: dto.text))
+        }
+        for dto in payload.habitGoals {
+            context.insert(HabitGoal(dto: dto))
         }
         for dto in payload.entries {
             let entry = TimeEntry(

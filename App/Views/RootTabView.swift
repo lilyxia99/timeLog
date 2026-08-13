@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum RootTab: Hashable {
+private enum RootTab: Hashable, CaseIterable {
     case timeline, plan, stats, settings
 
     var title: String {
@@ -30,9 +30,14 @@ struct RootTabView: View {
     @State private var statsReselectSignal = 0
     @State private var timelineNoteFocusSignal = 0
     @State private var statsWaterfallSignal = 0
+    @State private var statsGoalsSignal = 0
     @State private var planTodoListSignal = 0
+    @State private var planActivationSignal = 0
+    /// The app's one note editor — see `NoteEditCenter`.
+    @State private var noteEditCenter = NoteEditCenter()
 
     var body: some View {
+        NoteEditHost {
         VStack(spacing: 0) {
             ZStack {
                 tabContent(.timeline) {
@@ -45,13 +50,15 @@ struct RootTabView: View {
                     PlanView(
                         reselectSignal: planReselectSignal,
                         openOverlaySignal: planOverlayOpenSignal,
-                        openTodoListSignal: planTodoListSignal
+                        openTodoListSignal: planTodoListSignal,
+                        activationSignal: planActivationSignal
                     )
                 }
                 tabContent(.stats) {
                     StatsView(
                         reselectSignal: statsReselectSignal,
-                        openWaterfallSignal: statsWaterfallSignal
+                        openWaterfallSignal: statsWaterfallSignal,
+                        openGoalsSignal: statsGoalsSignal
                     )
                 }
                 tabContent(.settings) {
@@ -68,6 +75,7 @@ struct RootTabView: View {
         // this the keyboard shrinks the safe area and lifts the whole stack,
         // leaving the four tabs floating on top of the keyboard.
         .ignoresSafeArea(.keyboard, edges: .bottom)
+
         .onOpenURL { url in
             guard url.scheme?.lowercased() == "timelog" else { return }
             switch url.host?.lowercased() {
@@ -84,6 +92,9 @@ struct RootTabView: View {
                 // Tapping the notes-waterfall widget lands on the same view.
                 selectedTab = .stats
                 statsWaterfallSignal += 1
+            case "goals":
+                selectedTab = .stats
+                statsGoalsSignal += 1
             case "todos":
                 // Tapping the todo widget lands on the todo list, not the
                 // plan/actual overlay.
@@ -93,6 +104,8 @@ struct RootTabView: View {
                 break
             }
         }
+        }
+        .environment(noteEditCenter)
     }
 
     @ViewBuilder
@@ -119,6 +132,18 @@ struct RootTabView: View {
         .padding(.bottom, 4)
         .frame(height: 68)
         .background(Color(.systemBackground))
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 18)
+                .onEnded { value in
+                    guard let direction = EdgeSwipe.horizontalDirection(value) else { return }
+                    let tabs = RootTab.allCases
+                    guard let index = tabs.firstIndex(of: selectedTab) else { return }
+                    let offset = direction < 0 ? 1 : -1
+                    let destination = tabs[(index + offset + tabs.count) % tabs.count]
+                    DispatchQueue.main.async { select(destination) }
+                }
+        )
     }
 
     private func fixedTabButton(_ tab: RootTab) -> some View {
@@ -149,6 +174,7 @@ struct RootTabView: View {
             sendReselectSignal(for: tab)
         } else {
             selectedTab = tab
+            if tab == .plan { planActivationSignal += 1 }
         }
     }
 

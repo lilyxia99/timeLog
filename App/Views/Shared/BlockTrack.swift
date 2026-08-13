@@ -7,6 +7,8 @@ struct GridBlock: Identifiable {
     let startMin: Int
     let endMin: Int
     let color: Color
+    /// Colour of the label drawn on the block, from the category's setting.
+    var textColor: Color = .white
     let name: String
     /// Number of plain todos (Memo) linked to this block — rendered as a white
     /// ✓ badge after the label so a block can show how many todos it covers.
@@ -86,6 +88,14 @@ struct BlockTrack: View {
                 // gesture. If a resize crosses an hour boundary, rebuilding
                 // the edge handle on another segment would otherwise cancel
                 // the active DragGesture at exactly the row edge.
+                // The label flows across the block's hour rows rather than
+                // restarting on each one, so a long note stays readable.
+                let labelSlices = BlockLabel.flowed(
+                    block.name,
+                    capacities: originalSegments.map {
+                        BlockLabel.capacity(width: $0.widthFrac * trackWidth, fontSize: 10)
+                    }
+                )
                 ForEach(Array(originalSegments.enumerated()), id: \.offset) { index, seg in
                     segmentView(
                         block: block,
@@ -93,7 +103,8 @@ struct BlockTrack: View {
                         isFirst: index == 0,
                         isLast: index == originalSegments.count - 1,
                         range: originalRange,
-                        isDragging: false
+                        isDragging: false,
+                        label: index < labelSlices.count ? labelSlices[index] : ""
                     )
                     .opacity(isDragging ? 0.001 : 1)
                 }
@@ -138,7 +149,8 @@ struct BlockTrack: View {
         isFirst: Bool,
         isLast: Bool,
         range: (Int, Int),
-        isDragging: Bool
+        isDragging: Bool,
+        label: String? = nil
     ) -> some View {
         let width = max(2, seg.widthFrac * trackWidth)
         let height = max(3, hourHeight - 2)
@@ -156,7 +168,7 @@ struct BlockTrack: View {
         // the container's drag-to-select gesture underneath receive the touch.
         let interactive = draggable || tappableForDetail
 
-        let fill = segmentFill(block: block, seg: seg, isFirst: isFirst, height: height)
+        let fill = segmentFill(block: block, seg: seg, isFirst: isFirst, height: height, label: label)
             .gesture(draggable ? blockGesture(block: block, range: range, mode: .move) : nil)
 
         ZStack(alignment: .leading) {
@@ -182,7 +194,13 @@ struct BlockTrack: View {
         .zIndex(isDragging ? 10 : 0)
     }
 
-    private func segmentFill(block: GridBlock, seg: HourSegment, isFirst: Bool, height: CGFloat) -> some View {
+    private func segmentFill(
+        block: GridBlock,
+        seg: HourSegment,
+        isFirst: Bool,
+        height: CGFloat,
+        label: String? = nil
+    ) -> some View {
         RoundedRectangle(cornerRadius: 2)
             .fill(block.color.opacity(block.dimmed ? 0.4 : 0.82))
             .overlay {
@@ -193,14 +211,14 @@ struct BlockTrack: View {
                     )
             }
             .overlay(alignment: .leading) {
-                if seg.widthFrac > 0.18 && height >= 9 {
+                if !(label ?? block.name).isEmpty, seg.widthFrac > 0.12, height >= 9 {
                     HStack(spacing: 2) {
                         if block.completionMarked && isFirst {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 10, weight: .bold))
                                 .opacity(1)
                         }
-                        Text(block.name)
+                        Text(label ?? block.name)
                             .font(.system(size: 10, weight: .semibold))
                             .lineLimit(1)
                         if block.linkedTodoCount > 0 && isFirst {
@@ -214,7 +232,7 @@ struct BlockTrack: View {
                             }
                         }
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(block.textColor)
                     .padding(.leading, 2)
                 }
             }
