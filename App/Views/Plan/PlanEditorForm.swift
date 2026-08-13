@@ -201,6 +201,14 @@ struct PlanEditorForm: View {
                 todoEditor
             }
 
+            reminderSection
+
+            // Only offered where there is room to read the explanation, and
+            // only when this todo could actually join a series.
+            if !usesOverlayLayout {
+                mergeIntoIrregularSection
+            }
+
             linkedTimeBlocksSection
         }
         .padding(10)

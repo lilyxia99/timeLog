@@ -375,6 +375,42 @@ struct PlanOverlayView: View {
         // content: attached there it could only ever present while the
         // confirmation dialog was already on screen, so tapping an actual
         // block set selectedEntryID and nothing appeared.
+        .confirmationDialog(
+            "订阅日历事件",
+            isPresented: Binding(
+                get: { selectedSubscribedTodoID != nil },
+                set: { if !$0 { selectedSubscribedTodoID = nil } }
+            )
+        ) {
+            if let id = selectedSubscribedTodoID,
+               let todo = allSubscribedTodos.first(where: { $0.id == id }) {
+                Button(todo.showsInPlan ? "从计划与变化隐藏" : "显示在计划与变化") {
+                    todo.showsInPlan.toggle()
+                    WidgetRefresher.saveAndSyncWidgets(context)
+                    AppGroup.markDataChanged()
+                    selectedSubscribedTodoID = nil
+                }
+                Button(todo.done ? "标记为未完成" : "标记为完成") {
+                    todo.setDone(!todo.done)
+                    WidgetRefresher.saveAndSyncWidgets(context)
+                    AppGroup.markDataChanged()
+                    selectedSubscribedTodoID = nil
+                }
+                Button("查看详情") {
+                    selectedSubscribedTodoID = nil
+                    detailSubscribedTodo = todo
+                }
+                Button("取消", role: .cancel) { selectedSubscribedTodoID = nil }
+            }
+        } message: {
+            if let id = selectedSubscribedTodoID,
+               let todo = allSubscribedTodos.first(where: { $0.id == id }) {
+                Text(todo.title)
+            }
+        }
+        .sheet(item: $detailSubscribedTodo) { todo in
+            SubscribedTodoDetailView(todo: todo)
+        }
         .sheet(isPresented: Binding(
             get: { selectedEntryID != nil },
             set: { if !$0 { selectedEntryID = nil } }
@@ -473,8 +509,14 @@ struct PlanOverlayView: View {
                     // so it only reacts in complete mode.
                     if let todo = timedSubscribedTodos.first(where: { $0.id == id }) {
                         if mode == .complete {
+                            // ✅ is intentionally immediate: this matches the
+                            // app-owned plan blocks and makes subscribed events
+                            // practical to check off from the grid.
                             todo.setDone(!todo.done)
                             WidgetRefresher.saveAndSyncWidgets(context)
+                            AppGroup.markDataChanged()
+                        } else {
+                            selectedSubscribedTodoID = id
                         }
                         selectedPlanID = nil
                         return
@@ -621,6 +663,9 @@ struct PlanOverlayView: View {
         }
         .frame(height: hourHeight * 24 + 12)
         .coordinateSpace(name: spaceName)
+        // Record mode draws a new block by dragging down a track. Simultaneous
+        // so the blocks' own taps still get through.
+        .simultaneousGesture(recordSelectionGesture(trackWidth: trackWidth, hourHeight: hourHeight))
     }
 
     private func planPopover(_ plan: PlanEntry, trackWidth: CGFloat, hourHeight: CGFloat) -> some View {

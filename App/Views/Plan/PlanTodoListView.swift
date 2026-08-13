@@ -146,6 +146,14 @@ struct PlanTodoListView: View {
             .sorted { $0.todo < $1.todo }
     }
 
+    /// Name plus how much time the series has accrued, so picking one is not
+    /// guesswork when several share a category.
+    private func irregularMenuLabel(_ series: PlanEntry) -> String {
+        let name = series.todo.isEmpty ? (series.category?.name ?? "未命名") : series.todo
+        let occurrences = allIrregularOccurrences.filter { $0.planID == series.id }.count
+        return occurrences > 0 ? "\(name)（已 \(occurrences) 次）" : name
+    }
+
     private func adoptIrregular(_ series: PlanEntry) {
         IrregularPlanService.adopt(
             series: series,
@@ -207,6 +215,36 @@ struct PlanTodoListView: View {
             .padding(.horizontal)
             .padding(.vertical, 6)
 
+            // Ongoing irregular todos (备课、背菜…) can be dropped onto today
+            // instead of creating a fresh one-off, so their time keeps
+            // accruing to the same series.
+            if !irregularSeries.isEmpty {
+                Menu {
+                    ForEach(irregularSeries) { series in
+                        Button {
+                            adoptIrregular(series)
+                        } label: {
+                            Text(irregularMenuLabel(series))
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text("今天做一个不定期待办")
+                        Image(systemName: "chevron.down")
+                    }
+                    .font(.caption)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Color(.systemGray4))
+                    )
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 6)
+            }
+
             ScrollView {
                 LazyVStack(spacing: 8) {
                     // Plans and memos share one ordering so a just-completed
@@ -257,6 +295,9 @@ struct PlanTodoListView: View {
                     WidgetRefresher.refreshAll(context: context)
                 }
             )
+        }
+        .sheet(item: $detailSubscribedTodo) { todo in
+            SubscribedTodoDetailView(todo: todo)
         }
         .sheet(item: $convertingMemo) { memo in
             MemoToTimeBlockSheet(
@@ -419,6 +460,10 @@ struct PlanTodoListView: View {
                     expandedPlanID = nil
                     PlanDeletion.delete(plan, in: context)
                     WidgetRefresher.saveAndSyncWidgets(context)
+                } onDeleteOccurrence: {
+                    expandedPlanID = nil
+                    PlanDeletion.deleteOccurrence(plan, on: occurrenceDay, in: context)
+                    WidgetRefresher.saveAndSyncWidgets(context)
                 }
                 .padding(.leading, 30)
             }
@@ -510,9 +555,9 @@ struct PlanTodoListView: View {
                 Image(systemName: "calendar")
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
-                Text(todo.isAllDay
-                     ? "全天"
-                     : String(format: "%02d:%02d", todo.startMin / 60, todo.startMin % 60))
+                // In the "全部" scope rows from many days sit together, so the
+                // time alone is ambiguous — show the date as well.
+                Text(subscribedWhen(todo))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Text(todo.title.isEmpty ? "（无标题）" : todo.title)
@@ -524,7 +569,38 @@ struct PlanTodoListView: View {
             .padding(.vertical, 8)
             .padding(.horizontal, 10)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color(.systemGray6)))
+            .contentShape(Rectangle())
+            // The row body opens the event's own page; the feed owns the title
+            // and time, so there is nothing to edit inline.
+            .onTapGesture { detailSubscribedTodo = todo }
+
+            // A plain toggle, not a menu: one tap flips the eye. A popup for a
+            // single binary choice is one tap too many.
+            Button {
+                withAnimation(.easeInOut(duration: 0.15)) {
+                    todo.showsInPlan.toggle()
+                    WidgetRefresher.saveAndSyncWidgets(context)
+                    AppGroup.markDataChanged()
+                }
+            } label: {
+                Image(systemName: todo.showsInPlan ? "eye" : "eye.slash")
+                    .font(.caption)
+                    .foregroundStyle(todo.showsInPlan ? Color.secondary : Color.orange)
+                    .frame(width: 26, height: 26)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(todo.showsInPlan ? "从计划与变化隐藏" : "显示在计划与变化")
         }
+        .opacity(todo.showsInPlan ? 1 : 0.72)
+    }
+
+    /// Date only matters when rows from several days are on screen at once.
+    private func subscribedWhen(_ todo: SubscribedTodo) -> String {
+        let time = todo.isAllDay
+            ? "全天"
+            : String(format: "%02d:%02d", todo.startMin / 60, todo.startMin % 60)
+        guard showAllTodos else { return time }
+        return "\(todo.date.formatted(.dateTime.month(.defaultDigits).day())) \(time)"
     }
 }
 
