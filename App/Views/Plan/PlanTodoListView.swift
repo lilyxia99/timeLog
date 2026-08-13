@@ -535,6 +535,7 @@ struct PlanTodoListView: View {
                     todo.setDone(!todo.done)
                     WidgetRefresher.saveAndSyncWidgets(context)
                     AppGroup.markDataChanged()
+                    NotionCalendarService.pushCompletion(for: todo, in: context)
                 }
             } label: {
                 ZStack {

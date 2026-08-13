@@ -10,6 +10,7 @@ struct GoalMedalsSection: View {
     @Query private var entries: [TimeEntry]
     @Query private var plans: [PlanEntry]
     @Query private var completions: [PlanCompletion]
+    @State private var progressByMedalID: [UUID: MedalService.Progress] = [:]
 
     private var medals: [Medal] { MedalService.medals(for: goal, in: allMedals) }
 
@@ -20,17 +21,30 @@ struct GoalMedalsSection: View {
         // — SwiftUI reads its id again on a model that no longer exists.
         // A NavigationLink sidesteps both, and the editor gets a full screen.
         Section("奖章") {
-            ForEach(medalStates, id: \.medal.id) { state in
-                NavigationLink {
-                    MedalEditorView(goal: goal, medal: state.medal)
-                } label: {
-                    MedalProgressRow(medal: state.medal, progress: state.progress)
+            if medals.isEmpty || hasCalculatedProgress {
+                ForEach(medals) { medal in
+                    NavigationLink {
+                        MedalEditorView(goal: goal, medal: medal)
+                    } label: {
+                        MedalProgressRow(
+                            medal: medal,
+                            progress: progressByMedalID[medal.id]
+                                ?? MedalService.Progress(current: 0, target: medal.amount)
+                        )
+                    }
                 }
-            }
-            .onDelete { offsets in
-                for medal in offsets.map({ medals[$0] }) { context.delete(medal) }
-                try? context.save()
-                WidgetRefresher.saveAndSyncGoalWidgets(context)
+                .onDelete { offsets in
+                    for medal in offsets.map({ medals[$0] }) { context.delete(medal) }
+                    try? context.save()
+                    WidgetRefresher.saveAndSyncGoalWidgets(context)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在计算奖章进度…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             NavigationLink {
@@ -39,13 +53,41 @@ struct GoalMedalsSection: View {
                 Label("添加奖章", systemImage: "plus")
             }
         }
+        .task(id: progressInputKey) {
+            await calculateProgressAfterFirstFrame()
+        }
     }
 
-    private var medalStates: [(medal: Medal, progress: MedalService.Progress)] {
+    private var hasCalculatedProgress: Bool {
+        !medals.isEmpty && medals.allSatisfy { progressByMedalID[$0.id] != nil }
+    }
+
+    /// Changing any count or medal rule invalidates the lightweight local
+    /// result. Editing an old time block reopens this screen with a new view,
+    /// which also starts a fresh calculation.
+    private var progressInputKey: String {
+        let medalRules = medals.map { "\($0.id.uuidString):\($0.requirementRaw):\($0.windowRaw):\($0.amount)" }
+            .joined(separator: "|")
+        return "\(goal.id.uuidString)-\(entries.count)-\(plans.count)-\(completions.count)-\(medalRules)"
+    }
+
+    @MainActor
+    private func calculateProgressAfterFirstFrame() async {
+        guard !medals.isEmpty else {
+            progressByMedalID = [:]
+            return
+        }
+        // Navigation is allowed to complete before the 400-bucket history
+        // calculation begins.
+        await Task.yield()
+        guard !Task.isCancelled else { return }
         let points = MedalService.history(
             for: goal, entries: entries, plans: plans, completions: completions
         )
-        return medals.map { ($0, MedalService.progress(for: $0, history: points)) }
+        guard !Task.isCancelled else { return }
+        progressByMedalID = Dictionary(
+            uniqueKeysWithValues: medals.map { ($0.id, MedalService.progress(for: $0, history: points)) }
+        )
     }
 }
 
@@ -299,38 +341,27 @@ private struct MedalEditorView: View {
 /// The compact medal row on a goal card: earned ones in colour, the rest
 /// dimmed, with the closest unearned one showing its progress.
 struct GoalMedalStrip: View {
-    let goal: HabitGoal
     let medals: [Medal]
-    let entries: [TimeEntry]
-    let plans: [PlanEntry]
-    let completions: [PlanCompletion]
     let color: Color
 
-    private var states: [(medal: Medal, progress: MedalService.Progress)] {
-        // The history is the expensive part and every medal here shares one
-        // goal, so it is built once.
-        let points = MedalService.history(
-            for: goal, entries: entries, plans: plans, completions: completions
-        )
-        return medals.map { ($0, MedalService.progress(for: $0, history: points)) }
-    }
-
     var body: some View {
-        let states = states
-        let earned = states.filter(\.progress.earned).count
-        let next = states.filter { !$0.progress.earned }.max { $0.progress.fraction < $1.progress.fraction }
+        // `earnedAt` is refreshed in the background when the goals page
+        // opens. Using it here keeps the card overview immediate instead of
+        // calculating a 400-period history for every visible goal card.
+        let earned = medals.filter { $0.earnedAt != nil }.count
+        let next = medals.first { $0.earnedAt == nil }
 
         HStack(spacing: 6) {
             // Scrolls rather than wrapping, so a goal with many medals never
             // stretches the card.
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
-                    ForEach(states, id: \.medal.id) { state in
-                        Text(state.medal.icon)
+                    ForEach(medals) { medal in
+                        Text(medal.icon)
                             .font(.system(size: 17))
-                            .opacity(state.progress.earned ? 1 : 0.28)
+                            .opacity(medal.earnedAt == nil ? 0.28 : 1)
                             .accessibilityLabel(
-                                "\(state.medal.title)：\(state.progress.earned ? "已获得" : state.progress.text)"
+                                "\(medal.title)：\(medal.earnedAt == nil ? "未获得" : "已获得")"
                             )
                     }
                 }
@@ -340,7 +371,7 @@ struct GoalMedalStrip: View {
             Spacer(minLength: 0)
 
             if let next {
-                Text("\(next.medal.title) \(next.progress.text)")
+                Text("下一枚：\(next.title)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

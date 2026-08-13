@@ -47,9 +47,11 @@ struct MedalWidgetProvider: TimelineProvider {
         let context = ModelContext(ModelContainerFactory.makeShared())
         let medals = (try? context.fetch(FetchDescriptor<Medal>())) ?? []
         let goals = (try? context.fetch(FetchDescriptor<HabitGoal>())) ?? []
-        let entries = (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? []
-        let plans = (try? context.fetch(FetchDescriptor<PlanEntry>())) ?? []
-        let completions = (try? context.fetch(FetchDescriptor<PlanCompletion>())) ?? []
+        // Bounded to the history medals are scored over — see `WidgetFetch`.
+        let historyDays = MedalService.historyBuckets
+        let entries = WidgetFetch.entries(in: context, days: historyDays, endingAt: now)
+        let plans = WidgetFetch.plans(in: context)
+        let completions = WidgetFetch.completions(in: context, days: historyDays, endingAt: now)
         let goalsByID = Dictionary(goals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         // One history per goal, reused by all of its medals — building it per

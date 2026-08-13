@@ -22,6 +22,20 @@ struct SubscribedTodoDetailView: View {
                     LabeledContent("日期", value: todo.date.formatted(.dateTime.year().month().day()))
                 }
 
+                if todo.remotePageID.isEmpty == false {
+                    Section {
+                        DatePicker("日期", selection: dateBinding, displayedComponents: .date)
+                        if !todo.isAllDay {
+                            DatePicker("开始", selection: startTimeBinding, displayedComponents: .hourAndMinute)
+                            DatePicker("结束", selection: endTimeBinding, displayedComponents: .hourAndMinute)
+                        }
+                    } header: {
+                        Text("修改 Notion 时间")
+                    } footer: {
+                        Text("改动会先显示在本机，并在后台写回 Notion。")
+                    }
+                }
+
                 if !todo.location.isEmpty {
                     Section("地点") {
                         // Opening Maps rather than linkifying the text: a
@@ -65,7 +79,7 @@ struct SubscribedTodoDetailView: View {
                 Section {
                     Toggle("已完成", isOn: Binding(
                         get: { todo.done },
-                        set: { todo.setDone($0); persist() }
+                        set: { todo.setDone($0); persist(); NotionCalendarService.pushCompletion(for: todo, in: context) }
                     ))
                     Toggle("显示在计划与变化", isOn: Binding(
                         get: { todo.showsInPlan },
@@ -119,5 +133,49 @@ struct SubscribedTodoDetailView: View {
     private func persist() {
         WidgetRefresher.saveAndSyncWidgets(context)
         AppGroup.markDataChanged()
+    }
+
+    private var dateBinding: Binding<Date> {
+        Binding(
+            get: { todo.date },
+            set: { value in
+                todo.date = Calendar.current.startOfDay(for: value)
+                todo.dayKey = PlanCompletion.dayKey(for: value)
+                persist()
+                NotionCalendarService.pushDate(for: todo, in: context)
+            }
+        )
+    }
+
+    private var startTimeBinding: Binding<Date> {
+        Binding(
+            get: { date(for: todo.startMin) },
+            set: { value in
+                todo.startMin = minute(of: value)
+                todo.endMin = max(todo.startMin + 1, todo.endMin)
+                persist()
+                NotionCalendarService.pushDate(for: todo, in: context)
+            }
+        )
+    }
+
+    private var endTimeBinding: Binding<Date> {
+        Binding(
+            get: { date(for: todo.endMin) },
+            set: { value in
+                todo.endMin = max(todo.startMin + 1, minute(of: value))
+                persist()
+                NotionCalendarService.pushDate(for: todo, in: context)
+            }
+        )
+    }
+
+    private func date(for minute: Int) -> Date {
+        Calendar.current.date(byAdding: .minute, value: minute, to: todo.date) ?? todo.date
+    }
+
+    private func minute(of date: Date) -> Int {
+        let values = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (values.hour ?? 0) * 60 + (values.minute ?? 0)
     }
 }

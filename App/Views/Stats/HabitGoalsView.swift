@@ -49,6 +49,10 @@ struct HabitGoalsView: View {
         // doing it on appear made opening 统计 stutter.
         guard !medals.isEmpty else { return }
         Task { @MainActor in
+            // Let the destination render before scanning long goal histories.
+            // Without this, switching into the goals/medals surface looked
+            // like the navigation tap had been ignored.
+            await Task.yield()
             let changed = MedalService.refreshEarnedStamps(
                 medals: medals, goals: goals,
                 entries: entries, plans: plans, completions: completions
@@ -179,9 +183,7 @@ private struct GoalCard: View {
 
             if !goalMedals.isEmpty {
                 GoalMedalStrip(
-                    goal: goal, medals: goalMedals,
-                    entries: entries, plans: plans, completions: completions,
-                    color: color
+                    medals: goalMedals, color: color
                 )
             }
 

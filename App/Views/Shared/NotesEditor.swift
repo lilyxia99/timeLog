@@ -17,6 +17,9 @@ struct NotesEditor: UIViewRepresentable {
     @Binding var isEditing: Bool
     var placeholder: String = ""
     var textStyle: UIFont.TextStyle = .caption1
+    /// When set, long notes scroll inside the field instead of growing the
+    /// surrounding sheet or list row indefinitely.
+    var maximumHeight: CGFloat? = nil
     /// Return (or the software keyboard's return key) finished the edit.
     var onSubmit: () -> Void = {}
 
@@ -26,14 +29,13 @@ struct NotesEditor: UIViewRepresentable {
         view.onShiftReturn = { [weak view] in
             guard let view else { return }
             // Insert at the caret, not at the end.
-            view.insertText("\n")
+            view.insertShiftNewline()
         }
         view.font = UIFont.preferredFont(forTextStyle: textStyle)
         view.textColor = .label
         view.backgroundColor = .clear
-        // Non-scrolling text views report an intrinsic size, so SwiftUI can
-        // grow the row as lines are added.
-        view.isScrollEnabled = false
+        view.isScrollEnabled = maximumHeight != nil
+        view.alwaysBounceVertical = maximumHeight != nil
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
         // Wrap rather than run off the edge; `sizeThatFits` supplies the width
@@ -59,6 +61,10 @@ struct NotesEditor: UIViewRepresentable {
             uiView.refreshPlaceholder()
         }
         uiView.placeholderLabel.text = placeholder
+        // `sizeThatFits` can run before the final width is known. In
+        // particular, a scrolling editor otherwise retains an effectively
+        // unlimited text container and looks like it refuses to wrap.
+        uiView.updateWrappingWidth()
 
         // Drive first-responder state from SwiftUI, but never fight the user:
         // only act when the two disagree.
@@ -87,7 +93,11 @@ struct NotesEditor: UIViewRepresentable {
         let fitting = uiView.sizeThatFits(
             CGSize(width: width, height: .greatestFiniteMagnitude)
         )
-        return CGSize(width: width, height: ceil(fitting.height))
+        let height = ceil(fitting.height)
+        if let maximumHeight {
+            return CGSize(width: width, height: min(height, maximumHeight))
+        }
+        return CGSize(width: width, height: height)
     }
 
     func makeCoordinator() -> Coordinator {
@@ -127,6 +137,12 @@ struct NotesEditor: UIViewRepresentable {
             // Software keyboards have no Shift+Return, so their return key
             // lands here too and likewise means "done".
             guard text == "\n" else { return true }
+            // The Shift+Return handler inserts through UITextView so that it
+            // lands at the caret. That path still reaches this delegate; it
+            // must be explicitly allowed rather than mistaken for Save.
+            if (textView as? ShiftReturnTextView)?.isInsertingShiftNewline == true {
+                return true
+            }
             parent.isEditing = false
             parent.onSubmit()
             return false
@@ -144,6 +160,7 @@ struct NotesEditor: UIViewRepresentable {
 /// through as an ordinary newline insertion.
 final class ShiftReturnTextView: UITextView {
     var onShiftReturn: (() -> Void)?
+    fileprivate var isInsertingShiftNewline = false
 
     let placeholderLabel = UILabel()
 
@@ -168,6 +185,29 @@ final class ShiftReturnTextView: UITextView {
         placeholderLabel.isHidden = !text.isEmpty
     }
 
+    func insertShiftNewline() {
+        isInsertingShiftNewline = true
+        defer { isInsertingShiftNewline = false }
+        insertText("\n")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateWrappingWidth()
+    }
+
+    /// Keep the text container tied to the actual rendered width, not a prior
+    /// `sizeThatFits` proposal. This is essential for the scrollable variant
+    /// used by morning/evening summaries.
+    func updateWrappingWidth() {
+        let width = max(0, bounds.width - textContainerInset.left - textContainerInset.right)
+        guard width.isFinite, width > 0 else { return }
+        let target = CGSize(width: width, height: .greatestFiniteMagnitude)
+        guard textContainer.size.width != target.width || textContainer.size.height != target.height else { return }
+        textContainer.size = target
+        placeholderLabel.preferredMaxLayoutWidth = width
+    }
+
     /// Key commands only fire for hardware keyboards, which is exactly the only
     /// place Shift+Return exists.
     override var keyCommands: [UIKeyCommand]? {
@@ -182,5 +222,21 @@ final class ShiftReturnTextView: UITextView {
 
     @objc private func handleShiftReturn() {
         onShiftReturn?()
+    }
+
+    /// `UIKeyCommand` is not consistently invoked by UITextView on every
+    /// hardware keyboard layout. Intercepting the press here makes
+    /// Shift+Return reliably mean a newline before the delegate sees it as a
+    /// plain Return (which commits).
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: { press in
+            guard let key = press.key else { return false }
+            let isReturn = key.charactersIgnoringModifiers == "\r" || key.charactersIgnoringModifiers == "\n"
+            return isReturn && key.modifierFlags.contains(.shift)
+        }) {
+            onShiftReturn?()
+            return
+        }
+        super.pressesBegan(presses, with: event)
     }
 }

@@ -67,7 +67,7 @@ struct WaterfallProvider: AppIntentTimelineProvider {
         let ascending = UserDefaults(suiteName: AppGroup.id)?
             .object(forKey: "waterfallSortAscending") as? Bool ?? true
 
-        let entries = ((try? context.fetch(FetchDescriptor<TimeEntry>())) ?? [])
+        let entries = WidgetFetch.entries(in: context, days: 2, endingAt: now)
             .filter { $0.startTs < dayEnd && ($0.endTs ?? now) > dayStart }
             .filter { !$0.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .sorted { $0.startTs < $1.startTs }
@@ -260,7 +260,7 @@ struct TodoWidgetProvider: TimelineProvider {
         // skipped occurrence let the user tick off a todo that no longer exists.
         let plans = PlanDayList.sortedPlans(
             on: day,
-            plans: (try? context.fetch(FetchDescriptor<PlanEntry>())) ?? [],
+            plans: WidgetFetch.plans(in: context),
             skipped: (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? [],
             irregular: (try? context.fetch(FetchDescriptor<IrregularOccurrence>())) ?? [],
             calendar: calendar
@@ -268,7 +268,7 @@ struct TodoWidgetProvider: TimelineProvider {
         let memos = ((try? context.fetch(FetchDescriptor<Memo>())) ?? [])
             .filter { calendar.isDate($0.date, inSameDayAs: day) }
             .sorted { $0.date < $1.date }
-        let completions = (try? context.fetch(FetchDescriptor<PlanCompletion>())) ?? []
+        let completions = WidgetFetch.completions(in: context, days: 2, endingAt: now)
 
         var rowsByID: [UUID: WidgetTodoRow] = [:]
         var items: [TodoOrdering.Item] = []

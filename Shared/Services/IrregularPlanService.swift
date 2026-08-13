@@ -160,6 +160,32 @@ enum IrregularPlanService {
         )
     }
 
+    /// Converts an on-demand series back into a calendar-scheduled todo.
+    /// The visible occurrence supplies the new base time; otherwise the time
+    /// picker would keep editing an old, invisible base time and appear to do
+    /// nothing. Occurrence rows are an implementation detail of the irregular
+    /// mode, so remove them once the recurrence rule takes over.
+    static func convertToScheduled(
+        _ plan: PlanEntry,
+        repeatType: PlanRepeatType,
+        on day: Date,
+        occurrences all: [IrregularOccurrence],
+        in context: ModelContext,
+        calendar: Calendar = .current
+    ) {
+        let dayKey = PlanCompletion.dayKey(for: day, calendar: calendar)
+        if let occurrence = all.first(where: { $0.planID == plan.id && $0.dayKey == dayKey }) {
+            plan.startMin = occurrence.startMin
+            plan.endMin = occurrence.endMin
+        }
+        plan.date = calendar.startOfDay(for: day)
+        plan.repeatType = repeatType.rawValue
+        for occurrence in all where occurrence.planID == plan.id {
+            context.delete(occurrence)
+        }
+        try? context.save()
+    }
+
     /// Cleans up occurrences whose series is gone.
     static func deleteOccurrences(
         for plan: PlanEntry,

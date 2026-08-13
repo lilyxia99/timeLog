@@ -296,4 +296,24 @@ final class IrregularPlanServiceTests: XCTestCase {
             IrregularPlanService.seriesOccurring(on: day(13), plans: plans, occurrences: all).isEmpty
         )
     }
+
+    @MainActor
+    func testConvertingIrregularTodoToRecurringUsesVisibleOccurrenceTime() throws {
+        let context = makeContext()
+        let plan = try series(context)
+        IrregularPlanService.adopt(series: plan, on: day(12), startMin: 780, endMin: 855,
+                                   occurrences: [], in: context)
+
+        IrregularPlanService.convertToScheduled(
+            plan, repeatType: .daily, on: day(12),
+            occurrences: try occurrences(context), in: context
+        )
+
+        XCTAssertEqual(plan.repeatType, PlanRepeatType.daily.rawValue)
+        XCTAssertEqual(plan.date, Calendar.current.startOfDay(for: day(12)))
+        XCTAssertEqual(plan.startMin, 780)
+        XCTAssertEqual(plan.endMin, 855)
+        XCTAssertTrue(try occurrences(context).isEmpty)
+        XCTAssertTrue(PlanRecurrence.occurs(plan, on: day(13)))
+    }
 }

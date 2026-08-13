@@ -5,6 +5,7 @@
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array>
         <string>com.homarr.timelog.automatic-backup</string>
+        <string>com.homarr.timelog.notion-calendar-refresh</string>
     </array>
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>

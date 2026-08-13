@@ -15,7 +15,11 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: DALW7MUH6D
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # WidgetKit uses the extension build number when deciding whether it must
+    # re-read AppIntent configuration metadata. Keep this ahead of the
+    # previously shipped extension so existing Home Screen widgets do not stay
+    # pinned to the old, non-configurable descriptor.
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   TimeLog:
     type: application

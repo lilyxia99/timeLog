@@ -30,6 +30,8 @@ private struct PendingOverwrite: Identifiable {
 struct TimelineGridView: View {
     let day: Date
     @Environment(\.modelContext) private var context
+    @Environment(NoteEditCenter.self) private var noteEditCenter
+    @Environment(\.noteEditHost) private var noteEditHost
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query private var allEntries: [TimeEntry]
 
@@ -231,6 +233,13 @@ struct TimelineGridView: View {
                         sheetEntry = nil
                     }
                 },
+                // A double tap is the fast path for adding a note. BlockTrack
+                // delays the single tap, so the detail sheet stays closed.
+                onDoubleTap: { id in
+                    guard let entry = dayEntries.first(where: { $0.id == id }) else { return }
+                    selection = nil
+                    openNotes(for: entry)
+                },
                 onCommit: { id, startMin, endMin in
                     guard let entry = dayEntries.first(where: { $0.id == id }) else { return }
                     let dayStart = Calendar.current.startOfDay(for: day)
@@ -261,8 +270,12 @@ struct TimelineGridView: View {
         )) {
             if let entry = sheetEntry {
                 ScrollView {
-                    EntryEditorCard(entry: entry) { sheetEntry = nil }
-                        .padding(.bottom, 12)
+                    // A root sheet cannot present over this detail sheet;
+                    // make the detail the local presenter for its note field.
+                    NoteEditHost {
+                        EntryEditorCard(entry: entry) { sheetEntry = nil }
+                            .padding(.bottom, 12)
+                    }
                 }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -271,6 +284,20 @@ struct TimelineGridView: View {
     }
 
     // Detail editor moved to a bottom sheet — see gridBody's .sheet modifier.
+
+    private func openNotes(for entry: TimeEntry) {
+        noteEditCenter.open(NoteEditRequest(
+            id: entry.id,
+            subtitle: "\(entry.startTs.formatted(.dateTime.hour().minute())) · \(entry.category?.name ?? "未分类")",
+            initialText: entry.notes,
+            onCommit: { text in
+                guard entry.notes != text else { return }
+                entry.notes = text
+                try? context.save()
+                WidgetRefresher.refreshAll(context: context)
+            }
+        ), host: noteEditHost)
+    }
 
 
     private func gridLines(trackWidth: CGFloat) -> some View {

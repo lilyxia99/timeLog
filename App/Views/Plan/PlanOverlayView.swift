@@ -211,10 +211,21 @@ struct PlanOverlayView: View {
     /// Subscribed events that actually occupy a time range. All-day events are
     /// left out on purpose: spanning 00:00–24:00 they would blanket the whole
     /// plan column and hide everything else. They still appear in the todo list.
-    private var timedSubscribedTodos: [SubscribedTodo] {
+    private var planSubscribedTodos: [SubscribedTodo] {
         allSubscribedTodos.filter {
-            !$0.isAllDay && Calendar.current.isDate($0.date, inSameDayAs: day)
+            $0.showsInPlan && Calendar.current.isDate($0.date, inSameDayAs: day)
         }
+    }
+
+    private var timedSubscribedTodos: [SubscribedTodo] {
+        planSubscribedTodos.filter { !$0.isAllDay }
+    }
+
+    /// A date-only Notion property has no truthful hour to draw in the grid.
+    /// Keep it visible as an all-day ribbon rather than inventing a time or
+    /// covering the plan column from midnight to midnight.
+    private var allDaySubscribedTodos: [SubscribedTodo] {
+        planSubscribedTodos.filter(\.isAllDay)
     }
 
     private static let subscribedColorHex = "#5B7FBF"
@@ -394,6 +405,7 @@ struct PlanOverlayView: View {
                     todo.setDone(!todo.done)
                     WidgetRefresher.saveAndSyncWidgets(context)
                     AppGroup.markDataChanged()
+                    NotionCalendarService.pushCompletion(for: todo, in: context)
                     selectedSubscribedTodoID = nil
                 }
                 Button("查看详情") {
@@ -447,6 +459,10 @@ struct PlanOverlayView: View {
                     NoteEditHost {
                     PlanEditorForm(plan: plan, displayDay: day, usesOverlayLayout: false) {
                         PlanDeletion.delete(plan, in: context)
+                        WidgetRefresher.saveAndSyncWidgets(context)
+                        selectedPlanID = nil
+                    } onDeleteOccurrence: {
+                        PlanDeletion.deleteOccurrence(plan, on: day, in: context)
                         WidgetRefresher.saveAndSyncWidgets(context)
                         selectedPlanID = nil
                     }
@@ -515,6 +531,7 @@ struct PlanOverlayView: View {
                             todo.setDone(!todo.done)
                             WidgetRefresher.saveAndSyncWidgets(context)
                             AppGroup.markDataChanged()
+                            NotionCalendarService.pushCompletion(for: todo, in: context)
                         } else {
                             selectedSubscribedTodoID = id
                         }
@@ -587,6 +604,12 @@ struct PlanOverlayView: View {
                 }
             )
 
+            if !allDaySubscribedTodos.isEmpty {
+                allDaySubscriptionRibbon(trackWidth: trackWidth)
+                    .offset(x: 2, y: 2)
+                    .zIndex(12)
+            }
+
             BlockTrack(
                 blocks: actualBlocks(),
                 hourHeight: hourHeight,
@@ -611,13 +634,26 @@ struct PlanOverlayView: View {
                     }
                 },
                 onDoubleTap: { id in
-                    // Without a double-tap handler the two taps arrived as two
-                    // separate `onTap`s, which toggled the panel open and then
-                    // straight back closed. Opening is idempotent here.
                     guard mode != .link else { return }
+                    guard let entry = dayEntries.first(where: { $0.id == id }) else { return }
                     selection = nil
                     selectedPlanID = nil
-                    selectedEntryID = id
+                    // The actual-block counterpart to a double-tapped plan:
+                    // skip the detail card and open its note editor directly.
+                    // BlockTrack postpones its single tap when this handler is
+                    // present, so no detail card is presented underneath.
+                    selectedEntryID = nil
+                    noteEditCenter.open(NoteEditRequest(
+                        id: entry.id,
+                        subtitle: "\(entry.startTs.formatted(.dateTime.hour().minute())) · \(entry.category?.name ?? "未分类")",
+                        initialText: entry.notes,
+                        onCommit: { text in
+                            guard entry.notes != text else { return }
+                            entry.notes = text
+                            try? context.save()
+                            WidgetRefresher.refreshAll(context: context)
+                        }
+                    ), host: noteEditHost)
                 },
                 onCommit: { id, startMin, endMin in
                     guard let entry = dayEntries.first(where: { $0.id == id }) else { return }
@@ -666,6 +702,42 @@ struct PlanOverlayView: View {
         // Record mode draws a new block by dragging down a track. Simultaneous
         // so the blocks' own taps still get through.
         .simultaneousGesture(recordSelectionGesture(trackWidth: trackWidth, hourHeight: hourHeight))
+    }
+
+    private func allDaySubscriptionRibbon(trackWidth: CGFloat) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(allDaySubscribedTodos) { todo in
+                    Button {
+                        selection = nil
+                        if mode == .complete {
+                            todo.setDone(!todo.done)
+                            WidgetRefresher.saveAndSyncWidgets(context)
+                            AppGroup.markDataChanged()
+                            NotionCalendarService.pushCompletion(for: todo, in: context)
+                        } else {
+                            selectedSubscribedTodoID = todo.id
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("全天")
+                                .font(.system(size: 7, weight: .bold))
+                            Text(todo.title)
+                                .font(.system(size: 8, weight: .semibold))
+                                .lineLimit(1)
+                            if todo.done { Image(systemName: "checkmark").font(.system(size: 7, weight: .bold)) }
+                        }
+                        .padding(.horizontal, 5)
+                        .frame(height: 18)
+                        .background(Color(hex: Self.subscribedColorHex).opacity(todo.done ? 0.35 : 0.88), in: Capsule())
+                        .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .frame(width: max(0, trackWidth - 4), height: 20, alignment: .leading)
     }
 
     private func planPopover(_ plan: PlanEntry, trackWidth: CGFloat, hourHeight: CGFloat) -> some View {

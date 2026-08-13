@@ -20,6 +20,18 @@ final class CalendarSubscription {
     /// calendar. Kept separate from URLs so no private account data is
     /// exposed in the settings interface.
     var deviceCalendarID: String?
+    /// Notion's child data-source identifier. The database URL identifies the
+    /// container; queries and row updates use this ID.
+    var notionDataSourceID: String?
+    var notionTitlePropertyID: String?
+    var notionDatePropertyID: String?
+    var notionCompletionPropertyID: String?
+    /// `checkbox` or `status`.
+    var notionCompletionKind: String?
+    /// The selected completed status option's stable ID (status only).
+    var notionCompletedStatusID: String?
+    /// JSON encoded Notion query filter selected in Settings.
+    var notionFilterJSON: String?
 
     init(
         id: UUID = UUID(),
@@ -30,7 +42,14 @@ final class CalendarSubscription {
         lastError: String? = nil,
         source: String = "ics",
         outlookCalendarID: String? = nil,
-        deviceCalendarID: String? = nil
+        deviceCalendarID: String? = nil,
+        notionDataSourceID: String? = nil,
+        notionTitlePropertyID: String? = nil,
+        notionDatePropertyID: String? = nil,
+        notionCompletionPropertyID: String? = nil,
+        notionCompletionKind: String? = nil,
+        notionCompletedStatusID: String? = nil,
+        notionFilterJSON: String? = nil
     ) {
         self.id = id
         self.url = url
@@ -41,6 +60,13 @@ final class CalendarSubscription {
         self.source = source
         self.outlookCalendarID = outlookCalendarID
         self.deviceCalendarID = deviceCalendarID
+        self.notionDataSourceID = notionDataSourceID
+        self.notionTitlePropertyID = notionTitlePropertyID
+        self.notionDatePropertyID = notionDatePropertyID
+        self.notionCompletionPropertyID = notionCompletionPropertyID
+        self.notionCompletionKind = notionCompletionKind
+        self.notionCompletedStatusID = notionCompletedStatusID
+        self.notionFilterJSON = notionFilterJSON
     }
 }
 
@@ -72,6 +98,8 @@ final class SubscribedTodo {
     var location: String = ""
     var notes: String = ""
     var url: String = ""
+    /// Stable Notion page ID. Empty for ICS, Outlook, and device calendars.
+    var remotePageID: String = ""
 
     init(
         id: UUID = UUID(),

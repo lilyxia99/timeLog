@@ -35,11 +35,14 @@ struct DailySummaryEditorRow: View {
                 Text(draft.isEmpty ? summary.kind.prompt : draft)
                     .font(.caption)
                     .foregroundStyle(draft.isEmpty ? .secondary : .primary)
+                    .lineLimit(nil)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     // The frame has to come *after* fixedSize, or the text
                     // shrinks to fit itself and everything to the right of a
                     // short prompt becomes a dead zone that ignores taps.
                     .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
+                    .layoutPriority(1)
             }
         }
         .padding(10)

@@ -6,6 +6,7 @@ import BackgroundTasks
 @main
 struct TimeLogApp: App {
     private static let automaticBackupTaskIdentifier = "com.homarr.timelog.automatic-backup"
+    private static let notionRefreshTaskIdentifier = "com.homarr.timelog.notion-calendar-refresh"
     @State private var container = ModelContainerFactory.makeShared(migratingLegacyAppStore: true)
     // Keep the immediately previous container alive while SwiftUI removes
     // views backed by its query results. Releasing it in the same transaction
@@ -51,6 +52,7 @@ struct TimeLogApp: App {
                     // on launch keeps them current without any user action.
                     await CalendarSubscriptionService.syncAll(in: context)
                     await DeviceCalendarService.syncAll(in: context)
+                    scheduleNotionRefresh()
                 }
                 .task {
                     // Re-assert the Live Activity on a slow loop. iOS ends
@@ -84,6 +86,7 @@ struct TimeLogApp: App {
                             await AutomaticBackupService.backupIfNeeded(in: context)
                             await PlanReminderService.rescheduleIfAuthorized(in: context)
                             scheduleAutomaticBackupRefresh()
+                            scheduleNotionRefresh()
                         }
                     }
                 }
@@ -93,6 +96,13 @@ struct TimeLogApp: App {
                 let context = ModelContext(container)
                 await AutomaticBackupService.backupIfNeeded(in: context)
                 scheduleAutomaticBackupRefresh()
+            }
+        }
+        .backgroundTask(.appRefresh(Self.notionRefreshTaskIdentifier)) {
+            Task { @MainActor in
+                let context = ModelContext(container)
+                await CalendarSubscriptionService.syncAll(in: context)
+                scheduleNotionRefresh()
             }
         }
     }
@@ -115,6 +125,26 @@ struct TimeLogApp: App {
                 try BGTaskScheduler.shared.submit(request)
             } catch {
                 print("Automatic backup schedule failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// iOS chooses the exact execution time, but this requests a recurring
+    /// refresh at least every four hours and is re-submitted after each launch
+    /// or refresh. Manual refresh remains available in Settings.
+    private func scheduleNotionRefresh() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.notionRefreshTaskIdentifier)
+        let request = BGAppRefreshTaskRequest(identifier: Self.notionRefreshTaskIdentifier)
+        request.earliestBeginDate = Date().addingTimeInterval(4 * 60 * 60)
+        if #available(iOS 27.0, *) {
+            BGTaskScheduler.shared.submitTaskRequest(request) { error in
+                if let error { print("Notion refresh schedule failed: \(error.localizedDescription)") }
+            }
+        } else {
+            do {
+                try BGTaskScheduler.shared.submit(request)
+            } catch {
+                print("Notion refresh schedule failed: \(error.localizedDescription)")
             }
         }
     }

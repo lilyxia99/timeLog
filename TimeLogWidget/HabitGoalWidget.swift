@@ -51,19 +51,32 @@ struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
         return Timeline(entries: [entry], policy: .after(next))
     }
 
-    private func makeEntry(goalID: String?, range: HabitGoalWidgetRange, displayMode: HabitGoalWidgetDisplayMode) -> HabitGoalWidgetEntry {
+    private func makeEntry(goalID: UUID?, range: HabitGoalWidgetRange, displayMode: HabitGoalWidgetDisplayMode) -> HabitGoalWidgetEntry {
         let now = Date.now
         let context = ModelContext(ModelContainerFactory.makeShared())
         let goals = (try? context.fetch(FetchDescriptor<HabitGoal>())) ?? []
-        guard let goal = goals.first(where: { $0.id.uuidString == goalID }) ?? goals.first
+        // Never fall back to `goals.first`: an unresolvable or stale widget
+        // configuration then made every widget render the same first goal.
+        guard let goalID,
+              let goal = goals.first(where: { $0.id == goalID })
         else {
-            return HabitGoalWidgetEntry(date: now, goalID: "", title: "选择一个目标", subtitle: "长按小组件即可选择", colorHex: "#8B8F97", cells: Array(repeating: nil, count: 35), todayCellIndex: nil, compactCells: [], compactRangeTitle: "", displayedMonthTitle: "", showsProgress: false, showsProgressAndHeatmap: false, completionScore: "", completionLabel: "", progressFraction: 0, summary: "")
+            return HabitGoalWidgetEntry(
+                date: now, goalID: goalID?.uuidString ?? "", title: "重新选择目标",
+                subtitle: "长按此组件并选择目标", colorHex: "#8B8F97",
+                cells: Array(repeating: nil, count: 35), todayCellIndex: nil,
+                compactCells: [], compactRangeTitle: "", displayedMonthTitle: "",
+                showsProgress: false, showsProgressAndHeatmap: false,
+                completionScore: "", completionLabel: "", progressFraction: 0, summary: ""
+            )
         }
         let category = ((try? context.fetch(FetchDescriptor<Category>())) ?? []).first(where: { $0.id == goal.categoryID })
         let goalColorHex = goal.customColorHex ?? category?.colorHex ?? "#8B8F97"
-        let entries = (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? []
-        let plans = (try? context.fetch(FetchDescriptor<PlanEntry>())) ?? []
-        let completions = (try? context.fetch(FetchDescriptor<PlanCompletion>())) ?? []
+        // Bounded: a widget cannot afford to load the whole store — see
+        // `WidgetFetch`. A year covers the widest heatmap this widget draws.
+        let historyDays = 400
+        let entries = WidgetFetch.entries(in: context, days: historyDays, endingAt: now)
+        let plans = WidgetFetch.plans(in: context)
+        let completions = WidgetFetch.completions(in: context, days: historyDays, endingAt: now)
         let calendar = Calendar.current
         let displayMonth = HabitGoalWidgetPaging.displayMonth(for: goal.id.uuidString, now: now, calendar: calendar)
         let interval = calendar.dateInterval(of: .month, for: displayMonth)!

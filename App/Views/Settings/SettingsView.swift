@@ -144,6 +144,8 @@ struct SettingsView: View {
                         DeviceCalendarSubscriptionSection()
                         Divider().padding(.vertical, 4)
                         OutlookCalendarSection()
+                        Divider().padding(.vertical, 4)
+                        NotionCalendarSection()
                     } label: {
                         Label("订阅日历", systemImage: "calendar")
                     }

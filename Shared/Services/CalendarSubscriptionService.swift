@@ -152,6 +152,10 @@ enum CalendarSubscriptionService {
             await OutlookCalendarService.sync(subscription, in: context, calendar: calendar)
             return
         }
+        if subscription.source == NotionCalendarService.source {
+            await NotionCalendarService.sync(subscription, in: context)
+            return
+        }
         // EventKit is only available to the main app, where the user grants
         // calendar access. The app invokes DeviceCalendarService separately;
         // widgets must not prompt for or read device calendars.

@@ -79,7 +79,7 @@ enum HabitGoalWidgetDisplayMode: String, AppEnum {
 struct HabitGoalEntity: AppEntity, Identifiable {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "小目标")
     static var defaultQuery = HabitGoalEntityQuery()
-    let id: String
+    let id: UUID
     let title: String
     let subtitle: String
     var displayRepresentation: DisplayRepresentation {
@@ -89,14 +89,20 @@ struct HabitGoalEntity: AppEntity, Identifiable {
 
 struct HabitGoalEntityQuery: EntityQuery {
     func entities(for identifiers: [HabitGoalEntity.ID]) async throws -> [HabitGoalEntity] {
-        loadGoals().filter { identifiers.contains($0.id) }
+        let context = ModelContext(ModelContainerFactory.makeShared())
+        return identifiers.compactMap { id in
+            let descriptor = FetchDescriptor<HabitGoal>(predicate: #Predicate { $0.id == id })
+            return (try? context.fetch(descriptor))?.first.map {
+                HabitGoalEntity(id: $0.id, title: $0.title, subtitle: $0.subtitle)
+            }
+        }
     }
     func suggestedEntities() async throws -> [HabitGoalEntity] { loadGoals() }
 
     private func loadGoals() -> [HabitGoalEntity] {
         let context = ModelContext(ModelContainerFactory.makeShared())
         let goals = (try? context.fetch(FetchDescriptor<HabitGoal>(sortBy: [SortDescriptor(\HabitGoal.createdAt)]))) ?? []
-        return goals.filter(\.enabled).map { HabitGoalEntity(id: $0.id.uuidString, title: $0.title, subtitle: $0.subtitle) }
+        return goals.filter(\.enabled).map { HabitGoalEntity(id: $0.id, title: $0.title, subtitle: $0.subtitle) }
     }
 }
 
@@ -107,4 +113,11 @@ struct HabitGoalWidgetConfigurationIntent: WidgetConfigurationIntent {
     @Parameter(title: "中号显示范围", default: .threeMonths) var range: HabitGoalWidgetRange
     @Parameter(title: "显示方式", default: .heatmap) var displayMode: HabitGoalWidgetDisplayMode
     init() {}
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("显示 \(\.$goal)") {
+            \.$range
+            \.$displayMode
+        }
+    }
 }

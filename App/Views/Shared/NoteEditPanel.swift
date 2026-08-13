@@ -60,36 +60,34 @@ struct NoteEditPanel: View {
                         .padding(.horizontal, 16)
                 }
 
-                // Fills the panel from the start: sized to its content, the
-                // field would appear one line tall and then jump.
-                ScrollView {
-                    NotesEditor(
-                        text: $text,
-                        isEditing: $isEditing,
-                        placeholder: request.placeholder,
-                        textStyle: .body,
-                        onSubmit: { commitAndClose() }
-                    )
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // The editor, rather than the whole sheet, owns scrolling so
+                // the save action always remains directly above the keyboard.
+                NotesEditor(
+                    text: $text,
+                    isEditing: $isEditing,
+                    placeholder: request.placeholder,
+                    textStyle: .body,
+                    maximumHeight: 300,
+                    onSubmit: { commitAndClose() }
+                )
+                .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 300, alignment: .topLeading)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
                         .fill(Color(.secondarySystemGroupedBackground))
                 )
+                .padding(.horizontal, 12)
+
+                HStack {
+                    Spacer()
+                    Button("保存") { commitAndClose() }
+                        .buttonStyle(.borderedProminent)
+                }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
             }
             .padding(.top, 8)
             .navigationTitle("备注")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { commitAndClose() }
-                }
-            }
         }
         .presentationDetents([.medium, .large])
         .task {

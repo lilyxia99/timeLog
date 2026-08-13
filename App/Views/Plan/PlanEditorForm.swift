@@ -217,12 +217,14 @@ struct PlanEditorForm: View {
                 .fill(Color(.systemGray6).opacity(0.6))
         )
         .confirmationDialog(
-            "删除这个重复待办？",
+            "删除重复待办？",
             isPresented: $confirmingDelete,
             titleVisibility: .visible
         ) {
             if onDeleteOccurrence != nil, PlanCompletionService.isRecurring(plan) {
-                Button("只删除这一天", role: .destructive) { onDeleteOccurrence?() }
+                Button("仅删除 (referenceDay.formatted(date: .abbreviated, time: .omitted))", role: .destructive) {
+                    onDeleteOccurrence?()
+                }
                 Button("删除全部重复", role: .destructive) { onDelete() }
             } else {
                 Button("删除", role: .destructive) { onDelete() }
@@ -230,9 +232,14 @@ struct PlanEditorForm: View {
             Button("取消", role: .cancel) { confirmingDelete = false }
         } message: {
             let completed = PlanCompletionService.completedDates(for: plan, completions: allCompletions).count
-            Text(completed > 0
-                 ? "「\(plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo)」的所有重复都会被删除，包含 \(completed) 次完成记录。此操作无法撤销。"
-                 : "「\(plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo)」的所有重复都会被删除。此操作无法撤销。")
+            let title = plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo
+            if onDeleteOccurrence != nil, PlanCompletionService.isRecurring(plan) {
+                Text("可仅删除 \(referenceDay.formatted(date: .abbreviated, time: .omitted)) 这一项，保留其余重复；或删除「\(title)」的整个系列\(completed > 0 ? "（含 \(completed) 次完成记录）" : "")。")
+            } else {
+                Text(completed > 0
+                     ? "「\(title)」及其 \(completed) 次完成记录都会被删除。此操作无法撤销。"
+                     : "「\(title)」会被删除。此操作无法撤销。")
+            }
         }
         .onAppear {
             draftTodo = plan.todo
@@ -667,7 +674,19 @@ struct PlanEditorForm: View {
 
     private func applyRepeatType(_ type: PlanRepeatType) {
         let day = Calendar.current.startOfDay(for: referenceDay)
-        plan.repeatType = type.rawValue
+        let wasIrregular = IrregularPlanService.isIrregular(plan)
+
+        if wasIrregular, type != .irregular {
+            IrregularPlanService.convertToScheduled(
+                plan,
+                repeatType: type,
+                on: day,
+                occurrences: allIrregularOccurrences,
+                in: context
+            )
+        } else {
+            plan.repeatType = type.rawValue
+        }
 
         switch type {
         case .weekly:

@@ -121,8 +121,8 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
         let dayStart = calendar.startOfDay(for: now)
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
             ?? dayStart.addingTimeInterval(86_400)
-        let allPlans = (try? modelContext.fetch(FetchDescriptor<PlanEntry>())) ?? []
-        let completions = (try? modelContext.fetch(FetchDescriptor<PlanCompletion>())) ?? []
+        let allPlans = WidgetFetch.plans(in: modelContext)
+        let completions = WidgetFetch.completions(in: modelContext, days: 40, endingAt: now)
         let skipped = (try? modelContext.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? []
         // A recurring plan that was moved carries per-day times, and an
         // irregular series carries them on its occurrence; reading startMin
@@ -157,7 +157,7 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
             calendar: calendar
         )
 
-        let entries = ((try? modelContext.fetch(FetchDescriptor<TimeEntry>())) ?? [])
+        let entries = WidgetFetch.entries(in: modelContext, days: 2, endingAt: now)
             .filter { entry in
                 entry.startTs < dayEnd && (entry.endTs ?? now) > dayStart
             }

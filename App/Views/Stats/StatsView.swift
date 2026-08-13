@@ -79,9 +79,10 @@ struct StatsView: View {
     @State private var mode: StatsMode = .pie
     @State private var distributionScope: StatsDistributionScope = .day
     @State private var cachedMonthAverage: MonthAverageStatsResult?
-    /// Shared with the notes-waterfall widget, so both read the same order.
-    @AppStorage("waterfallSortAscending", store: UserDefaults(suiteName: AppGroup.id))
-    private var sortAscending = true
+    /// Read the shared preference synchronously during construction. AppStorage
+    /// first renders its default and then reconciles with the suite, which made
+    /// an ascending waterfall briefly appear newest-first before flipping.
+    @State private var sortAscending: Bool
     @State private var expandedEntryID: UUID?
     @State private var waterfallQuery = ""
     /// How many days back the waterfall has paged in so far.
@@ -103,6 +104,8 @@ struct StatsView: View {
         self.reselectSignal = reselectSignal
         self.openWaterfallSignal = openWaterfallSignal
         self.openGoalsSignal = openGoalsSignal
+        let defaults = UserDefaults(suiteName: AppGroup.id)
+        _sortAscending = State(initialValue: defaults?.object(forKey: "waterfallSortAscending") as? Bool ?? true)
     }
 
     private var hiddenIDs: Set<UUID> {
@@ -148,9 +151,7 @@ struct StatsView: View {
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    if editingEntryID != nil {
-                        Button("完成", action: finishWaterfallNotesEditing)
-                    } else if searchFocused {
+                    if searchFocused {
                         Button("完成") { searchFocused = false }
                     }
                 }
@@ -158,12 +159,6 @@ struct StatsView: View {
         }
         .onChange(of: reselectSignal) {
             mode = mode.next
-        }
-        // The waterfall widget reads this same setting, but a widget only
-        // rebuilds when its timeline is reloaded — without this it would keep
-        // the old order until its next scheduled refresh.
-        .onChange(of: sortAscending) {
-            WidgetRefresher.reloadWidgetTimelines()
         }
         .onChange(of: openWaterfallSignal) { _, signal in
             guard signal > 0 else { return }
@@ -360,14 +355,22 @@ struct StatsView: View {
 
     // MARK: - Waterfall
 
-    /// Everything the waterfall can show, newest day first, before windowing.
+    /// Everything the waterfall can show in the currently loaded date window.
+    /// Filtering before mapping avoids rebuilding the user's entire history
+    /// just to open the initial seven-day feed.
     private var allWaterfallItems: [WaterfallItem] {
+        guard let oldestDay = waterfallDays.min(),
+              let end = Calendar.current.date(byAdding: .day, value: 1, to: selectedDay)
+        else { return [] }
         var items = allEntries
+            .filter { $0.startTs >= oldestDay && $0.startTs < end }
             .filter { !$0.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .map(WaterfallItem.entry)
         items.append(contentsOf: allSummaries.compactMap { summary in
             guard !summary.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return .summary(summary, timestamp: DailySummaryPreferences.timestamp(for: summary))
+            let timestamp = DailySummaryPreferences.timestamp(for: summary)
+            guard timestamp >= oldestDay && timestamp < end else { return nil }
+            return .summary(summary, timestamp: timestamp)
         })
         return items
     }
@@ -379,8 +382,7 @@ struct StatsView: View {
     }
 
     /// Laid-out feed for the current window, honouring sort order and search.
-    private var waterfallFeed: [NoteFeed.Item] {
-        let source = allWaterfallItems
+    private func waterfallFeed(from source: [WaterfallItem]) -> [NoteFeed.Item] {
         let notes = source.enumerated().map { index, item in
             NoteFeed.Note(
                 index: index,
@@ -395,11 +397,6 @@ struct StatsView: View {
             ascending: sortAscending,
             query: waterfallQuery
         )
-    }
-
-    private func waterfallItem(at index: Int) -> WaterfallItem? {
-        let source = allWaterfallItems
-        return source.indices.contains(index) ? source[index] : nil
     }
 
     private func hhmm(_ date: Date) -> String {
@@ -447,14 +444,25 @@ struct StatsView: View {
     }
 
     private var waterfallBody: some View {
-        VStack(spacing: 0) {
+        // These are deliberately captured once per body evaluation. Previously
+        // every visible row called `waterfallItem(at:)`, which rebuilt the
+        // source list repeatedly and made opening the view feel delayed.
+        let source = allWaterfallItems
+        let feed = waterfallFeed(from: source)
+        return VStack(spacing: 0) {
             HStack {
                 Text("备注瀑布流（单击展开 · 双击编辑）")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button {
-                    sortAscending.toggle()
+                    var transaction = Transaction()
+                    transaction.animation = nil
+                    withTransaction(transaction) {
+                        sortAscending.toggle()
+                    }
+                    UserDefaults(suiteName: AppGroup.id)?.set(sortAscending, forKey: "waterfallSortAscending")
+                    WidgetRefresher.reloadWidgetTimelines()
                 } label: {
                     Text(sortAscending ? "时间正序 ↓" : "时间倒序 ↑")
                         .font(.caption)
@@ -506,12 +514,13 @@ struct StatsView: View {
                             waterfallLoadMoreButton
                         }
 
-                        ForEach(Array(waterfallFeed.enumerated()), id: \.offset) { _, feedItem in
+                        ForEach(Array(feed.enumerated()), id: \.offset) { _, feedItem in
                             switch feedItem {
                             case .dayHeader(let headerDay):
                                 waterfallDayHeader(headerDay)
                             case .note(let index, _, _):
-                                if let item = waterfallItem(at: index) {
+                                if source.indices.contains(index) {
+                                    let item = source[index]
                                     switch item {
                                     case .entry(let entry):
                                         waterfallEntryRow(entry)
@@ -522,7 +531,7 @@ struct StatsView: View {
                             }
                         }
 
-                        if waterfallFeed.isEmpty {
+                        if feed.isEmpty {
                             Text(waterfallQuery.isEmpty ? "这几天还没有带备注的记录" : "没有匹配的备注")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -542,6 +551,9 @@ struct StatsView: View {
                 // Dragging the list puts the search keyboard away, the way
                 // every other iOS search field behaves.
                 .scrollDismissesKeyboard(.immediately)
+                // Do not let LazyVStack reconcile a descending set of rows
+                // with an ascending one for a frame; it is a fresh order.
+                .id(sortAscending)
                 .onAppear { scrollToNewest(proxy) }
                 .onChange(of: sortAscending) { scrollToNewest(proxy) }
                 .onChange(of: openWaterfallSignal) { scrollToNewest(proxy) }
@@ -593,11 +605,26 @@ struct StatsView: View {
                             .foregroundStyle(.secondary)
                     }
                     if editingEntryID == entry.id {
-                        TextField("备注…", text: $waterfallDraftNotes, axis: .vertical)
-                            .font(.caption)
-                            .lineLimit(2...14)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .focused($waterfallNotesFocused)
+                        VStack(alignment: .trailing, spacing: 6) {
+                            NotesEditor(
+                                text: $waterfallDraftNotes,
+                                isEditing: Binding(
+                                    get: { waterfallNotesFocused },
+                                    set: { waterfallNotesFocused = $0 }
+                                ),
+                                placeholder: "备注…",
+                                textStyle: .caption1,
+                                maximumHeight: 130,
+                                onSubmit: { finishWaterfallNotesEditing() }
+                            )
+                            .frame(maxWidth: .infinity, minHeight: 68, maxHeight: 130, alignment: .topLeading)
+                            .padding(7)
+                            .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 7))
+
+                            Button("保存") { finishWaterfallNotesEditing() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                        }
                     } else {
                         Text(entry.notes)
                             .font(.caption)

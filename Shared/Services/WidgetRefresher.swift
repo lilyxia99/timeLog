@@ -174,7 +174,15 @@ enum WidgetRefresher {
     static func saveAndSyncWidgets(_ context: ModelContext) {
         try? context.save()
         AppGroup.markDataChanged()
-        reloadWidgetTimelines()
+        // Reloading alone can leave the extension rendering the prior
+        // app-group snapshot until its next database read. Publish the same
+        // fresh anchor used by the Live Activity so widgets and the app change
+        // together, including when a caller only used this convenience API.
+        Task(priority: .userInitiated) {
+            await updateActivity(context: context, now: .now)
+            saveWidgetSnapshot(context: context, now: .now)
+            reloadWidgetTimelines()
+        }
     }
 
     /// The goal and medal widgets read a long history to draw a heatmap or
