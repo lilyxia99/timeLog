@@ -193,6 +193,10 @@ struct PlanOverlayView: View {
         // Subscribed calendar events sit on the plan track too — they are, after
         // all, planned time. Never draggable: the feed owns their times, so any
         // move here would be silently undone by the next refresh.
+        //
+        // They are returned *first* so they land underneath: blocks are drawn
+        // in order and the topmost one takes the touch, so an event overlapping
+        // a plan block used to swallow that block's drag entirely.
         let subscribed = timedSubscribedTodos.map { todo in
             GridBlock(
                 id: todo.id,
@@ -205,7 +209,7 @@ struct PlanOverlayView: View {
                 draggable: false
             )
         }
-        return plans + subscribed
+        return subscribed + plans
     }
 
     /// Subscribed events that actually occupy a time range. All-day events are
