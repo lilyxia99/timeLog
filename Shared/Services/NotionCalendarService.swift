@@ -318,13 +318,23 @@ enum NotionCalendarService {
         return NotionDate(start: start, end: end, isAllDay: !startText.contains("T"))
     }
 
-    private static func parseISODate(_ text: String) -> Date? {
-        ISO8601DateFormatter().date(from: text) ?? {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            return formatter.date(from: text)
-        }()
+    /// Notion sends `2026-08-15T09:30:00.000+08:00` for a date with a time —
+    /// note the milliseconds, which a default `ISO8601DateFormatter` refuses.
+    /// It used to fail here and the whole row was skipped, so every task with
+    /// an actual time silently never arrived while date-only rows did.
+    static func parseISODate(_ text: String) -> Date? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFraction.date(from: text) { return date }
+
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        if let date = plain.date(from: text) { return date }
+
+        let dayOnly = DateFormatter()
+        dayOnly.locale = Locale(identifier: "en_US_POSIX")
+        dayOnly.dateFormat = "yyyy-MM-dd"
+        return dayOnly.date(from: text)
     }
 
     private static func minutes(for date: NotionDate) -> (start: Int, end: Int) {

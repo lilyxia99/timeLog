@@ -302,3 +302,30 @@ final class NotionTimedFeedTests: XCTestCase {
         XCTAssertEqual(span.endMin, 10 * 60 + 45)
     }
 }
+
+/// Notion's API sends datetimes with milliseconds; a default
+/// `ISO8601DateFormatter` rejects those, and the row was dropped entirely.
+final class NotionAPIDateTests: XCTestCase {
+    func testADateTimeWithMillisecondsAndOffsetIsParsed() {
+        let date = NotionCalendarService.parseISODate("2026-08-15T09:30:00.000+08:00")
+
+        XCTAssertNotNil(date, "带毫秒的时间必须能解析，否则整条任务会被跳过")
+        var shanghai = Calendar(identifier: .gregorian)
+        shanghai.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        XCTAssertEqual(shanghai.component(.hour, from: date!), 9)
+        XCTAssertEqual(shanghai.component(.minute, from: date!), 30)
+    }
+
+    func testADateTimeWithoutMillisecondsStillWorks() {
+        XCTAssertNotNil(NotionCalendarService.parseISODate("2026-08-15T09:30:00+08:00"))
+        XCTAssertNotNil(NotionCalendarService.parseISODate("2026-08-15T01:30:00Z"))
+    }
+
+    func testADateOnlyValueStillWorks() {
+        XCTAssertNotNil(NotionCalendarService.parseISODate("2026-08-15"))
+    }
+
+    func testNonsenseIsRejected() {
+        XCTAssertNil(NotionCalendarService.parseISODate("不是日期"))
+    }
+}
