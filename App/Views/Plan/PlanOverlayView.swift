@@ -85,6 +85,7 @@ struct PlanOverlayView: View {
     @Query private var allCompletions: [PlanCompletion]
     @Query private var allMemos: [Memo]
     @Query private var allSubscribedTodos: [SubscribedTodo]
+    @Query private var allSubscriptions: [CalendarSubscription]
     @Query private var allScheduleSegments: [PlanScheduleSegment]
     @Query private var allIrregularOccurrences: [IrregularOccurrence]
     @Query private var allSkippedOccurrences: [PlanSkippedOccurrence]
@@ -202,7 +203,7 @@ struct PlanOverlayView: View {
                 id: todo.id,
                 startMin: todo.startMin,
                 endMin: todo.endMin,
-                color: Color(hex: Self.subscribedColorHex),
+                color: Color(hex: subscriptionColorHex(todo)),
                 name: BlockLabel.title(detail: todo.title, category: "日历"),
                 dimmed: todo.done,
                 completionMarked: todo.done,
@@ -233,6 +234,12 @@ struct PlanOverlayView: View {
     }
 
     private static let subscribedColorHex = "#5B7FBF"
+
+    /// Each subscribed calendar can be given its own colour in Settings.
+    private func subscriptionColorHex(_ todo: SubscribedTodo) -> String {
+        allSubscriptions.first { $0.id == todo.subscriptionID }?.colorHex
+            ?? Self.subscribedColorHex
+    }
 
     private func planBlockTitle(_ plan: PlanEntry) -> String {
         let title = BlockLabel.title(detail: plan.todo, category: plan.category?.name ?? "未分类")
@@ -733,7 +740,7 @@ struct PlanOverlayView: View {
                         }
                         .padding(.horizontal, 5)
                         .frame(height: 18)
-                        .background(Color(hex: Self.subscribedColorHex).opacity(todo.done ? 0.35 : 0.88), in: Capsule())
+                        .background(Color(hex: subscriptionColorHex(todo)).opacity(todo.done ? 0.35 : 0.88), in: Capsule())
                         .foregroundStyle(.white)
                     }
                     .buttonStyle(.plain)

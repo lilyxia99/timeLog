@@ -32,6 +32,9 @@ final class CalendarSubscription {
     var notionCompletedStatusID: String?
     /// JSON encoded Notion query filter selected in Settings.
     var notionFilterJSON: String?
+    /// Colour its events are drawn in. Defaults to the old shared blue, so
+    /// existing subscriptions look exactly as they did.
+    var colorHex: String = "#5B7FBF"
 
     init(
         id: UUID = UUID(),

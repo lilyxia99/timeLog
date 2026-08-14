@@ -38,6 +38,7 @@ struct PlanTodoListView: View {
     @Environment(NoteEditCenter.self) private var noteEditCenter
     @Environment(\.noteEditHost) private var noteEditHost
     @State private var detailSubscribedTodo: SubscribedTodo?
+    @Query private var allSubscriptions: [CalendarSubscription]
 
     @State private var expandedPlanID: UUID?
     @AppStorage("planTodoShowAll") private var showAllTodos = false
@@ -555,7 +556,7 @@ struct PlanTodoListView: View {
             HStack(spacing: 6) {
                 Image(systemName: "calendar")
                     .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(hex: subscriptionColorHex(todo)))
                 // In the "全部" scope rows from many days sit together, so the
                 // time alone is ambiguous — show the date as well.
                 Text(subscribedWhen(todo))
@@ -593,6 +594,11 @@ struct PlanTodoListView: View {
             .accessibilityLabel(todo.showsInPlan ? "从计划与变化隐藏" : "显示在计划与变化")
         }
         .opacity(todo.showsInPlan ? 1 : 0.72)
+    }
+
+    /// Each subscribed calendar can be given its own colour in Settings.
+    private func subscriptionColorHex(_ todo: SubscribedTodo) -> String {
+        allSubscriptions.first { $0.id == todo.subscriptionID }?.colorHex ?? "#5B7FBF"
     }
 
     /// Date only matters when rows from several days are on screen at once.

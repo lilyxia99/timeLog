@@ -11,6 +11,8 @@ struct CalendarSubscriptionSection: View {
     @State private var newURL = ""
     @State private var newTitle = ""
     @State private var syncing = false
+    /// Which subscription's colour grid is open, if any.
+    @State private var editingColorFor: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -72,6 +74,17 @@ struct CalendarSubscriptionSection: View {
                     }
                 }
 
+                Button {
+                    editingColorFor = editingColorFor == subscription.id ? nil : subscription.id
+                } label: {
+                    Circle()
+                        .fill(Color(hex: subscription.colorHex))
+                        .frame(width: 22, height: 22)
+                        .overlay(Circle().strokeBorder(Color(.systemGray3), lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("日历颜色")
+
                 Button(role: .destructive) {
                     removeSubscription(subscription)
                 } label: {
@@ -79,6 +92,15 @@ struct CalendarSubscriptionSection: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+            }
+
+            if editingColorFor == subscription.id {
+                ColorPickerGrid(selected: subscription.colorHex) { hex in
+                    subscription.colorHex = hex
+                    try? context.save()
+                    WidgetRefresher.saveAndSyncWidgets(context)
+                }
+                .padding(.top, 2)
             }
 
             HStack(spacing: 6) {
