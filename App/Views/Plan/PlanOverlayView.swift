@@ -192,8 +192,9 @@ struct PlanOverlayView: View {
         }
 
         // Subscribed calendar events sit on the plan track too — they are, after
-        // all, planned time. Never draggable: the feed owns their times, so any
-        // move here would be silently undone by the next refresh.
+        // all, planned time. Notion dates are writable, so those events behave
+        // like normal plan blocks in the view/move mode. Other feeds remain
+        // read-only because their next refresh would undo a local drag.
         //
         // They are returned *first* so they land underneath: blocks are drawn
         // in order and the topmost one takes the touch, so an event overlapping
@@ -207,7 +208,7 @@ struct PlanOverlayView: View {
                 name: BlockLabel.title(detail: todo.title, category: "日历"),
                 dimmed: todo.done,
                 completionMarked: todo.done,
-                draggable: false
+                draggable: mode == .viewMove && isNotion(todo)
             )
         }
         return subscribed + plans
@@ -239,6 +240,10 @@ struct PlanOverlayView: View {
     private func subscriptionColorHex(_ todo: SubscribedTodo) -> String {
         allSubscriptions.first { $0.id == todo.subscriptionID }?.colorHex
             ?? Self.subscribedColorHex
+    }
+
+    private func isNotion(_ todo: SubscribedTodo) -> Bool {
+        allSubscriptions.first { $0.id == todo.subscriptionID }?.source == NotionCalendarService.source
     }
 
     private func planBlockTitle(_ plan: PlanEntry) -> String {
@@ -573,6 +578,21 @@ struct PlanOverlayView: View {
                     ), host: noteEditHost)
                 },
                 onCommit: { id, startMin, endMin in
+                    if let todo = timedSubscribedTodos.first(where: { $0.id == id }), isNotion(todo) {
+                        // Dragging a Notion item can move it and resize it just
+                        // like a local plan. The PATCH runs separately so the
+                        // block settles immediately under the user's finger.
+                        let dayStart = Calendar.current.startOfDay(for: day)
+                        todo.date = dayStart
+                        todo.dayKey = PlanCompletion.dayKey(for: dayStart)
+                        todo.startMin = startMin
+                        todo.endMin = endMin
+                        todo.isAllDay = false
+                        try? context.save()
+                        WidgetRefresher.saveAndSyncWidgets(context)
+                        NotionCalendarService.pushDate(for: todo, in: context)
+                        return
+                    }
                     guard let plan = dayPlans.first(where: { $0.id == id }) else { return }
                     // Judged by where each plan sits *today*: a moved recurring
                     // plan still stores its original times, so comparing those

@@ -103,6 +103,10 @@ final class SubscribedTodo {
     var url: String = ""
     /// Stable Notion page ID. Empty for ICS, Outlook, and device calendars.
     var remotePageID: String = ""
+    /// A Notion date change has been made locally and is being written back in
+    /// the background. A refresh must not briefly replace the user's drag with
+    /// the old remote date while that write is still in flight.
+    var isNotionDateUpdatePending: Bool = false
 
     init(
         id: UUID = UUID(),

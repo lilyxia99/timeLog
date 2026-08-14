@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 private enum PlanMode {
     case overlay, todo
@@ -14,11 +15,14 @@ struct PlanView: View {
     let openTodoListSignal: Int
     let activationSignal: Int
 
+    @Environment(\.modelContext) private var context
+
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
     @State private var mode: PlanMode = .overlay
     /// Set when a widget asked for the todo list, so `onAppear`'s reset to the
     /// overlay does not immediately undo it.
     @State private var pendingTodoListRequest = false
+    @State private var isRefreshingSubscriptions = false
 
     init(reselectSignal: Int = 0, openOverlaySignal: Int = 0, openTodoListSignal: Int = 0, activationSignal: Int = 0) {
         self.reselectSignal = reselectSignal
@@ -47,10 +51,21 @@ struct PlanView: View {
                     Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        mode = mode.next
-                    } label: {
-                        Image(systemName: mode.iconName)
+                    HStack(spacing: 14) {
+                        if mode == .overlay {
+                            Button(action: refreshSubscribedCalendars) {
+                                Image(systemName: "arrow.clockwise")
+                                    .rotationEffect(.degrees(isRefreshingSubscriptions ? 360 : 0))
+                                    .animation(isRefreshingSubscriptions ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: isRefreshingSubscriptions)
+                            }
+                            .disabled(isRefreshingSubscriptions)
+                            .accessibilityLabel("刷新所有订阅日历")
+                        }
+                        Button {
+                            mode = mode.next
+                        } label: {
+                            Image(systemName: mode.iconName)
+                        }
                     }
                 }
             }
@@ -90,5 +105,16 @@ struct PlanView: View {
                     DispatchQueue.main.async { mode = destination }
                 }
         )
+    }
+
+    private func refreshSubscribedCalendars() {
+        guard !isRefreshingSubscriptions else { return }
+        isRefreshingSubscriptions = true
+        Task { @MainActor in
+            await CalendarSubscriptionService.syncAll(in: context)
+            await DeviceCalendarService.syncAll(in: context)
+            WidgetRefresher.refreshAll(context: context)
+            isRefreshingSubscriptions = false
+        }
     }
 }

@@ -172,11 +172,16 @@ enum NotionCalendarService {
             let span = minutes(for: date)
             if let row = byPage[pageID] {
                 row.title = title
-                row.date = Calendar.current.startOfDay(for: date.start)
-                row.dayKey = PlanCompletion.dayKey(for: date.start)
-                row.startMin = span.start
-                row.endMin = span.end
-                row.isAllDay = date.isAllDay
+                // A drag in the plan view writes the new date back
+                // asynchronously. Do not let a refresh that beats the PATCH
+                // response snap the block back to its previous position.
+                if !row.isNotionDateUpdatePending {
+                    row.date = Calendar.current.startOfDay(for: date.start)
+                    row.dayKey = PlanCompletion.dayKey(for: date.start)
+                    row.startMin = span.start
+                    row.endMin = span.end
+                    row.isAllDay = date.isAllDay
+                }
             } else {
                 let row = SubscribedTodo(
                     uid: "notion:\(pageID)", subscriptionID: subscription.id, title: title,
@@ -227,6 +232,8 @@ enum NotionCalendarService {
     @MainActor
     static func pushDate(for todo: SubscribedTodo, in context: ModelContext) {
         guard !todo.remotePageID.isEmpty else { return }
+        todo.isNotionDateUpdatePending = true
+        try? context.save()
         let subscriptionID = todo.subscriptionID
         let pageID = todo.remotePageID
         let start = notionDateString(todo.date, minute: todo.startMin, allDay: todo.isAllDay)
@@ -242,7 +249,10 @@ enum NotionCalendarService {
                 var date: [String: Any] = ["start": start]
                 if let end { date["end"] = end }
                 _ = try await request(path: "pages/\(pageID)", method: "PATCH", body: ["properties": [propertyID: ["date": date]]], token: token)
+                todo.isNotionDateUpdatePending = false
+                try? context.save()
             } catch {
+                todo.isNotionDateUpdatePending = false
                 subscription.lastError = "Notion 时间回写失败：\(error.localizedDescription)"
                 try? context.save()
             }
