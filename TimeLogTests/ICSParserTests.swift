@@ -176,3 +176,129 @@ final class ICSParserDetailTests: XCTestCase {
         XCTAssertEqual(event?.url, "")
     }
 }
+
+/// Notion database calendars: a Date property with no time exports as an
+/// all-day VEVENT whose DTEND is the *next* day (exclusive).
+final class NotionCalendarFeedTests: XCTestCase {
+    private var calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+
+    private let feed = """
+    BEGIN:VCALENDAR
+    VERSION:2.0
+    PRODID:-//Notion Labs, Inc//Notion Calendar//EN
+    CALSCALE:GREGORIAN
+    METHOD:PUBLISH
+    X-WR-CALNAME:我的数据库
+    BEGIN:VEVENT
+    DTSTAMP:20260814T000000Z
+    UID:8f0e1c2a-notion@notion.so
+    DTSTART;VALUE=DATE:20260815
+    DTEND;VALUE=DATE:20260816
+    SUMMARY:写周报
+    URL:https://www.notion.so/8f0e1c2a
+    END:VEVENT
+    END:VCALENDAR
+    """
+
+    func testAnAllDayNotionEventIsParsed() {
+        let events = ICSParser.parse(feed, calendar: calendar)
+
+        XCTAssertEqual(events.count, 1, "Notion 的全天事件应该被解析出来")
+        XCTAssertEqual(events.first?.summary, "写周报")
+        XCTAssertEqual(events.first?.isAllDay, true)
+    }
+
+    func testAnAllDayEventSpansTheWholeDay() {
+        guard let event = ICSParser.parse(feed, calendar: calendar).first else {
+            return XCTFail("no event")
+        }
+
+        let span = CalendarSubscriptionService.minutes(for: event, calendar: calendar)
+
+        XCTAssertEqual(span.startMin, 0)
+        XCTAssertEqual(span.endMin, 1440)
+    }
+
+    func testTheEventLandsOnItsStartDayNotTheExclusiveEnd() {
+        guard let event = ICSParser.parse(feed, calendar: calendar).first else {
+            return XCTFail("no event")
+        }
+
+        XCTAssertEqual(
+            calendar.dateComponents([.year, .month, .day], from: event.start),
+            DateComponents(year: 2026, month: 8, day: 15)
+        )
+    }
+}
+
+/// A Notion Date property with start *and* end times exports as a normal timed
+/// VEVENT — usually with a TZID, and often with the summary folded across
+/// lines and escaped.
+final class NotionTimedFeedTests: XCTestCase {
+    private var calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+
+    private let feed = """
+    BEGIN:VCALENDAR
+    VERSION:2.0
+    PRODID:-//Notion Labs, Inc//Notion Calendar//EN
+    CALSCALE:GREGORIAN
+    METHOD:PUBLISH
+    BEGIN:VTIMEZONE
+    TZID:Asia/Shanghai
+    BEGIN:STANDARD
+    DTSTART:19700101T000000
+    TZOFFSETFROM:+0800
+    TZOFFSETTO:+0800
+    TZNAME:CST
+    END:STANDARD
+    END:VTIMEZONE
+    BEGIN:VEVENT
+    DTSTAMP:20260814T000000Z
+    UID:timed-notion@notion.so
+    DTSTART;TZID=Asia/Shanghai:20260815T093000
+    DTEND;TZID=Asia/Shanghai:20260815T104500
+    SUMMARY:开会\\, 讨论下一步
+    END:VEVENT
+    END:VCALENDAR
+    """
+
+    func testATimedNotionEventIsParsed() {
+        let events = ICSParser.parse(feed, calendar: calendar)
+
+        XCTAssertEqual(events.count, 1, "VTIMEZONE 块不应该被当成事件，也不该吞掉真正的事件")
+        XCTAssertEqual(events.first?.isAllDay, false)
+        XCTAssertEqual(events.first?.summary, "开会, 讨论下一步")
+    }
+
+    func testTheTZIDIsHonoured() {
+        guard let event = ICSParser.parse(feed, calendar: calendar).first else {
+            return XCTFail("no event")
+        }
+        var shanghai = Calendar(identifier: .gregorian)
+        shanghai.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+
+        XCTAssertEqual(shanghai.component(.hour, from: event.start), 9)
+        XCTAssertEqual(shanghai.component(.minute, from: event.start), 30)
+    }
+
+    func testTheSpanBecomesMinutesOfItsOwnDay() {
+        guard let event = ICSParser.parse(feed, calendar: calendar).first else {
+            return XCTFail("no event")
+        }
+        var shanghai = Calendar(identifier: .gregorian)
+        shanghai.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+
+        let span = CalendarSubscriptionService.minutes(for: event, calendar: shanghai)
+
+        XCTAssertEqual(span.startMin, 9 * 60 + 30)
+        XCTAssertEqual(span.endMin, 10 * 60 + 45)
+    }
+}
