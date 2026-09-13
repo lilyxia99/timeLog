@@ -31,13 +31,15 @@ private enum TimelineMode: String, CaseIterable {
 struct TimelineView: View {
     let reselectSignal: Int
     let noteFocusSignal: Int
+    let isActive: Bool
 
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
     @State private var mode: TimelineMode = .grid
 
-    init(reselectSignal: Int = 0, noteFocusSignal: Int = 0) {
+    init(reselectSignal: Int = 0, noteFocusSignal: Int = 0, isActive: Bool = true) {
         self.reselectSignal = reselectSignal
         self.noteFocusSignal = noteFocusSignal
+        self.isActive = isActive
     }
 
     var body: some View {
@@ -48,9 +50,13 @@ struct TimelineView: View {
 
                 switch mode {
                 case .grid:
-                    TimelineGridView(day: selectedDay)
+                    TimelineGridView(day: selectedDay, isActive: isActive)
                 case .list:
-                    TimelineListView(day: selectedDay, noteFocusSignal: noteFocusSignal)
+                    TimelineListView(
+                        day: selectedDay,
+                        noteFocusSignal: noteFocusSignal,
+                        isActive: isActive
+                    )
                 case .week:
                     TimelineWeekView(selectedDay: $selectedDay)
                 }
@@ -66,7 +72,12 @@ struct TimelineView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
+                    HStack(spacing: 8) {
+                        Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
+                        DatePicker("选择日期", selection: $selectedDay, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                    }
                 }
             }
         }

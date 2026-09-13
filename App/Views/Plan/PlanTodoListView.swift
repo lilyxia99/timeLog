@@ -14,6 +14,20 @@ private struct TodoRow {
     let item: TodoOrdering.Item
 }
 
+private enum TodoListSection: Hashable {
+    case remaining
+    case completed
+    case repeating
+
+    var title: String {
+        switch self {
+        case .remaining: return "未完成"
+        case .completed: return "已完成"
+        case .repeating: return "重复／不定期"
+        }
+    }
+}
+
 private struct DisplayedPlanOccurrence: Identifiable {
     let plan: PlanEntry
     let day: Date
@@ -47,6 +61,16 @@ struct PlanTodoListView: View {
 
     @State private var showNextCategorySheet = false
     @State private var convertingMemo: Memo?
+    /// Long-press any rows to enter a lightweight selection set, then mark all
+    /// selected tasks complete in one deliberate action.
+    @State private var bulkSelection: Set<String> = []
+    @State private var bulkSelectionMode = false
+    @AppStorage("planTodo.day.remainingExpanded") private var dayRemainingExpanded = true
+    @AppStorage("planTodo.day.repeatingExpanded") private var dayRepeatingExpanded = true
+    @AppStorage("planTodo.day.completedExpanded") private var dayCompletedExpanded = true
+    @AppStorage("planTodo.all.remainingExpanded") private var allRemainingExpanded = true
+    @AppStorage("planTodo.all.repeatingExpanded") private var allRepeatingExpanded = true
+    @AppStorage("planTodo.all.completedExpanded") private var allCompletedExpanded = true
 
     private var displayedPlanOccurrences: [DisplayedPlanOccurrence] {
         let occurrences: [DisplayedPlanOccurrence]
@@ -133,12 +157,95 @@ struct PlanTodoListView: View {
         return TodoOrdering.sorted(all.map(\.item)).compactMap { byID[$0.id] }
     }
 
-    /// Events pulled in from subscribed calendars for this day.
+    private var repeatingTodoRows: [TodoRow] {
+        orderedTodoRows.filter { isRepeating($0) }
+    }
+
+    private var remainingTodoRows: [TodoRow] {
+        orderedTodoRows.filter { !$0.item.isDone && !isRepeating($0) }
+    }
+
+    private var completedTodoRows: [TodoRow] {
+        orderedTodoRows.filter { $0.item.isDone && !isRepeating($0) }
+    }
+
+    private var isBulkSelecting: Bool { bulkSelectionMode }
+
+    private func isRepeating(_ row: TodoRow) -> Bool {
+        switch row.kind {
+        case .plan(let occurrence):
+            return PlanCompletionService.isRecurring(occurrence.plan)
+                || IrregularPlanService.isIrregular(occurrence.plan)
+        case .subscribed(let todo):
+            return !todo.recurrenceID.isEmpty
+        case .memo:
+            return false
+        }
+    }
+
+    private func isSectionExpanded(_ section: TodoListSection) -> Binding<Bool> {
+        Binding(
+            get: {
+                switch (showAllTodos, section) {
+                case (false, .remaining): return dayRemainingExpanded
+                case (false, .repeating): return dayRepeatingExpanded
+                case (false, .completed): return dayCompletedExpanded
+                case (true, .remaining): return allRemainingExpanded
+                case (true, .repeating): return allRepeatingExpanded
+                case (true, .completed): return allCompletedExpanded
+                }
+            },
+            set: { isExpanded in
+                switch (showAllTodos, section) {
+                case (false, .remaining): dayRemainingExpanded = isExpanded
+                case (false, .repeating): dayRepeatingExpanded = isExpanded
+                case (false, .completed): dayCompletedExpanded = isExpanded
+                case (true, .remaining): allRemainingExpanded = isExpanded
+                case (true, .repeating): allRepeatingExpanded = isExpanded
+                case (true, .completed): allCompletedExpanded = isExpanded
+                }
+            }
+        )
+    }
+
+    /// Events pulled in from subscribed calendars. In the all-todos list,
+    /// calendar feeds only keep active and future events; Notion deliberately
+    /// keeps every filtered database task so its history remains actionable.
     private var daySubscribedTodos: [SubscribedTodo] {
-        let visible = showAllTodos
-            ? allSubscribedTodos
-            : allSubscribedTodos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+        let calendar = Calendar.current
+        let visible: [SubscribedTodo]
+        if showAllTodos {
+            let today = calendar.startOfDay(for: .now)
+            let futureSystemEvents = allSubscribedTodos.filter { todo in
+                if isNotion(todo) { return true }
+                // A multi-day event remains relevant until its last calendar
+                // day has passed, rather than disappearing on its start day.
+                let lastDay = calendar.startOfDay(for: todo.endDate ?? todo.date)
+                return lastDay >= today
+            }
+            // A recurring system event is materialised once per occurrence so
+            // it can still be drawn on every future day. The all-todos list
+            // should be less noisy: retain just the nearest occurrence.
+            let recurringKeys: Set<String> = Set(
+                futureSystemEvents.compactMap { todo in
+                    guard !isNotion(todo), !todo.recurrenceID.isEmpty else { return nil }
+                    return "\(todo.subscriptionID.uuidString):\(todo.recurrenceID)"
+                }
+            )
+            var firstRecurringIDs = Set<String>()
+            visible = futureSystemEvents.filter { todo in
+                let key = "\(todo.subscriptionID.uuidString):\(todo.recurrenceID)"
+                guard recurringKeys.contains(key) else { return true }
+                return firstRecurringIDs.insert(key).inserted
+            }
+        } else {
+            visible = allSubscribedTodos.filter { calendar.isDate($0.date, inSameDayAs: day) }
+        }
         return visible.sorted { ($0.startMin, $0.title) < ($1.startMin, $1.title) }
+    }
+
+    private func isNotion(_ todo: SubscribedTodo) -> Bool {
+        allSubscriptions.first { $0.id == todo.subscriptionID }?.source == NotionCalendarService.source
     }
 
     /// Long-running irregular series (备课、背菜…) that today's list can adopt.
@@ -196,6 +303,27 @@ struct PlanTodoListView: View {
             .padding(.horizontal)
             .padding(.top, 6)
 
+            if isBulkSelecting {
+                HStack(spacing: 10) {
+                    Text("已选择 \(bulkSelection.count) 项")
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    Button("取消") {
+                        bulkSelection.removeAll()
+                        bulkSelectionMode = false
+                    }
+                        .font(.caption)
+                    Button("完成这些任务") { completeSelectedTodos() }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(bulkSelection.isEmpty)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+                .background(Color.accentColor.opacity(0.08))
+            }
+
             HStack(spacing: 10) {
                 addButton("+ 备忘/待办") {
                     context.insert(Memo(date: Calendar.current.startOfDay(for: day)))
@@ -248,27 +376,17 @@ struct PlanTodoListView: View {
 
             ScrollView {
                 LazyVStack(spacing: 8) {
-                    // Plans and memos share one ordering so a just-completed
-                    // item lands at the head of the completed group rather
-                    // than at the very bottom of the list.
-                    ForEach(orderedTodoRows, id: \.key) { row in
-                        switch row.kind {
-                        case .plan(let occurrence):
-                            planRow(occurrence.plan, occurrenceDay: occurrence.day)
-                        case .memo(let memo):
-                            memoRow(memo)
-                        case .subscribed(let todo):
-                            subscribedRow(todo)
+                    todoSection(.remaining, rows: remainingTodoRows)
+                    todoSection(.repeating, rows: repeatingTodoRows) {
+                        if showAllTodos {
+                            ForEach(recurringPlansWithHistory) { plan in
+                                completedHistoryGroup(plan)
+                            }
                         }
                     }
+                    todoSection(.completed, rows: completedTodoRows)
 
-                    if showAllTodos {
-                        ForEach(recurringPlansWithHistory) { plan in
-                            completedHistoryGroup(plan)
-                        }
-                    }
-
-                    if displayedPlanOccurrences.isEmpty && dayMemos.isEmpty {
+                    if orderedTodoRows.isEmpty {
                         Text("这一天没有计划，切换到「计划」视图创建")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -288,7 +406,11 @@ struct PlanTodoListView: View {
                     // Backdate to where the previous block ended, so the
                     // seconds spent choosing a category don't come back as an
                     // "未记录" hole in the timeline.
-                    TrackingService.startContinuingPrevious(category: category, in: context)
+                    TrackingService.startContinuingPrevious(
+                        category: category,
+                        in: context,
+                        onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+                    )
                     WidgetRefresher.refreshAll(context: context)
                 },
                 onCancel: {
@@ -323,6 +445,103 @@ struct PlanTodoListView: View {
         .buttonStyle(.plain)
     }
 
+    private func todoSection(_ section: TodoListSection, rows: [TodoRow]) -> some View {
+        todoSection(section, rows: rows) { EmptyView() }
+    }
+
+    private func todoSection<Supplementary: View>(
+        _ section: TodoListSection,
+        rows: [TodoRow],
+        @ViewBuilder supplementary: @escaping () -> Supplementary
+    ) -> some View {
+        DisclosureGroup(isExpanded: isSectionExpanded(section)) {
+            VStack(spacing: 8) {
+                ForEach(rows, id: \.key) { row in
+                    selectableTodoRow(row)
+                }
+                supplementary()
+            }
+            .padding(.top, 2)
+        } label: {
+            HStack(spacing: 6) {
+                Text(section.title)
+                    .font(.caption.weight(.semibold))
+                Text("\(rows.count)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.vertical, 4)
+        }
+        .tint(.primary)
+        .padding(.horizontal, 2)
+    }
+
+    @ViewBuilder
+    private func selectableTodoRow(_ row: TodoRow) -> some View {
+        Group {
+            switch row.kind {
+            case .plan(let occurrence):
+                planRow(occurrence.plan, occurrenceDay: occurrence.day, selectionKey: row.key)
+            case .memo(let memo):
+                memoRow(memo, selectionKey: row.key)
+            case .subscribed(let todo):
+                subscribedRow(todo, selectionKey: row.key)
+            }
+        }
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 0.55) {
+            // Long-press enters selection once. From then on, a normal tap on
+            // the task title adds or removes rows, so selecting a batch does
+            // not require holding every single item.
+            guard !isBulkSelecting else { return }
+            bulkSelectionMode = true
+            bulkSelection.insert(row.key)
+        }
+        .overlay {
+            if bulkSelection.contains(row.key) {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func toggleBulkSelection(_ key: String) {
+        guard isBulkSelecting else { return }
+        if bulkSelection.contains(key) {
+            bulkSelection.remove(key)
+        } else {
+            bulkSelection.insert(key)
+        }
+    }
+
+    private func completeSelectedTodos() {
+        let selected = orderedTodoRows.filter { bulkSelection.contains($0.key) }
+        for row in selected {
+            switch row.kind {
+            case .plan(let occurrence):
+                guard !isDone(occurrence) else { continue }
+                PlanCompletionService.setDone(
+                    true, for: occurrence.plan, on: occurrence.day,
+                    completions: allCompletions, in: context
+                )
+            case .memo(let memo):
+                if !memo.done { memo.setDone(true) }
+            case .subscribed(let todo):
+                if !todo.done {
+                    todo.setDone(true)
+                    NotionCalendarService.pushCompletion(for: todo, in: context)
+                }
+            }
+        }
+        try? context.save()
+        bulkSelection.removeAll()
+        bulkSelectionMode = false
+        AppGroup.markDataChanged()
+        WidgetRefresher.saveAndSyncWidgets(context)
+    }
+
     private func checkbox(done: Bool, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
@@ -354,7 +573,7 @@ struct PlanTodoListView: View {
         )
     }
 
-    private func planRow(_ plan: PlanEntry, occurrenceDay: Date) -> some View {
+    private func planRow(_ plan: PlanEntry, occurrenceDay: Date, selectionKey: String) -> some View {
         let color = Color(hex: plan.category?.colorHex ?? "#8B8F97")
         let title = plan.todo.isEmpty ? "\(plan.category?.name ?? "未分类")（未填写待办）" : plan.todo
         let isExpanded = expandedPlanID == plan.id
@@ -417,6 +636,10 @@ struct PlanTodoListView: View {
                     TapGesture(count: 2)
                         .exclusively(before: TapGesture(count: 1))
                         .onEnded { tap in
+                            if isBulkSelecting {
+                                toggleBulkSelection(selectionKey)
+                                return
+                            }
                             switch tap {
                             case .first:
                                 expandedPlanID = plan.id
@@ -432,10 +655,17 @@ struct PlanTodoListView: View {
                     Button {
                         if isPlanRunning {
                             // Stop current tracking and ask which category to start next
-                            TrackingService.stop(in: context)
+                            let didStop = TrackingService.stop(in: context)
+                            if didStop {
+                                WidgetRefresher.reloadGoalAndMedalWidgets()
+                            }
                             showNextCategorySheet = true
                         } else {
-                            let entry = TrackingService.start(category: category, in: context)
+                            let entry = TrackingService.start(
+                                category: category,
+                                in: context,
+                                onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+                            )
                             // Link through PlanLinking so the todo's text lands
                             // in the block's notes, exactly as it does when the
                             // two are linked by hand.
@@ -523,14 +753,20 @@ struct PlanTodoListView: View {
         .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func memoRow(_ memo: Memo) -> some View {
-        MemoRowItem(memo: memo, context: context) { convertingMemo = $0 }
+    private func memoRow(_ memo: Memo, selectionKey: String) -> some View {
+        MemoRowItem(
+            memo: memo,
+            context: context,
+            isBulkSelecting: isBulkSelecting,
+            onSelect: { toggleBulkSelection(selectionKey) }
+        ) { convertingMemo = $0 }
     }
 
     /// Read-only row for an event from a subscribed calendar: the text and
     /// time come from the feed, only the checkbox is ours.
-    private func subscribedRow(_ todo: SubscribedTodo) -> some View {
-        HStack(spacing: 8) {
+    private func subscribedRow(_ todo: SubscribedTodo, selectionKey: String) -> some View {
+        let isRunning = runningEntry?.linkedSubscribedTodoUID == todo.uid
+        return HStack(spacing: 8) {
             Button {
                 withAnimation(.easeInOut(duration: 0.15)) {
                     todo.setDone(!todo.done)
@@ -574,7 +810,13 @@ struct PlanTodoListView: View {
             .contentShape(Rectangle())
             // The row body opens the event's own page; the feed owns the title
             // and time, so there is nothing to edit inline.
-            .onTapGesture { detailSubscribedTodo = todo }
+            .onTapGesture {
+                if isBulkSelecting {
+                    toggleBulkSelection(selectionKey)
+                } else {
+                    detailSubscribedTodo = todo
+                }
+            }
 
             // A plain toggle, not a menu: one tap flips the eye. A popup for a
             // single binary choice is one tap too many.
@@ -592,6 +834,33 @@ struct PlanTodoListView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(todo.showsInPlan ? "从计划与变化隐藏" : "显示在计划与变化")
+
+            if let category = todo.category {
+                Button {
+                    if isRunning {
+                        let didStop = TrackingService.stop(in: context)
+                        if didStop {
+                            WidgetRefresher.reloadGoalAndMedalWidgets()
+                        }
+                        showNextCategorySheet = true
+                    } else {
+                        let entry = TrackingService.start(
+                            category: category,
+                            in: context,
+                            onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+                        )
+                        entry.linkedSubscribedTodoUID = todo.uid
+                        WidgetRefresher.saveAndSyncWidgets(context)
+                        WidgetRefresher.refreshAll(context: context)
+                    }
+                } label: {
+                    Image(systemName: isRunning ? "stop.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 24))
+                        .foregroundStyle(isRunning ? Color.red : Color.green)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isRunning ? "停止记录" : "开始记录 \(category.name)")
+            }
         }
         .opacity(todo.showsInPlan ? 1 : 0.72)
     }
@@ -614,6 +883,8 @@ struct PlanTodoListView: View {
 private struct MemoRowItem: View {
     @Bindable var memo: Memo
     let context: ModelContext
+    let isBulkSelecting: Bool
+    let onSelect: () -> Void
     let onConvert: (Memo) -> Void
 
     @Environment(NoteEditCenter.self) private var noteEditCenter
@@ -656,7 +927,13 @@ private struct MemoRowItem: View {
                             .foregroundStyle(memo.text.isEmpty || isDone ? .secondary : .primary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { startEditing() }
+                            .onTapGesture(count: 2) {
+                                if isBulkSelecting { onSelect() }
+                                else { startEditing() }
+                            }
+                            .onTapGesture {
+                                if isBulkSelecting { onSelect() }
+                            }
                     }
 
                     Button {

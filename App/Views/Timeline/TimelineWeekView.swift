@@ -9,6 +9,21 @@ struct TimelineWeekView: View {
     private let labelWidth: CGFloat = 20
     private static let weekdayNames = ["一", "二", "三", "四", "五", "六", "日"]
 
+    init(selectedDay: Binding<Date>) {
+        _selectedDay = selectedDay
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: selectedDay.wrappedValue)
+        let weekday = calendar.component(.weekday, from: day)
+        let mondayOffset = (weekday + 5) % 7
+        let weekStart = calendar.date(byAdding: .day, value: -mondayOffset, to: day) ?? day
+        let lower = calendar.date(byAdding: .day, value: -1, to: weekStart) ?? weekStart
+        let upper = calendar.date(byAdding: .day, value: 8, to: weekStart) ?? weekStart.addingTimeInterval(8 * 86_400)
+        _allEntries = Query(
+            filter: #Predicate<TimeEntry> { $0.startTs >= lower && $0.startTs < upper },
+            sort: [SortDescriptor(\.startTs)]
+        )
+    }
+
     private var weekDays: [Date] {
         let calendar = Calendar.current
         let weekday = calendar.component(.weekday, from: selectedDay)

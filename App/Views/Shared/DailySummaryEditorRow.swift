@@ -75,5 +75,7 @@ struct DailySummaryEditorRow: View {
         guard text != summary.text else { return }
         summary.text = text
         try? context.save()
+        AppGroup.markDataChanged()
+        WidgetRefresher.reloadWaterfallWidget()
     }
 }

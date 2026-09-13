@@ -14,6 +14,7 @@ struct PlanView: View {
     let openOverlaySignal: Int
     let openTodoListSignal: Int
     let activationSignal: Int
+    let isActive: Bool
 
     @Environment(\.modelContext) private var context
 
@@ -24,11 +25,18 @@ struct PlanView: View {
     @State private var pendingTodoListRequest = false
     @State private var isRefreshingSubscriptions = false
 
-    init(reselectSignal: Int = 0, openOverlaySignal: Int = 0, openTodoListSignal: Int = 0, activationSignal: Int = 0) {
+    init(
+        reselectSignal: Int = 0,
+        openOverlaySignal: Int = 0,
+        openTodoListSignal: Int = 0,
+        activationSignal: Int = 0,
+        isActive: Bool = true
+    ) {
         self.reselectSignal = reselectSignal
         self.openOverlaySignal = openOverlaySignal
         self.openTodoListSignal = openTodoListSignal
         self.activationSignal = activationSignal
+        self.isActive = isActive
     }
 
     var body: some View {
@@ -39,7 +47,7 @@ struct PlanView: View {
 
                 switch mode {
                 case .overlay:
-                    PlanOverlayView(day: selectedDay)
+                    PlanOverlayView(day: selectedDay, isActive: isActive)
                 case .todo:
                     PlanTodoListView(day: selectedDay)
                 }
@@ -48,7 +56,12 @@ struct PlanView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
+                    HStack(spacing: 8) {
+                        Button("今天") { selectedDay = Calendar.current.startOfDay(for: .now) }
+                        DatePicker("选择日期", selection: $selectedDay, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 14) {

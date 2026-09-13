@@ -2,13 +2,14 @@ import Foundation
 import SwiftData
 
 enum HabitGoalKind: String, CaseIterable, Identifiable {
-    case dailyMinimum, dailyMaximum, monthlyTotal, monthlyCompletionCount, weeklyDayMinimum
+    case dailyMinimum, dailyMaximum, weeklyTotal, monthlyTotal, monthlyCompletionCount, weeklyDayMinimum
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .dailyMinimum: return "每天至少"
         case .dailyMaximum: return "每天不超过"
+        case .weeklyTotal: return "本周累计"
         case .monthlyTotal: return "本月累计"
         case .monthlyCompletionCount: return "完成待办次数"
         case .weeklyDayMinimum: return "每周指定日"
@@ -68,6 +69,11 @@ final class HabitGoal {
     var customColorHex: String?
     var startDate: Date?
     var endDate: Date?
+    /// Goal warnings are opt-in. Minimum goals fire at a clock time; maximum
+    /// goals fire when recorded time reaches `targetMinutes - warningLeadMinutes`.
+    var warningEnabled: Bool = false
+    var warningMinuteOfDay: Int = 20 * 60
+    var warningLeadMinutes: Int = 10
     var createdAt: Date
     var enabled: Bool
 
@@ -83,7 +89,10 @@ final class HabitGoal {
         completionEveryN: Int = 1,
         additionalCategoryIDs: [UUID] = [],
         additionalPlanIDs: [UUID] = [],
-        customColorHex: String? = nil
+        customColorHex: String? = nil,
+        warningEnabled: Bool = false,
+        warningMinuteOfDay: Int = 20 * 60,
+        warningLeadMinutes: Int = 10
     ) {
         self.id = id
         self.title = title
@@ -114,6 +123,9 @@ final class HabitGoal {
         self.customColorHex = customColorHex
         self.startDate = startDate.map { Calendar.current.startOfDay(for: $0) }
         self.endDate = endDate.map { Calendar.current.startOfDay(for: $0) }
+        self.warningEnabled = warningEnabled
+        self.warningMinuteOfDay = min(23 * 60 + 59, max(0, warningMinuteOfDay))
+        self.warningLeadMinutes = max(1, warningLeadMinutes)
         self.createdAt = createdAt
         self.enabled = enabled
     }
@@ -225,6 +237,9 @@ extension BackupPayload.HabitGoalDTO {
             customColorHex: goal.customColorHex,
             startDate: goal.startDate,
             endDate: goal.endDate,
+            warningEnabled: goal.warningEnabled,
+            warningMinuteOfDay: goal.warningMinuteOfDay,
+            warningLeadMinutes: goal.warningLeadMinutes,
             createdAt: goal.createdAt,
             enabled: goal.enabled
         )
@@ -248,7 +263,10 @@ extension HabitGoal {
             enabled: dto.enabled,
             completionPlanID: dto.completionPlanId,
             completionEveryN: dto.completionEveryN,
-            customColorHex: dto.customColorHex
+            customColorHex: dto.customColorHex,
+            warningEnabled: dto.warningEnabled,
+            warningMinuteOfDay: dto.warningMinuteOfDay,
+            warningLeadMinutes: dto.warningLeadMinutes
         )
         kindRaw = dto.kindRaw
         completionSourceRaw = dto.completionSourceRaw

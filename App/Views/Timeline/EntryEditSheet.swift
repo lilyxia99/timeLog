@@ -78,5 +78,7 @@ struct EntryEditSheet: View {
         guard draftNotes != entry.notes else { return }
         entry.notes = draftNotes
         try? context.save()
+        AppGroup.markDataChanged()
+        WidgetRefresher.reloadWaterfallWidget()
     }
 }

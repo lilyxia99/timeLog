@@ -6,10 +6,11 @@ import Foundation
 
 // MARK: - Shared row models
 
-struct WidgetTodoRow: Identifiable {
-    enum Kind {
+struct WidgetTodoRow: Identifiable, Codable {
+    enum Kind: Codable {
         case memo
         case plan(dayTimestamp: Double)
+        case subscribed
     }
 
     let id: UUID
@@ -52,8 +53,10 @@ struct WaterfallProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: NoteButtonConfigurationIntent, in context: Context) async -> Timeline<WaterfallEntry> {
-        let next = Calendar.current.date(byAdding: .minute, value: 15, to: .now) ?? .now.addingTimeInterval(900)
-        return Timeline(entries: [build(shortcutName: configuration.effectiveShortcutName)], policy: .after(next))
+        let now = Date.now
+        let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))
+            ?? now.addingTimeInterval(86_400)
+        return Timeline(entries: [build(shortcutName: configuration.effectiveShortcutName)], policy: .after(nextDay))
     }
 
     private func build(shortcutName: String = "") -> WaterfallEntry {
@@ -233,48 +236,150 @@ struct TodoWidgetEntry: TimelineEntry {
     let totalCount: Int
     /// First visible row, stepped by the widget's paging buttons.
     let offset: Int
+    let titleStyle: TodoWidgetTitleStyle
 }
 
-struct TodoWidgetProvider: TimelineProvider {
+private struct TodoWidgetRowsCache: Codable {
+    let dayStart: Date
+    let savedAt: Date
+    let rows: [WidgetTodoRow]
+}
+
+/// Page buttons change only the visible offset, not the underlying rows. Keep
+/// those rows in a tiny app-group file so a tap doesn't pay the much larger
+/// cost of opening SwiftData and expanding recurring/subscribed todos again.
+private enum TodoWidgetRowsCacheStore {
+    private static var fileURL: URL? {
+        FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: AppGroup.id)?
+            .appendingPathComponent("todo-widget-rows.json", isDirectory: false)
+    }
+
+    static func load(
+        for day: Date,
+        now: Date,
+        calendar: Calendar,
+        maximumAge: TimeInterval = 20 * 60
+    ) -> [WidgetTodoRow]? {
+        guard let url = fileURL,
+              let data = try? Data(contentsOf: url),
+              let cache = try? JSONDecoder().decode(TodoWidgetRowsCache.self, from: data),
+              calendar.isDate(cache.dayStart, inSameDayAs: day),
+              now.timeIntervalSince(cache.savedAt) >= 0,
+              now.timeIntervalSince(cache.savedAt) <= maximumAge
+        else { return nil }
+        return cache.rows
+    }
+
+    static func save(rows: [WidgetTodoRow], day: Date, now: Date) {
+        guard let url = fileURL,
+              let data = try? JSONEncoder().encode(
+                TodoWidgetRowsCache(dayStart: day, savedAt: now, rows: rows)
+              )
+        else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+}
+
+struct TodoWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> TodoWidgetEntry {
-        TodoWidgetEntry(date: .now, rows: [], doneCount: 0, totalCount: 0, offset: 0)
+        TodoWidgetEntry(date: .now, rows: [], doneCount: 0, totalCount: 0, offset: 0, titleStyle: .wrap)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (TodoWidgetEntry) -> Void) {
-        completion(build())
+    func snapshot(
+        for configuration: NoteButtonConfigurationIntent,
+        in context: Context
+    ) async -> TodoWidgetEntry {
+        build()
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TodoWidgetEntry>) -> Void) {
-        let next = Calendar.current.date(byAdding: .minute, value: 15, to: .now) ?? .now.addingTimeInterval(900)
-        completion(Timeline(entries: [build()], policy: .after(next)))
+    func timeline(
+        for configuration: NoteButtonConfigurationIntent,
+        in context: Context
+    ) async -> Timeline<TodoWidgetEntry> {
+        let now = Date.now
+        let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))
+            ?? now.addingTimeInterval(86_400)
+        return Timeline(entries: [build()], policy: .after(nextDay))
     }
 
     private func build() -> TodoWidgetEntry {
         let now = Date.now
-        let container = ModelContainerFactory.makeShared()
-        let context = ModelContext(container)
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: now)
+
+        if WidgetPaging.isRecentPageRequest(now: now),
+           let cachedRows = TodoWidgetRowsCacheStore.load(
+            for: day, now: now, calendar: calendar
+           ) {
+            return makeEntry(rows: cachedRows, now: now)
+        }
+
+        let container = ModelContainerFactory.makeShared()
+        let context = ModelContext(container)
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: day)
+            ?? day.addingTimeInterval(86_400)
+        let dayKey = PlanCompletion.dayKey(for: day, calendar: calendar)
+
+        let skippedDescriptor = FetchDescriptor<PlanSkippedOccurrence>(
+            predicate: #Predicate { $0.dayKey == dayKey }
+        )
+        let irregularDescriptor = FetchDescriptor<IrregularOccurrence>(
+            predicate: #Predicate { $0.dayKey == dayKey }
+        )
+        let skipped = (try? context.fetch(skippedDescriptor)) ?? []
+        let irregular = (try? context.fetch(irregularDescriptor)) ?? []
 
         // Same list the app shows, including "delete just today" — listing a
         // skipped occurrence let the user tick off a todo that no longer exists.
         let plans = PlanDayList.sortedPlans(
             on: day,
             plans: WidgetFetch.plans(in: context),
-            skipped: (try? context.fetch(FetchDescriptor<PlanSkippedOccurrence>())) ?? [],
-            irregular: (try? context.fetch(FetchDescriptor<IrregularOccurrence>())) ?? [],
+            skipped: skipped,
+            irregular: irregular,
             calendar: calendar
         )
-        let memos = ((try? context.fetch(FetchDescriptor<Memo>())) ?? [])
-            .filter { calendar.isDate($0.date, inSameDayAs: day) }
-            .sorted { $0.date < $1.date }
+        let memoDescriptor = FetchDescriptor<Memo>(
+            predicate: #Predicate { $0.date >= day && $0.date < dayEnd },
+            sortBy: [SortDescriptor(\.date)]
+        )
+        let memos = (try? context.fetch(memoDescriptor)) ?? []
         let completions = WidgetFetch.completions(in: context, days: 2, endingAt: now)
+        let subscriptions = (try? context.fetch(FetchDescriptor<CalendarSubscription>())) ?? []
+        let subscribedStartDescriptor = FetchDescriptor<SubscribedTodo>(
+            predicate: #Predicate { $0.date >= day && $0.date < dayEnd }
+        )
+        let spanningDescriptor = FetchDescriptor<SubscribedTodo>(
+            predicate: #Predicate { $0.endDate != nil }
+        )
+        var subscribedByID: [UUID: SubscribedTodo] = [:]
+        for todo in ((try? context.fetch(subscribedStartDescriptor)) ?? [])
+            + ((try? context.fetch(spanningDescriptor)) ?? []) {
+            subscribedByID[todo.id] = todo
+        }
+        let subscribed = Array(subscribedByID.values)
+            .filter { todo in
+                let start = calendar.startOfDay(for: todo.date)
+                let end = calendar.startOfDay(for: todo.endDate ?? todo.date)
+                return day >= start && day <= end
+            }
+            .sorted { lhs, rhs in
+                if lhs.isAllDay != rhs.isAllDay { return lhs.isAllDay }
+                if lhs.startMin != rhs.startMin { return lhs.startMin < rhs.startMin }
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+        let scheduleSegments = (try? context.fetch(FetchDescriptor<PlanScheduleSegment>())) ?? []
 
         var rowsByID: [UUID: WidgetTodoRow] = [:]
         var items: [TodoOrdering.Item] = []
 
         for (index, plan) in plans.enumerated() {
             let done = PlanCompletionService.isDone(plan, on: day, completions: completions)
+            let effectiveTimes = IrregularPlanService.times(
+                for: plan, on: day, occurrences: irregular, calendar: calendar
+            ) ?? PlanSchedule.times(
+                for: plan, on: day, segments: scheduleSegments, calendar: calendar
+            )
             rowsByID[plan.id] = WidgetTodoRow(
                 id: plan.id,
                 text: plan.todo.isEmpty ? (plan.category?.name ?? "未分类") : plan.todo,
@@ -286,7 +391,10 @@ struct TodoWidgetProvider: TimelineProvider {
                 id: plan.id,
                 isDone: done,
                 completedAt: PlanCompletionService.completionDate(for: plan, on: day, completions: completions),
-                sortKey: Double(index)
+                // Pending planned items use their clock position, so imported
+                // calendar events can sit among them rather than being
+                // appended after every ordinary todo.
+                sortKey: Double(effectiveTimes.startMin) + Double(index) / 10_000
             ))
         }
         for (index, memo) in memos.enumerated() {
@@ -301,24 +409,56 @@ struct TodoWidgetProvider: TimelineProvider {
                 id: memo.id,
                 isDone: memo.done,
                 completedAt: memo.completedAt,
-                sortKey: Double(plans.count + index)
+                // Untimed plain memos follow the time-bound list.
+                sortKey: 2_000 + Double(index)
+            ))
+        }
+        for (index, todo) in subscribed.enumerated() {
+            let color = todo.category?.colorHex
+                ?? subscriptions.first(where: { $0.id == todo.subscriptionID })?.colorHex
+                ?? "#5B7FBF"
+            rowsByID[todo.id] = WidgetTodoRow(
+                id: todo.id,
+                text: todo.title.isEmpty ? "（无标题日程）" : todo.title,
+                colorHex: color,
+                isDone: todo.done,
+                kind: .subscribed
+            )
+            items.append(TodoOrdering.Item(
+                id: todo.id,
+                isDone: todo.done,
+                completedAt: todo.completedAt,
+                // All-day events lead the day; timed subscribed events use
+                // their real start minute, just like plan blocks.
+                sortKey: Double(todo.isAllDay ? -1 : todo.startMin) + Double(index) / 10_000
             ))
         }
 
         let ordered = TodoOrdering.sorted(items).compactMap { rowsByID[$0.id] }
+        TodoWidgetRowsCacheStore.save(rows: ordered, day: day, now: now)
+        return makeEntry(rows: ordered, now: now)
+    }
+
+    private func makeEntry(rows: [WidgetTodoRow], now: Date) -> TodoWidgetEntry {
+        WidgetPaging.rememberTodoTotal(rows.count)
         return TodoWidgetEntry(
             date: now,
-            rows: ordered,
-            doneCount: ordered.filter(\.isDone).count,
-            totalCount: ordered.count,
-            offset: WidgetPaging.offset()
+            rows: rows,
+            doneCount: rows.filter(\.isDone).count,
+            totalCount: rows.count,
+            offset: WidgetPaging.offset(),
+            titleStyle: WidgetStylePreferences.todoTitleStyle()
         )
     }
 }
 
 struct TimeLogTodoWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: AppGroup.todoWidgetKind, provider: TodoWidgetProvider()) { entry in
+        AppIntentConfiguration(
+            kind: AppGroup.todoWidgetKind,
+            intent: NoteButtonConfigurationIntent.self,
+            provider: TodoWidgetProvider()
+        ) { entry in
             TodoWidgetView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
                 // Tapping anywhere opens the todo list, not the plan overlay.
@@ -326,7 +466,7 @@ struct TimeLogTodoWidget: Widget {
         }
         .configurationDisplayName("今日待办")
         .description("今天的待办与备忘，可直接勾选完成。")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -334,10 +474,20 @@ struct TodoWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: TodoWidgetEntry
 
-    /// A medium widget fits ~5 rows, large ~11.
+    /// Wrapped titles reserve a second line. Keep fewer rows in that mode so
+    /// the final line and paging controls stay inside every widget family.
     private var visibleCount: Int {
-        family == .systemLarge ? 11 : 5
+        switch (family, entry.titleStyle) {
+        case (.systemSmall, .wrap): return 2
+        case (.systemSmall, .truncate): return 3
+        case (.systemLarge, .wrap): return 8
+        case (.systemLarge, .truncate): return 11
+        case (_, .wrap): return 3
+        case (_, .truncate): return 5
+        }
     }
+
+    private var isSmall: Bool { family == .systemSmall }
 
     private var page: (rows: [WidgetTodoRow], offset: Int, hasPrevious: Bool, hasNext: Bool) {
         WidgetPaging.page(entry.rows, offset: entry.offset, pageSize: visibleCount)
@@ -347,7 +497,7 @@ struct TodoWidgetView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text("今日待办")
-                    .font(.subheadline.bold())
+                    .font(isSmall ? .caption.bold() : .subheadline.bold())
                 if entry.totalCount > 0 {
                     Text("\(entry.doneCount)/\(entry.totalCount)")
                         .font(.caption2.bold())
@@ -362,9 +512,11 @@ struct TodoWidgetView: View {
                 Spacer()
                 // Explicit link to the plan/actual overlay; the widget's own
                 // background already opens the todo list.
-                Link(destination: URL(string: "timelog://plan-and-actual")!) {
-                    Image(systemName: "rectangle.split.2x1")
-                        .font(.system(size: 12, weight: .semibold))
+                if !isSmall {
+                    Link(destination: URL(string: "timelog://plan-and-actual")!) {
+                        Image(systemName: "rectangle.split.2x1")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
                 }
             }
 
@@ -386,8 +538,16 @@ struct TodoWidgetView: View {
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        pageButton(systemImage: "chevron.up", direction: -1, enabled: current.hasPrevious)
-                        pageButton(systemImage: "chevron.down", direction: 1, enabled: current.hasNext)
+                        pageButton(
+                            systemImage: "chevron.up",
+                            targetOffset: current.offset - visibleCount,
+                            enabled: current.hasPrevious
+                        )
+                        pageButton(
+                            systemImage: "chevron.down",
+                            targetOffset: current.offset + visibleCount,
+                            enabled: current.hasNext
+                        )
                     }
                 }
             }
@@ -396,17 +556,20 @@ struct TodoWidgetView: View {
 
     /// Widgets can't scroll, so paging buttons stand in for it.
     @ViewBuilder
-    private func pageButton(systemImage: String, direction: Int, enabled: Bool) -> some View {
+    private func pageButton(systemImage: String, targetOffset: Int, enabled: Bool) -> some View {
         Button(intent: ScrollTodoWidgetIntent(
-            direction: direction,
+            targetOffset: targetOffset,
             pageSize: visibleCount,
             total: entry.rows.count
         )) {
             Image(systemName: systemImage)
                 .font(.system(size: 11, weight: .bold))
-                .frame(width: 26, height: 20)
+                // A larger hit target prevents near-miss taps while keeping
+                // both controls inside the compact widget footer.
+                .frame(width: 38, height: 28)
                 .background(Color.secondary.opacity(enabled ? 0.22 : 0.07), in: RoundedRectangle(cornerRadius: 5))
                 .foregroundStyle(enabled ? Color.primary : Color.secondary)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -430,8 +593,10 @@ struct TodoWidgetView: View {
             .buttonStyle(.plain)
 
             Text(row.text)
-                .font(.caption)
-                .lineLimit(1)
+                .font(isSmall || entry.titleStyle == .wrap ? .caption2 : .caption)
+                .lineLimit(entry.titleStyle == .wrap ? 2 : 1)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: entry.titleStyle == .wrap)
                 .strikethrough(row.isDone)
                 .foregroundStyle(row.isDone ? .secondary : .primary)
 
@@ -445,6 +610,8 @@ struct TodoWidgetView: View {
             return ToggleMemoDoneIntent(memoID: row.id.uuidString)
         case .plan(let dayTimestamp):
             return TogglePlanDoneIntent(planID: row.id.uuidString, dayTimestamp: dayTimestamp)
+        case .subscribed:
+            return ToggleSubscribedTodoDoneIntent(todoID: row.id.uuidString)
         }
     }
 }

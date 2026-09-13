@@ -13,6 +13,10 @@ final class TimeEntry {
     /// orphan repair, duration stats, backups — reads this instead and never
     /// faults the relationship.
     var linkedPlanID: UUID?
+    /// Feed UID of the subscribed task that started this record. Recurring
+    /// calendar occurrences share a UID, which lets their detail show total
+    /// and average tracked time without changing the remote calendar.
+    var linkedSubscribedTodoUID: String?
     /// All plain todos (Memo) linked to this time block. A block may hold
     /// several linked todos, so the count is shown as a ✓ badge on the block.
     /// No explicit `inverse:` keypath is declared — SwiftData infers the
@@ -24,11 +28,12 @@ final class TimeEntry {
     var endTs: Date?
     var notes: String
 
-    init(id: UUID = UUID(), category: Category?, linkedPlan: PlanEntry? = nil, linkedMemos: [Memo] = [], startTs: Date, endTs: Date? = nil, notes: String = "") {
+    init(id: UUID = UUID(), category: Category?, linkedPlan: PlanEntry? = nil, linkedMemos: [Memo] = [], linkedSubscribedTodoUID: String? = nil, startTs: Date, endTs: Date? = nil, notes: String = "") {
         self.id = id
         self.category = category
         self.linkedPlan = linkedPlan
         self.linkedPlanID = linkedPlan?.id
+        self.linkedSubscribedTodoUID = linkedSubscribedTodoUID
         self.linkedMemos = linkedMemos
         self.startTs = startTs
         self.endTs = endTs

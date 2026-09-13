@@ -48,6 +48,8 @@ enum HabitGoalTrend {
         switch goal.kind {
         case .dailyMinimum, .dailyMaximum, .weeklyDayMinimum:
             return .day
+        case .weeklyTotal:
+            return .week
         case .monthlyTotal:
             return .month
         case .monthlyCompletionCount:

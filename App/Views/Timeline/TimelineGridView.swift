@@ -2,12 +2,13 @@ import SwiftUI
 import SwiftData
 
 private enum GridInteractionMode: String, CaseIterable {
-    case viewMove, record
+    case viewMove, record, link
 
     var symbol: String {
         switch self {
         case .viewMove: return "👀👋"
         case .record: return "📝"
+        case .link: return "🔗"
         }
     }
 
@@ -15,6 +16,7 @@ private enum GridInteractionMode: String, CaseIterable {
         switch self {
         case .viewMove: return "查看和移动"
         case .record: return "记录"
+        case .link: return "关联分类"
         }
     }
 }
@@ -29,6 +31,7 @@ private struct PendingOverwrite: Identifiable {
 
 struct TimelineGridView: View {
     let day: Date
+    let isActive: Bool
     @Environment(\.modelContext) private var context
     @Environment(NoteEditCenter.self) private var noteEditCenter
     @Environment(\.noteEditHost) private var noteEditHost
@@ -46,6 +49,19 @@ struct TimelineGridView: View {
 
     private let labelWidth: CGFloat = 24
     private let spaceName = "timelineGrid"
+
+    init(day: Date, isActive: Bool = true) {
+        self.day = day
+        self.isActive = isActive
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: day)
+        let lower = calendar.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart
+        let upper = calendar.date(byAdding: .day, value: 2, to: dayStart) ?? dayStart.addingTimeInterval(2 * 86_400)
+        _allEntries = Query(
+            filter: #Predicate<TimeEntry> { $0.startTs >= lower && $0.startTs < upper },
+            sort: [SortDescriptor(\.startTs)]
+        )
+    }
 
     private var dayEntries: [TimeEntry] {
         let dayStart = Calendar.current.startOfDay(for: day)
@@ -115,8 +131,8 @@ struct TimelineGridView: View {
             selection = nil
             selectedEntryID = nil
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { tick in
-            if isToday { nowTick = tick }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { tick in
+            if isActive && isToday { nowTick = tick }
         }
         .sheet(item: $pendingOverwrite) { pending in
             ConfirmOverwriteSheet(
@@ -221,11 +237,15 @@ struct TimelineGridView: View {
                 baseX: labelWidth,
                 granularity: granularity,
                 spaceName: spaceName,
-                blocksInteractive: mode == .viewMove,
+                blocksInteractive: mode == .viewMove || mode == .link,
                 minuteAt: { point in absMinute(at: point, trackWidth: trackWidth, hourHeight: hourHeight) },
                 onTap: { id in
                     selection = nil
                     if let tapped = dayEntries.first(where: { $0.id == id }) {
+                        if mode == .link {
+                            selectedEntryID = selectedEntryID == id ? nil : id
+                            return
+                        }
                         withAnimation(.easeInOut(duration: 0.15)) {
                             sheetEntry = (sheetEntry?.id == id) ? nil : tapped
                         }
@@ -347,18 +367,28 @@ struct TimelineGridView: View {
         return ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(spacing: spacing) {
                 ForEach(categories) { category in
+                    let selectedEntry = dayEntries.first(where: { $0.id == selectedEntryID })
+                    let isSelectedEntryCategory = mode == .link && selectedEntry?.category?.id == category.id
                     Button {
                         assignSelection(to: category)
                     } label: {
-                        Text(category.name)
-                            .font(.system(size: 11, weight: .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: fillHeight)
-                            .background(Color(hex: category.colorHex))
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                        ZStack(alignment: .topTrailing) {
+                            Text(category.name)
+                                .font(.system(size: 11, weight: .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: fillHeight)
+                                .background(Color(hex: category.colorHex))
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 5))
+                            if isSelectedEntryCategory {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white)
+                                    .padding(2)
+                            }
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -399,7 +429,7 @@ struct TimelineGridView: View {
                     // block's own move/resize gesture. In Record mode, blocks
                     // are inert, so a selection can start anywhere, including
                     // right on top of an existing block, to support overwrite.
-                    if mode == .viewMove {
+                    if mode == .viewMove || mode == .link {
                         guard !minuteIsOnExistingBlock(rawAnchor) else { return }
                     }
                     var snapped = GranularitySnapping.snap(minute: rawAnchor, granularity: granularity)
@@ -420,6 +450,14 @@ struct TimelineGridView: View {
     }
 
     private func assignSelection(to category: Category) {
+        if mode == .link, let selectedEntryID,
+           let entry = dayEntries.first(where: { $0.id == selectedEntryID }) {
+            entry.category = category
+            try? context.save()
+            WidgetRefresher.refreshAll(context: context)
+            self.selectedEntryID = nil
+            return
+        }
         guard let sel = selection else {
             switchCurrentTracking(to: category)
             return
@@ -449,10 +487,19 @@ struct TimelineGridView: View {
 
     private func switchCurrentTracking(to category: Category) {
         let now = Date.now
-        TrackingService.start(category: category, in: context, now: now)
+        TrackingService.start(
+            category: category,
+            in: context,
+            now: now,
+            onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+        )
         AppGroup.markDataChanged()
         Task { @MainActor in
-            await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context, now: now)
+            await WidgetRefresher.refreshAllAwaitingActivityUpdate(
+                context: context,
+                now: now,
+                forceGoalReminders: true
+            )
         }
     }
 
@@ -473,8 +520,6 @@ struct TimelineGridView: View {
         let frac = CGFloat(minute % 60) / 60.0
         let y = CGFloat(hour) * hourHeight
         let x = labelWidth + frac * trackWidth
-        let timeStr = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
-
         return ZStack(alignment: .topLeading) {
             Rectangle()
                 .fill(Color.red.opacity(0.7))
@@ -484,13 +529,26 @@ struct TimelineGridView: View {
                 .fill(Color.red)
                 .frame(width: 7, height: 7)
                 .offset(x: x - 3.5, y: y - 3.5)
-            Text(timeStr)
-                .font(.system(size: 7, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 3)
-                .padding(.vertical, 1)
-                .background(Color.red, in: Capsule())
-                .offset(x: x + 4, y: y - 4)
+            Group {
+                if isActive {
+                    SwiftUI.TimelineView(.periodic(from: date, by: 1)) { timeline in
+                        Text(timeline.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
+                            .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 3)
+                            .padding(.vertical, 1)
+                            .background(Color.red, in: Capsule())
+                    }
+                } else {
+                    Text(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                        .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 1)
+                        .background(Color.red, in: Capsule())
+                }
+            }
+            .offset(x: x + 4, y: y - 4)
         }
     }
 }

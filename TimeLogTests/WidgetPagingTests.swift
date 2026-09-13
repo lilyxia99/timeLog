@@ -99,4 +99,20 @@ final class WidgetPagingTests: XCTestCase {
         }
         XCTAssertEqual(seen, Set(items), "paging must reach every todo")
     }
+
+    func testShortcutPagingUsesLastRenderedTotalWithoutParameters() {
+        let suite = "WidgetPagingShortcutTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        WidgetPaging.rememberTodoTotal(10, defaults: defaults)
+        WidgetPaging.advanceShortcutPage(direction: 1, defaults: defaults)
+        XCTAssertEqual(WidgetPaging.offset(defaults: defaults), 3)
+
+        WidgetPaging.advanceShortcutPage(direction: 1, defaults: defaults)
+        XCTAssertEqual(WidgetPaging.offset(defaults: defaults), 6)
+
+        WidgetPaging.advanceShortcutPage(direction: -1, defaults: defaults)
+        XCTAssertEqual(WidgetPaging.offset(defaults: defaults), 3)
+    }
 }

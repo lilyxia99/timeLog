@@ -65,6 +65,12 @@ final class WidgetStylePreferencesTests: XCTestCase {
         XCTAssertEqual(WidgetStylePreferences.buttonSize(defaults: defaults), .large)
     }
 
+    func testTodoTitleStyleDefaultsToWrapAndPersists() {
+        XCTAssertEqual(WidgetStylePreferences.todoTitleStyle(defaults: defaults), .wrap)
+        WidgetStylePreferences.setTodoTitleStyle(.truncate, defaults: defaults)
+        XCTAssertEqual(WidgetStylePreferences.todoTitleStyle(defaults: defaults), .truncate)
+    }
+
     // MARK: - Lock screen categories
 
     func testLockScreenDefaultsToFollowingHomeOrdering() {
@@ -102,6 +108,21 @@ final class WidgetStylePreferencesTests: XCTestCase {
         XCTAssertEqual(
             WidgetStylePreferences.lockScreenIDs(allCategoryIDs: [first, second], defaults: defaults),
             [first, second]
+        )
+    }
+
+    func testLockScreenAndLiveActivitySelectionIsCappedAtEight() {
+        let ids = (0..<10).map { _ in UUID() }
+        WidgetStylePreferences.setLockScreenFollowsHome(false, defaults: defaults)
+        WidgetStylePreferences.setLockScreenCategoryIDs(ids, defaults: defaults)
+
+        XCTAssertEqual(
+            WidgetStylePreferences.lockScreenIDs(allCategoryIDs: ids, defaults: defaults),
+            Array(ids.prefix(WidgetStylePreferences.maximumLockScreenCategoryCount))
+        )
+        XCTAssertEqual(
+            WidgetStylePreferences.lockScreenCategoryIDs(defaults: defaults).count,
+            WidgetStylePreferences.maximumLockScreenCategoryCount
         )
     }
 }

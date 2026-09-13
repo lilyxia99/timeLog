@@ -29,6 +29,28 @@ enum MedalRequirement: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// Whether a time-based medal is earned by reaching a duration or by keeping
+/// the duration at/below a cap. Empty stored values intentionally resolve to
+/// `atLeast` so every medal created before this option keeps its old meaning.
+enum MedalAmountComparison: String, CaseIterable, Identifiable, Codable {
+    case atLeast, atMost
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .atLeast: return "至少"
+        case .atMost: return "不多于"
+        }
+    }
+}
+
+/// Joins the optional second quantity rule to the primary medal rule.
+enum MedalConditionOperator: String, CaseIterable, Identifiable, Codable {
+    case and, or
+    var id: String { rawValue }
+    var title: String { self == .and ? "且" : "或" }
+}
+
 /// The stretch of time a medal's count is measured over.
 ///
 /// `allTime` sums the whole history; the others ask "was there ever a single
@@ -85,6 +107,14 @@ final class Medal {
     /// Empty means `allTime`, so medals defined before windows existed keep
     /// counting the way they did.
     var windowRaw: String = ""
+    /// Used by `.totalAmount` medals. Empty means `.atLeast` for backwards
+    /// compatibility with existing saved medals.
+    var amountComparisonRaw: String = ""
+    /// A non-zero second amount enables a second `.totalAmount` condition in
+    /// the same day/week/month range, supporting e.g. 30–60 minutes per day.
+    var secondaryAmount: Int = 0
+    var secondaryComparisonRaw: String = ""
+    var conditionOperatorRaw: String = ""
     var amount: Int
     var earnedAt: Date?
     var createdAt: Date
@@ -97,7 +127,11 @@ final class Medal {
         icon: String = "🏅",
         requirement: MedalRequirement = .streak,
         window: MedalWindow = .allTime,
+        amountComparison: MedalAmountComparison = .atLeast,
         amount: Int = 7,
+        secondaryAmount: Int = 0,
+        secondaryComparison: MedalAmountComparison = .atLeast,
+        conditionOperator: MedalConditionOperator = .and,
         earnedAt: Date? = nil,
         createdAt: Date = .now,
         sortOrder: Int = 0
@@ -108,7 +142,11 @@ final class Medal {
         self.icon = icon
         self.requirementRaw = requirement.rawValue
         self.windowRaw = window == .allTime ? "" : window.rawValue
+        self.amountComparisonRaw = amountComparison == .atLeast ? "" : amountComparison.rawValue
         self.amount = max(1, amount)
+        self.secondaryAmount = max(0, secondaryAmount)
+        self.secondaryComparisonRaw = secondaryComparison == .atLeast ? "" : secondaryComparison.rawValue
+        self.conditionOperatorRaw = conditionOperator == .and ? "" : conditionOperator.rawValue
         self.earnedAt = earnedAt
         self.createdAt = createdAt
         self.sortOrder = sortOrder
@@ -117,6 +155,21 @@ final class Medal {
     var requirement: MedalRequirement {
         get { MedalRequirement(rawValue: requirementRaw) ?? .streak }
         set { requirementRaw = newValue.rawValue }
+    }
+
+    var amountComparison: MedalAmountComparison {
+        get { MedalAmountComparison(rawValue: amountComparisonRaw) ?? .atLeast }
+        set { amountComparisonRaw = newValue == .atLeast ? "" : newValue.rawValue }
+    }
+
+    var hasSecondaryCondition: Bool { requirement == .totalAmount && secondaryAmount > 0 }
+    var secondaryComparison: MedalAmountComparison {
+        get { MedalAmountComparison(rawValue: secondaryComparisonRaw) ?? .atLeast }
+        set { secondaryComparisonRaw = newValue == .atLeast ? "" : newValue.rawValue }
+    }
+    var conditionOperator: MedalConditionOperator {
+        get { MedalConditionOperator(rawValue: conditionOperatorRaw) ?? .and }
+        set { conditionOperatorRaw = newValue == .and ? "" : newValue.rawValue }
     }
 
     /// A streak is inherently consecutive, so a window would mean nothing for
@@ -169,6 +222,23 @@ enum MedalOptions {
         }
     }
 
+    /// A "not more than" duration has no useful all-time interpretation: a
+    /// single early zero-minute period would award it forever. It is offered
+    /// only for time goals and concrete day/week/month windows.
+    static func amountComparisons(for goal: HabitGoal) -> [MedalAmountComparison] {
+        MedalAmountComparison.allCases
+    }
+
+    static func windows(
+        for goal: HabitGoal,
+        requirement: MedalRequirement,
+        comparison: MedalAmountComparison
+    ) -> [MedalWindow] {
+        let base = windows(for: goal, requirement: requirement)
+        guard requirement == .totalAmount, comparison == .atMost else { return base }
+        return base.filter { $0 != .allTime }
+    }
+
     /// Requirements that make sense for `goal` in `window`.
     static func requirements(for goal: HabitGoal, window: MedalWindow) -> [MedalRequirement] {
         MedalRequirement.allCases.filter { requirement in
@@ -186,6 +256,17 @@ enum MedalOptions {
         if allowed.contains(window) { return window }
         // Prefer the smallest still-meaningful window over "all time", which
         // is a different kind of achievement.
+        return allowed.first { $0 != .allTime } ?? .allTime
+    }
+
+    static func resolvedWindow(
+        _ window: MedalWindow,
+        for goal: HabitGoal,
+        requirement: MedalRequirement,
+        comparison: MedalAmountComparison
+    ) -> MedalWindow {
+        let allowed = windows(for: goal, requirement: requirement, comparison: comparison)
+        if allowed.contains(window) { return window }
         return allowed.first { $0 != .allTime } ?? .allTime
     }
 }

@@ -11,6 +11,7 @@ struct WidgetStyleSettingsView: View {
     @State private var orderedCategoryIDs = WidgetStylePreferences.orderedCategoryIDs()
     @State private var pageCount = WidgetStylePreferences.pageCount()
     @State private var buttonSize = WidgetStylePreferences.buttonSize()
+    @State private var todoTitleStyle = WidgetStylePreferences.todoTitleStyle()
     @State private var targetedCategoryID: UUID?
     @State private var lockFollowsHome = WidgetStylePreferences.lockScreenFollowsHome()
     @State private var lockCategoryIDs = WidgetStylePreferences.lockScreenCategoryIDs()
@@ -54,6 +55,21 @@ struct WidgetStyleSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("今日待办标题")
+                    .font(.subheadline)
+                Picker("今日待办标题", selection: $todoTitleStyle) {
+                    ForEach(TodoWidgetTitleStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Text("自动换行会显示更多标题内容；省略模式会在一行末尾显示 …，并容纳更多待办。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -115,7 +131,7 @@ struct WidgetStyleSettingsView: View {
                         }
                         .padding(.vertical, 2)
                     }
-                    Text("锁屏矩形小组件最多显示前 3 个，按勾选顺序排列。")
+                    Text("锁屏与实时活动最多显示 12 个，按勾选顺序排列。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -131,6 +147,10 @@ struct WidgetStyleSettingsView: View {
             WidgetStylePreferences.setButtonSize(value)
             refreshWidget()
         }
+        .onChange(of: todoTitleStyle) { _, value in
+            WidgetStylePreferences.setTodoTitleStyle(value)
+            refreshWidget()
+        }
         .onChange(of: lockFollowsHome) { _, value in
             WidgetStylePreferences.setLockScreenFollowsHome(value)
             refreshWidget()
@@ -142,7 +162,10 @@ struct WidgetStyleSettingsView: View {
             get: { lockCategoryIDs.contains(id) },
             set: { selected in
                 if selected {
-                    if !lockCategoryIDs.contains(id) { lockCategoryIDs.append(id) }
+                    if !lockCategoryIDs.contains(id),
+                       lockCategoryIDs.count < WidgetStylePreferences.maximumLockScreenCategoryCount {
+                        lockCategoryIDs.append(id)
+                    }
                 } else {
                     lockCategoryIDs.removeAll { $0 == id }
                 }
@@ -218,6 +241,7 @@ struct WidgetStyleSettingsView: View {
     private func refreshWidget() {
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.homeWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.lockScreenWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.todoWidgetKind)
         // The Live Activity's lock screen notification shares the lock screen
         // category selection; push an update so it re-renders immediately.
         WidgetRefresher.refreshAll(context: context)

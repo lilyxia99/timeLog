@@ -7,6 +7,9 @@ struct HabitGoalWidgetEntry: TimelineEntry {
     let date: Date
     let goalID: String
     let title: String
+    /// Earned medals for this goal, kept tiny so every display mode can show
+    /// them next to the title without competing with progress content.
+    let medalIcons: String
     let subtitle: String
     let colorHex: String
     let cells: [Bool?]
@@ -36,32 +39,100 @@ struct HabitGoalWidgetBar: Identifiable {
     let met: Bool
 }
 
+/// WidgetKit commonly asks for every configured goal widget in one refresh
+/// burst. Keep one bounded SwiftData snapshot for that burst so several goal
+/// widgets do not each repeat the same 400-day database read.
+private final class HabitGoalWidgetRefreshCache: @unchecked Sendable {
+    struct Snapshot {
+        let revision: Int
+        let loadedAt: Date
+        // Retain both objects while their SwiftData models are cached.
+        let container: ModelContainer
+        let context: ModelContext
+        let goals: [HabitGoal]
+        let categories: [Category]
+        let medals: [Medal]
+        let entries: [TimeEntry]
+        let plans: [PlanEntry]
+        let completions: [PlanCompletion]
+    }
+
+    static let shared = HabitGoalWidgetRefreshCache()
+
+    private let lock = NSLock()
+    private var cached: Snapshot?
+
+    func withSnapshot<Result>(now: Date, _ body: (Snapshot) -> Result) -> Result {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let revision = AppGroup.dataRevision
+        let snapshot: Snapshot
+        if let cached,
+           cached.revision == revision,
+           // This cache exists only to share one provider refresh burst among
+           // several configured goal widgets. Keeping it for 30 seconds made
+           // a later `reloadTimelines` request paint yesterday's entry again
+           // if cross-process preference propagation lagged behind a write.
+           now.timeIntervalSince(cached.loadedAt) < 2 {
+            snapshot = cached
+        } else {
+            let container = ModelContainerFactory.makeShared()
+            let context = ModelContext(container)
+            let historyDays = 400
+            let fresh = Snapshot(
+                revision: revision,
+                loadedAt: now,
+                container: container,
+                context: context,
+                goals: (try? context.fetch(FetchDescriptor<HabitGoal>())) ?? [],
+                categories: (try? context.fetch(FetchDescriptor<Category>())) ?? [],
+                medals: (try? context.fetch(FetchDescriptor<Medal>())) ?? [],
+                entries: WidgetFetch.entries(in: context, days: historyDays, endingAt: now),
+                plans: WidgetFetch.plans(in: context),
+                completions: WidgetFetch.completions(in: context, days: historyDays, endingAt: now)
+            )
+            cached = fresh
+            snapshot = fresh
+        }
+        return body(snapshot)
+    }
+}
+
 struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> HabitGoalWidgetEntry {
-        HabitGoalWidgetEntry(date: .now, goalID: "", title: "每日创作", subtitle: "写一点也很好", colorHex: "#F44F72", cells: Array(repeating: false, count: 35), todayCellIndex: 20, compactCells: Array(repeating: false, count: 91), compactRangeTitle: "近三个月", displayedMonthTitle: "本月", showsProgress: false, showsProgressAndHeatmap: false, completionScore: "", completionLabel: "", progressFraction: 0, summary: "近30:平均32分/天")
+        HabitGoalWidgetEntry(date: .now, goalID: "", title: "每日创作", medalIcons: "🏅", subtitle: "写一点也很好", colorHex: "#F44F72", cells: Array(repeating: false, count: 35), todayCellIndex: 20, compactCells: Array(repeating: false, count: 91), compactRangeTitle: "近三个月", displayedMonthTitle: "本月", showsProgress: false, showsProgressAndHeatmap: false, completionScore: "", completionLabel: "", progressFraction: 0, summary: "近30:平均32分/天")
     }
 
     func snapshot(for configuration: HabitGoalWidgetConfigurationIntent, in context: Context) async -> HabitGoalWidgetEntry {
-        makeEntry(goalID: configuration.goal?.id, range: configuration.range, displayMode: configuration.displayMode)
+        makeEntry(goalID: configuration.goal?.id, range: configuration.range, displayMode: configuration.displayMode, family: context.family)
     }
 
     func timeline(for configuration: HabitGoalWidgetConfigurationIntent, in context: Context) async -> Timeline<HabitGoalWidgetEntry> {
-        let entry = makeEntry(goalID: configuration.goal?.id, range: configuration.range, displayMode: configuration.displayMode)
-        let next = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now.addingTimeInterval(3600)
-        return Timeline(entries: [entry], policy: .after(next))
+        let now = Date.now
+        let entry = makeEntry(goalID: configuration.goal?.id, range: configuration.range, displayMode: configuration.displayMode, family: context.family)
+        // Relevant edits request an immediate reload. Midnight is the safety
+        // net: "today" progress and heatmap cells must roll over even when the
+        // app stays closed and WidgetKit did not receive an earlier reload.
+        let nextDay = Calendar.current.date(
+            byAdding: .day,
+            value: 1,
+            to: Calendar.current.startOfDay(for: now)
+        ) ?? now.addingTimeInterval(86_400)
+        return Timeline(entries: [entry], policy: .after(nextDay))
     }
 
-    private func makeEntry(goalID: UUID?, range: HabitGoalWidgetRange, displayMode: HabitGoalWidgetDisplayMode) -> HabitGoalWidgetEntry {
+    private func makeEntry(goalID: UUID?, range: HabitGoalWidgetRange, displayMode: HabitGoalWidgetDisplayMode, family: WidgetFamily) -> HabitGoalWidgetEntry {
         let now = Date.now
-        let context = ModelContext(ModelContainerFactory.makeShared())
-        let goals = (try? context.fetch(FetchDescriptor<HabitGoal>())) ?? []
+        return HabitGoalWidgetRefreshCache.shared.withSnapshot(now: now) { snapshot in
+        let goals = snapshot.goals
         // Never fall back to `goals.first`: an unresolvable or stale widget
         // configuration then made every widget render the same first goal.
         guard let goalID,
               let goal = goals.first(where: { $0.id == goalID })
         else {
             return HabitGoalWidgetEntry(
-                date: now, goalID: goalID?.uuidString ?? "", title: "重新选择目标",
+                date: now, goalID: goalID?.uuidString ?? "", title: "重新选择目标", medalIcons: "",
                 subtitle: "长按此组件并选择目标", colorHex: "#8B8F97",
                 cells: Array(repeating: nil, count: 35), todayCellIndex: nil,
                 compactCells: [], compactRangeTitle: "", displayedMonthTitle: "",
@@ -69,14 +140,12 @@ struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
                 completionScore: "", completionLabel: "", progressFraction: 0, summary: ""
             )
         }
-        let category = ((try? context.fetch(FetchDescriptor<Category>())) ?? []).first(where: { $0.id == goal.categoryID })
+        let category = snapshot.categories.first(where: { $0.id == goal.categoryID })
         let goalColorHex = goal.customColorHex ?? category?.colorHex ?? "#8B8F97"
-        // Bounded: a widget cannot afford to load the whole store — see
-        // `WidgetFetch`. A year covers the widest heatmap this widget draws.
-        let historyDays = 400
-        let entries = WidgetFetch.entries(in: context, days: historyDays, endingAt: now)
-        let plans = WidgetFetch.plans(in: context)
-        let completions = WidgetFetch.completions(in: context, days: historyDays, endingAt: now)
+        let goalMedals = snapshot.medals.filter { $0.goalID == goal.id }
+        let entries = snapshot.entries
+        let plans = snapshot.plans
+        let completions = snapshot.completions
         let calendar = Calendar.current
         let displayMonth = HabitGoalWidgetPaging.displayMonth(for: goal.id.uuidString, now: now, calendar: calendar)
         let interval = calendar.dateInterval(of: .month, for: displayMonth)!
@@ -106,6 +175,20 @@ struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
             return day <= now ? HabitGoalService.isMet(goal, on: day, entries: recentEntries, plans: plans, completions: completions) : false
         }
         let average = HabitGoalService.averageDailyMinutes(for: goal, endingAt: now, entries: entries)
+        let medalHistory = MedalService.history(
+            for: goal, endingAt: now, entries: entries, plans: plans, completions: completions, calendar: calendar
+        )
+        let medalRange: DateInterval
+        if family == .systemSmall {
+            medalRange = calendar.dateInterval(of: .month, for: displayMonth)
+                ?? DateInterval(start: displayMonth, duration: 31 * 86_400)
+        } else {
+            let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+            medalRange = DateInterval(start: compactStart, end: end)
+        }
+        let medalIcons = MedalService.widgetMedalSummary(
+            medals: goalMedals, history: medalHistory, range: medalRange, calendar: calendar
+        )
         let completionReference = calendar.isDate(displayMonth, equalTo: now, toGranularity: .month) ? now : displayMonth
         let completionScore = "\(HabitGoalService.completionCount(for: goal, containing: completionReference, plans: plans, completions: completions))/\(goal.targetMinutes)"
         let completionLabel: String
@@ -118,6 +201,11 @@ struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
         let timeLabel: String
         let progressFraction: Double
         switch goal.kind {
+        case .weeklyTotal:
+            let current = HabitGoalService.weeklyMinutes(for: goal, weekContaining: now, entries: entries)
+            timeScore = "\(current)/\(goal.targetMinutes)分"
+            timeLabel = "本周时长"
+            progressFraction = min(1, Double(current) / Double(max(1, goal.targetMinutes)))
         case .monthlyTotal:
             let current = HabitGoalService.monthlyMinutes(for: goal, monthContaining: displayMonth, entries: entries)
             timeScore = "\(current)/\(goal.targetMinutes)分"
@@ -142,7 +230,7 @@ struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
         let trendUnit = HabitGoalTrend.countsCompletions(goal) ? "次" : "分"
 
         return HabitGoalWidgetEntry(
-            date: now, goalID: goal.id.uuidString, title: goal.title, subtitle: goal.subtitle, colorHex: goalColorHex,
+            date: now, goalID: goal.id.uuidString, title: goal.title, medalIcons: medalIcons, subtitle: goal.subtitle, colorHex: goalColorHex,
             cells: cells,
             todayCellIndex: calendar.isDate(displayMonth, equalTo: now, toGranularity: .month) ? leading + calendar.component(.day, from: now) - 1 : nil,
             compactCells: compactCells,
@@ -162,6 +250,7 @@ struct HabitGoalWidgetProvider: AppIntentTimelineProvider {
             trendTarget: goal.targetMinutes,
             trendSummary: "平均\(trendSummary.average)\(trendUnit) · 达成\(trendSummary.metCount)/\(trendSummary.total)"
         )
+        }
     }
 }
 
@@ -187,7 +276,7 @@ private struct HabitGoalWidgetView: View {
             GoalTrendWidgetView(entry: entry, family: family)
                 .containerBackground(for: .widget) { Color(.systemBackground) }
         } else if family == .systemSmall && entry.showsProgress {
-            SmallGoalProgress(title: entry.title, score: entry.completionScore, fraction: entry.progressFraction, color: Color(hex: entry.colorHex))
+            SmallGoalProgress(title: entry.title, subtitle: entry.subtitle, medalIcons: entry.medalIcons, score: entry.completionScore, fraction: entry.progressFraction, color: Color(hex: entry.colorHex))
                 .containerBackground(for: .widget) { Color(.systemBackground) }
         } else if family == .systemMedium && entry.showsProgressAndHeatmap {
             MediumGoalProgressAndHeatmap(entry: entry)
@@ -196,6 +285,7 @@ private struct HabitGoalWidgetView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.title).font(.headline).lineLimit(1)
+                if !entry.medalIcons.isEmpty { Text(entry.medalIcons).font(.caption) }
                 Spacer(minLength: 4)
                 if family == .systemMedium && !entry.showsProgress {
                     Text(entry.compactRangeTitle).font(.caption2).foregroundStyle(.secondary)
@@ -255,8 +345,8 @@ private struct HabitGoalWidgetView: View {
                 Text(entry.summary).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 8)
+        .padding(.vertical, family == .systemSmall ? 6 : 8)
+        .padding(.horizontal, family == .systemSmall ? 6 : 8)
         .containerBackground(for: .widget) { Color(.systemBackground) }
         }
     }
@@ -275,8 +365,15 @@ private struct GoalTrendWidgetView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.title).font(.headline).lineLimit(1)
+                if !entry.medalIcons.isEmpty { Text(entry.medalIcons).font(.caption) }
                 Spacer(minLength: 6)
                 Text("趋势").font(.caption2).foregroundStyle(.secondary)
+            }
+            if family == .systemSmall, !entry.subtitle.isEmpty {
+                Text(entry.subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
 
             if entry.trend.isEmpty {
@@ -326,6 +423,7 @@ private struct MediumGoalProgressAndHeatmap: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.title).font(.headline).lineLimit(1)
+                if !entry.medalIcons.isEmpty { Text(entry.medalIcons).font(.caption) }
                 Spacer(minLength: 6)
                 Text(entry.summary)
                     .font(.caption2)
@@ -373,15 +471,24 @@ private struct MediumGoalProgressAndHeatmap: View {
 /// label. Keep it deliberately single-purpose: ring and exact score only.
 private struct SmallGoalProgress: View {
     let title: String
+    let subtitle: String
+    let medalIcons: String
     let score: String
     let fraction: Double
     let color: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title)
-                .font(.headline)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                Text(title).font(.headline).lineLimit(1)
+                if !medalIcons.isEmpty { Text(medalIcons).font(.caption).lineLimit(1) }
+            }
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 0)
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.15), lineWidth: 11)
@@ -399,7 +506,7 @@ private struct SmallGoalProgress: View {
             .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(7)
     }
 }
 

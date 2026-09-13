@@ -11,6 +11,7 @@ struct NotionCalendarSection: View {
 
     @State private var showingSetup = false
     @State private var editingSubscription: CalendarSubscription?
+    @State private var tokenSubscription: CalendarSubscription?
     @State private var syncing = false
 
     private var notionSubscriptions: [CalendarSubscription] {
@@ -45,9 +46,14 @@ struct NotionCalendarSection: View {
                             .buttonStyle(.bordered)
                             .controlSize(.small)
                             .disabled(syncing)
+                        Button { tokenSubscription = subscription } label: { Image(systemName: "key.fill") }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .accessibilityLabel("管理 Notion Token")
                         Button { editingSubscription = subscription; showingSetup = true } label: { Image(systemName: "slider.horizontal.3") }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                            .accessibilityLabel("编辑字段与筛选")
                         Button(role: .destructive) { remove(subscription) } label: { Image(systemName: "trash") }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
@@ -74,6 +80,11 @@ struct NotionCalendarSection: View {
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $tokenSubscription) { subscription in
+            NotionTokenEditor(subscriptionID: subscription.id) { sync(subscription) }
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -122,14 +133,16 @@ private struct NotionCalendarSetupView: View {
     @State private var dateID = ""
     @State private var completionID = ""
     @State private var completedStatusID = ""
+    @State private var actualDurationID = ""
+    @State private var detailPropertyIDs: Set<String> = []
     @State private var filters: [NotionFilterDraft] = []
     @State private var loading = false
     @State private var error: String?
-    @State private var replacingToken = false
 
     private var titleProperties: [NotionCalendarService.Property] { schema?.properties.filter { $0.kind == "title" } ?? [] }
     private var dateProperties: [NotionCalendarService.Property] { schema?.properties.filter { $0.kind == "date" } ?? [] }
     private var completionProperties: [NotionCalendarService.Property] { schema?.properties.filter { $0.kind == "checkbox" || $0.kind == "status" } ?? [] }
+    private var durationProperties: [NotionCalendarService.Property] { schema?.properties.filter { $0.kind == "number" } ?? [] }
     private var filterProperties: [NotionCalendarService.Property] { schema?.properties.filter { ["checkbox", "status", "select"].contains($0.kind) } ?? [] }
     private var selectedCompletion: NotionCalendarService.Property? { schema?.properties.first { $0.id == completionID } }
     private var isNew: Bool { subscription == nil }
@@ -138,14 +151,14 @@ private struct NotionCalendarSetupView: View {
         NavigationStack {
             Form {
                 Section("1. 连接 Notion") {
-                    if isNew || replacingToken {
+                    if isNew {
                         SecureField("Internal Integration Token", text: $token)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     } else {
-                        LabeledContent("授权", value: "令牌已安全保存")
-                        Button("替换 Notion Token") { replacingToken = true }
+                        Text("授权 Token 请从上一页的钥匙按钮单独管理。这里仅修改数据库、显示字段和筛选。")
                             .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     TextField("数据库链接或 ID", text: $database)
                         .textInputAutocapitalization(.never)
@@ -180,6 +193,13 @@ private struct NotionCalendarSetupView: View {
                                 ForEach(selectedCompletion?.options ?? []) { option in Text(option.name).tag(option.id) }
                             }
                         }
+                        Picker("实际用时回写", selection: $actualDurationID) {
+                            Text("不写回实际用时").tag("")
+                            ForEach(durationProperties) { property in Text(property.displayName).tag(property.id) }
+                        }
+                        Text("选择一个 Notion 数字 property。关联实际时间块后会写入累计实际分钟；进行中的关联记录会在结束时写入。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     Section("3. 仅显示符合条件的任务（可选）") {
@@ -188,6 +208,21 @@ private struct NotionCalendarSetupView: View {
                         }
                         Button("添加筛选条件", systemImage: "plus") { filters.append(NotionFilterDraft()) }
                         Text("选中同一个 property 的多个值（例如「待办」和「doge」）会按“任一符合”显示。不同 property 之间则同时满足。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Section("4. 详情额外显示的 property（可选）") {
+                        ForEach(schema.properties) { property in
+                            Toggle(property.displayName, isOn: Binding(
+                                get: { detailPropertyIDs.contains(property.id) },
+                                set: { selected in
+                                    if selected { detailPropertyIDs.insert(property.id) }
+                                    else { detailPropertyIDs.remove(property.id) }
+                                }
+                            ))
+                        }
+                        Text("可多选。所选 property 只在 TimeLog 的待办详情展示，不会写回 Notion。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -225,6 +260,11 @@ private struct NotionCalendarSetupView: View {
                     schema = loaded
                     if titleID.isEmpty { titleID = loaded.properties.first(where: { $0.kind == "title" })?.id ?? "" }
                     if dateID.isEmpty { dateID = loaded.properties.first(where: { $0.kind == "date" })?.id ?? "" }
+                    // Notion query filters store select/status *names*, while
+                    // the settings toggles are keyed by their stable IDs.
+                    // Translate the saved names only after the schema arrives,
+                    // rather than showing every old option as unselected.
+                    filters = normalizedFilters(filters, for: loaded)
                     loading = false
                 }
             } catch {
@@ -244,7 +284,11 @@ private struct NotionCalendarSetupView: View {
         target.notionCompletionPropertyID = completionID.nilIfEmpty
         target.notionCompletionKind = selectedCompletion?.kind
         target.notionCompletedStatusID = completedStatusID.nilIfEmpty
+        target.notionActualDurationPropertyID = actualDurationID.nilIfEmpty
         target.notionFilterJSON = filterJSON()
+        target.notionDetailPropertyIDs = schema.properties
+            .filter { detailPropertyIDs.contains($0.id) }
+            .map(\.id)
         do {
             if !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 try NotionCalendarService.saveToken(token.trimmingCharacters(in: .whitespacesAndNewlines), subscriptionID: target.id)
@@ -316,7 +360,70 @@ private struct NotionCalendarSetupView: View {
         dateID = subscription.notionDatePropertyID ?? ""
         completionID = subscription.notionCompletionPropertyID ?? ""
         completedStatusID = subscription.notionCompletedStatusID ?? ""
+        actualDurationID = subscription.notionActualDurationPropertyID ?? ""
+        detailPropertyIDs = Set(subscription.notionDetailPropertyIDs)
         filters = NotionFilterDraft.decode(subscription.notionFilterJSON)
+    }
+
+    private func normalizedFilters(
+        _ drafts: [NotionFilterDraft], for schema: NotionCalendarService.Schema
+    ) -> [NotionFilterDraft] {
+        drafts.map { draft in
+            guard let property = schema.properties.first(where: { $0.id == draft.propertyID }),
+                  property.kind == "status" || property.kind == "select"
+            else { return draft }
+            let ids = Set(draft.valueIDs.map { stored in
+                if property.options.contains(where: { $0.id == stored }) { return stored }
+                return property.options.first(where: { $0.name == stored })?.id ?? stored
+            })
+            return NotionFilterDraft(propertyID: draft.propertyID, valueIDs: ids)
+        }
+    }
+}
+
+/// Re-authentication is deliberately a separate sheet from property editing.
+/// Saving a Keychain token dismisses only this small sheet, never the existing
+/// Notion subscription editor.
+private struct NotionTokenEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let subscriptionID: UUID
+    let onSaved: () -> Void
+    @State private var token = ""
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Notion 授权") {
+                    SecureField("Internal Integration Token", text: $token)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text("令牌会仅保存到本机钥匙串，不会显示在订阅设置或备份中。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let error { Section { Text(error).foregroundStyle(.red) } }
+            }
+            .navigationTitle("替换 Notion Token")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save() }
+                        .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        do {
+            try NotionCalendarService.saveToken(token.trimmingCharacters(in: .whitespacesAndNewlines), subscriptionID: subscriptionID)
+            onSaved()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 

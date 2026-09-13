@@ -23,10 +23,29 @@ enum CalendarSubscriptionService {
     struct StoredKey: Hashable {
         let id: UUID
         let uid: String
+        let recurrenceID: String
         let dayKey: Int
         let title: String
         let startMin: Int
         let endMin: Int
+
+        init(
+            id: UUID,
+            uid: String,
+            recurrenceID: String = "",
+            dayKey: Int,
+            title: String,
+            startMin: Int,
+            endMin: Int
+        ) {
+            self.id = id
+            self.uid = uid
+            self.recurrenceID = recurrenceID
+            self.dayKey = dayKey
+            self.title = title
+            self.startMin = startMin
+            self.endMin = endMin
+        }
     }
 
     /// How far around today a subscription is materialised. Recurring rules can
@@ -51,9 +70,14 @@ enum CalendarSubscriptionService {
         window: ClosedRange<Date>,
         calendar: Calendar = .current
     ) -> [ICSEvent] {
-        events.flatMap { event -> [ICSEvent] in
+        let uidCounts = Dictionary(grouping: events, by: \.uid).mapValues(\.count)
+        return events.flatMap { event -> [ICSEvent] in
             let starts = ICSRecurrence.occurrences(of: event, window: window, calendar: calendar)
             let duration = event.end.map { $0.timeIntervalSince(event.start) }
+            // Pre-expanded feeds generally omit RRULE but keep the same UID
+            // for each occurrence. Treat that UID as the series identity too.
+            let recurrenceID = event.recurrenceID
+                ?? ((event.rrule != nil || (uidCounts[event.uid] ?? 0) > 1) ? event.uid : nil)
             return starts.map { start in
                 ICSEvent(
                     // The UID stays shared across occurrences; the day is what
@@ -62,7 +86,8 @@ enum CalendarSubscriptionService {
                     summary: event.summary,
                     start: start,
                     end: duration.map { start.addingTimeInterval($0) },
-                    isAllDay: event.isAllDay
+                    isAllDay: event.isAllDay,
+                    recurrenceID: recurrenceID
                 )
             }
         }
@@ -103,7 +128,11 @@ enum CalendarSubscriptionService {
                 continue
             }
             let (startMin, endMin) = minutes(for: event, calendar: calendar)
-            if existing.title != event.summary || existing.startMin != startMin || existing.endMin != endMin {
+            let recurrenceID = event.recurrenceID ?? ""
+            if existing.title != event.summary
+                || existing.startMin != startMin
+                || existing.endMin != endMin
+                || existing.recurrenceID != recurrenceID {
                 plan.updated.append((existing.id, event))
             }
         }
@@ -199,12 +228,19 @@ enum CalendarSubscriptionService {
         let all = (try? context.fetch(FetchDescriptor<SubscribedTodo>())) ?? []
         let mine = all.filter { $0.subscriptionID == subscription.id }
         let byID = Dictionary(mine.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var categoryByRecurringSeries: [String: Category] = [:]
+        for row in mine where !row.recurrenceID.isEmpty {
+            if let category = row.category, categoryByRecurringSeries[row.recurrenceID] == nil {
+                categoryByRecurringSeries[row.recurrenceID] = category
+            }
+        }
 
         let plan = merge(
             events: events,
             stored: mine.map {
                 StoredKey(
-                    id: $0.id, uid: $0.uid, dayKey: $0.dayKey, title: $0.title,
+                    id: $0.id, uid: $0.uid, recurrenceID: $0.recurrenceID,
+                    dayKey: $0.dayKey, title: $0.title,
                     startMin: $0.startMin, endMin: $0.endMin
                 )
             },
@@ -213,7 +249,7 @@ enum CalendarSubscriptionService {
 
         for event in plan.inserted {
             let span = minutes(for: event, calendar: calendar)
-            context.insert(SubscribedTodo(
+            let row = SubscribedTodo(
                 uid: event.uid,
                 subscriptionID: subscription.id,
                 title: event.summary,
@@ -225,7 +261,12 @@ enum CalendarSubscriptionService {
                 notes: event.notes,
                 url: event.url,
                 calendar: calendar
-            ))
+            )
+            row.recurrenceID = event.recurrenceID ?? ""
+            if let category = categoryByRecurringSeries[row.recurrenceID] {
+                row.category = category
+            }
+            context.insert(row)
         }
         for change in plan.updated {
             guard let row = byID[change.existingID] else { continue }
@@ -234,6 +275,10 @@ enum CalendarSubscriptionService {
             row.title = change.event.summary
             row.startMin = span.startMin
             row.endMin = span.endMin
+            row.recurrenceID = change.event.recurrenceID ?? ""
+            if row.category == nil, let category = categoryByRecurringSeries[row.recurrenceID] {
+                row.category = category
+            }
             row.isAllDay = change.event.isAllDay
             row.location = change.event.location
             row.notes = change.event.notes
@@ -250,6 +295,38 @@ enum CalendarSubscriptionService {
     static func syncAll(in context: ModelContext, session: URLSession = .shared) async {
         let subscriptions = ((try? context.fetch(FetchDescriptor<CalendarSubscription>())) ?? [])
             .filter(\.enabled)
+        for subscription in subscriptions {
+            await sync(subscription, in: context, session: session)
+        }
+    }
+
+    /// System-calendar subscriptions use EventKit and do not need a network
+    /// background task. Only web, Outlook, and Notion subscriptions justify
+    /// asking iOS to wake the app while it is not in use.
+    @MainActor
+    static func hasEnabledNetworkSubscription(in context: ModelContext) -> Bool {
+        let subscriptions = (try? context.fetch(FetchDescriptor<CalendarSubscription>())) ?? []
+        return subscriptions.contains { $0.enabled && $0.source != "device" }
+    }
+
+    /// Launch should use the already-persisted calendar mirror when it is
+    /// fresh. Re-parsing several feeds and materialising a 240-day window on
+    /// every foreground launch is expensive enough to make the app warm even
+    /// while the user is just viewing today's timeline. Explicit refreshes
+    /// continue to call `syncAll` and therefore remain immediate.
+    @MainActor
+    static func syncStaleSubscriptions(
+        in context: ModelContext,
+        minimumRefreshInterval: TimeInterval,
+        now: Date = .now,
+        session: URLSession = .shared
+    ) async {
+        let subscriptions = ((try? context.fetch(FetchDescriptor<CalendarSubscription>())) ?? [])
+            .filter { subscription in
+                guard subscription.enabled else { return false }
+                guard let lastFetched = subscription.lastFetched else { return true }
+                return now.timeIntervalSince(lastFetched) >= minimumRefreshInterval
+            }
         for subscription in subscriptions {
             await sync(subscription, in: context, session: session)
         }

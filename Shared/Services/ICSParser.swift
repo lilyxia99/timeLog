@@ -9,6 +9,10 @@ struct ICSEvent: Equatable {
     let isAllDay: Bool
     /// Raw RRULE value, e.g. `FREQ=WEEKLY;BYDAY=MO,WE`. Nil for one-off events.
     var rrule: String?
+    /// Stable ID shared by the occurrences of a repeating event. It is kept
+    /// separate from `uid` because providers such as EventKit give every
+    /// occurrence its own event identifier.
+    var recurrenceID: String? = nil
     /// Occurrences the feed explicitly cancelled.
     var exdates: [Date] = []
     /// Detail fields, shown on the event's own page. Empty when absent.
@@ -23,6 +27,7 @@ struct ICSEvent: Equatable {
         end: Date?,
         isAllDay: Bool,
         rrule: String? = nil,
+        recurrenceID: String? = nil,
         exdates: [Date] = [],
         location: String = "",
         notes: String = "",
@@ -34,6 +39,7 @@ struct ICSEvent: Equatable {
         self.end = end
         self.isAllDay = isAllDay
         self.rrule = rrule
+        self.recurrenceID = recurrenceID
         self.exdates = exdates
         self.location = location
         self.notes = notes

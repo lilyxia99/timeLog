@@ -46,6 +46,7 @@ enum LogAssignment {
         let newEntry = TimeEntry(category: category, startTs: startTs, endTs: endTs, notes: "")
         context.insert(newEntry)
         try? context.save()
+        publishActualTimeChange()
         return newEntry
     }
 
@@ -78,5 +79,15 @@ enum LogAssignment {
             ))
         }
         try? context.save()
+        publishActualTimeChange()
+    }
+
+    /// A manually drawn time block contributes to category-based goals just
+    /// like a timer that was stopped. Keep this beside the write so all grid,
+    /// overwrite, and memo-conversion routes update the goal widget instead of
+    /// relying on each caller to remember a separate refresh.
+    private static func publishActualTimeChange() {
+        AppGroup.markDataChanged()
+        WidgetRefresher.reloadGoalAndMedalWidgets()
     }
 }

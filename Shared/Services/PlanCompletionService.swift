@@ -42,6 +42,7 @@ enum PlanCompletionService {
         guard isRecurring(plan) else {
             plan.done = done
             try? context.save()
+            publishCompletionChange()
             if plan.reminderEnabled {
                 Task { await PlanReminderService.rescheduleIfAuthorized(in: context) }
             }
@@ -68,9 +69,19 @@ enum PlanCompletionService {
             for completion in matches { context.delete(completion) }
         }
         try? context.save()
+        publishCompletionChange()
         if plan.reminderEnabled {
             Task { await PlanReminderService.rescheduleIfAuthorized(in: context) }
         }
+    }
+
+    /// Completion-count goals and medals read these records directly. Keep the
+    /// notification beside the write so checking a task off from any screen —
+    /// including the widget — cannot leave a goal widget on an old score.
+    @MainActor
+    private static func publishCompletionChange() {
+        AppGroup.markDataChanged()
+        WidgetRefresher.reloadGoalAndMedalWidgets()
     }
 
     /// When this plan's occurrence on `day` was ticked off, if it was.

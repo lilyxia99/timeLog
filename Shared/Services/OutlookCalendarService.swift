@@ -129,7 +129,7 @@ enum OutlookCalendarService {
         components.queryItems = [
             URLQueryItem(name: "startDateTime", value: start),
             URLQueryItem(name: "endDateTime", value: end),
-            URLQueryItem(name: "$select", value: "id,subject,start,end,isAllDay,location,bodyPreview,webLink"),
+            URLQueryItem(name: "$select", value: "id,seriesMasterId,subject,start,end,isAllDay,location,bodyPreview,webLink"),
             URLQueryItem(name: "$top", value: "1000")
         ]
         var request = URLRequest(url: components.url!)
@@ -138,7 +138,7 @@ enum OutlookCalendarService {
         let (data, response) = try await session.data(for: request)
         try check(response, data: data)
         let page = try JSONDecoder().decode(EventPage.self, from: data)
-        return page.value.compactMap { event in
+        return page.value.compactMap { event -> ICSEvent? in
             guard let start = parseGraphDate(event.start.dateTime, timeZone: event.start.timeZone),
                   let end = parseGraphDate(event.end.dateTime, timeZone: event.end.timeZone)
             else { return nil }
@@ -148,6 +148,7 @@ enum OutlookCalendarService {
                 start: start,
                 end: end,
                 isAllDay: event.isAllDay ?? false,
+                recurrenceID: event.seriesMasterId.map { "outlook:\($0)" },
                 location: event.location?.displayName ?? "",
                 notes: event.bodyPreview ?? "",
                 url: event.webLink ?? ""
@@ -210,6 +211,7 @@ private struct TokenResponse: Decodable {
 private struct EventPage: Decodable { let value: [GraphEvent] }
 private struct GraphEvent: Decodable {
     let id: String
+    let seriesMasterId: String?
     let subject: String?
     let start: GraphDateTime
     let end: GraphDateTime

@@ -87,6 +87,7 @@ struct SettingsView: View {
                     DisclosureGroup(isExpanded: $liveActivityExpanded) {
                         Toggle("实时活动（锁屏）", isOn: $liveActivityEnabled)
                         Toggle("灵动岛", isOn: $dynamicIslandEnabled)
+                            .disabled(true)
 
                         Button {
                             restartLiveActivity()
@@ -107,7 +108,7 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        Text("如果锁屏活动或灵动岛消失了，点「立即重启实时活动」即可重新拉起（需要正在计时）。关闭「灵动岛」只收起挖孔区域显示，锁屏活动仍保留。系统会在计时超过若干小时后自动结束活动，回到 app 会自动重建。")
+                        Text("实时活动开启时，支持的 iPhone 会同时显示灵动岛。iOS 不提供可靠的“只保留锁屏、单独关闭灵动岛”接口，因此这里始终随实时活动开启。若显示消失，请在正在计时期间点「立即重启实时活动」。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } label: {
@@ -183,12 +184,25 @@ struct SettingsView: View {
     }
 
     private func restartLiveActivity() {
+        // This button is explicitly the recovery action for both Lock Screen
+        // and Dynamic Island. Previously it could report a successful restart
+        // while the separate island preference remained false, causing the
+        // widget extension to intentionally render an empty island.
+        liveActivityEnabled = true
+        dynamicIslandEnabled = true
+        LiveActivityPreferences.setLiveActivityEnabled(true)
+        LiveActivityPreferences.setDynamicIslandEnabled(true)
         isRestartingActivity = true
         restartResult = nil
         Task { @MainActor in
+            // Give the App Group preference write a moment to become visible
+            // to the separately-running widget extension before requesting it.
+            try? await Task.sleep(for: .milliseconds(150))
             let result = await WidgetRefresher.restartActivity(context: context)
             isRestartingActivity = false
-            restartResult = result.message
+            restartResult = result == .restarted
+                ? "实时活动已重新创建。如果锁屏出现“允许 TimeLog 实时活动”，请点允许，灵动岛才会显示。"
+                : result.message
         }
     }
 

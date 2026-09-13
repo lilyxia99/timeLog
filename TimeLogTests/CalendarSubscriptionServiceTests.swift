@@ -17,9 +17,13 @@ final class CalendarSubscriptionServiceTests: XCTestCase {
         summary: String = "事件",
         start: Date,
         end: Date? = nil,
-        allDay: Bool = false
+        allDay: Bool = false,
+        recurrenceID: String? = nil
     ) -> ICSEvent {
-        ICSEvent(uid: uid, summary: summary, start: start, end: end, isAllDay: allDay)
+        ICSEvent(
+            uid: uid, summary: summary, start: start, end: end,
+            isAllDay: allDay, recurrenceID: recurrenceID
+        )
     }
 
     private func stored(
@@ -226,6 +230,44 @@ final class CalendarSubscriptionServiceTests: XCTestCase {
         XCTAssertEqual(after.first?.title, "会议（改名）", "feed owns the title")
         XCTAssertTrue(after.first?.done ?? false, "local completion must survive a refresh")
         XCTAssertFalse(after.first?.showsInPlan ?? true, "the user's plan-visibility choice must survive a refresh")
+    }
+
+    @MainActor
+    func testNewRecurringOccurrenceInheritsSeriesCategory() throws {
+        let context = ModelContext(ModelContainerFactory.makeInMemoryForTesting())
+        let subscription = CalendarSubscription(url: "https://example.com/a.ics")
+        let category = Category(name: "教学", colorHex: "#123456", sortOrder: 0)
+        let first = SubscribedTodo(
+            uid: "first", subscriptionID: subscription.id, title: "每周课",
+            date: date(2026, 7, 15), startMin: 540, endMin: 600, isAllDay: false,
+            calendar: calendar
+        )
+        first.recurrenceID = "weekly-series"
+        first.category = category
+        context.insert(subscription)
+        context.insert(category)
+        context.insert(first)
+        try context.save()
+
+        CalendarSubscriptionService.apply(
+            events: [
+                event(
+                    uid: "first", start: date(2026, 7, 15, 9),
+                    end: date(2026, 7, 15, 10), recurrenceID: "weekly-series"
+                ),
+                event(
+                    uid: "future", start: date(2026, 7, 22, 9),
+                    end: date(2026, 7, 22, 10), recurrenceID: "weekly-series"
+                )
+            ],
+            to: subscription,
+            in: context,
+            calendar: calendar
+        )
+
+        let rows = try context.fetch(FetchDescriptor<SubscribedTodo>())
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertTrue(rows.allSatisfy { $0.category?.id == category.id })
     }
 
     @MainActor

@@ -1,6 +1,7 @@
 import AppIntents
 import SwiftData
 import Foundation
+import WidgetKit
 
 /// Ticks a plain memo off (or back on) straight from the todo widget.
 struct ToggleMemoDoneIntent: AppIntent {
@@ -23,13 +24,16 @@ struct ToggleMemoDoneIntent: AppIntent {
         guard let uuid = UUID(uuidString: memoID) else { return .result() }
         let container = testContainer ?? ModelContainerFactory.makeShared()
         let context = ModelContext(container)
-        let memos = (try? context.fetch(FetchDescriptor<Memo>())) ?? []
-        guard let memo = memos.first(where: { $0.id == uuid }) else { return .result() }
+        var descriptor = FetchDescriptor<Memo>(
+            predicate: #Predicate { $0.id == uuid }
+        )
+        descriptor.fetchLimit = 1
+        guard let memo = (try? context.fetch(descriptor))?.first else { return .result() }
 
         memo.setDone(!memo.done)
         try context.save()
         AppGroup.markDataChanged()
-        WidgetRefresher.refreshWidgetsOnly(context: context)
+        WidgetRefresher.reloadPlanningWidgetsAfterTodoIntent()
         return .result()
     }
 }
@@ -41,10 +45,12 @@ struct ToggleMemoDoneIntent: AppIntent {
 struct ScrollTodoWidgetIntent: AppIntent {
     static var title: LocalizedStringResource = "翻动待办小组件"
     static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
 
-    /// +1 scrolls down, -1 scrolls up.
-    @Parameter(title: "方向")
-    var direction: Int
+    /// Absolute offset requested by the currently rendered page. Using an
+    /// explicit target avoids lost increments when WidgetKit coalesces taps.
+    @Parameter(title: "目标位置")
+    var targetOffset: Int
 
     /// How many rows the widget is currently showing.
     @Parameter(title: "每页行数")
@@ -56,16 +62,30 @@ struct ScrollTodoWidgetIntent: AppIntent {
 
     init() {}
 
-    init(direction: Int, pageSize: Int, total: Int) {
-        self.direction = direction
+    init(targetOffset: Int, pageSize: Int, total: Int) {
+        self.targetOffset = targetOffset
         self.pageSize = pageSize
         self.total = total
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        WidgetPaging.advance(direction: direction, total: total, pageSize: pageSize)
-        WidgetRefresher.reloadWidgetTimelines()
+        WidgetPaging.setOffset(
+            WidgetPaging.clamped(targetOffset, total: total, pageSize: pageSize)
+        )
+        WidgetPaging.markPageRequest()
+        // Some iOS builds do not request a fresh timeline for an intent used
+        // by a StaticConfiguration widget. Refresh only this widget kind; its
+        // provider sees the page marker above and serves the cached rows, so
+        // this stays cheap and the arrow cannot appear to do nothing.
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.todoWidgetKind)
+        // WidgetKit occasionally coalesces the reload requested during the
+        // same transaction that changed the shared offset. A short second
+        // request lands after the intent result snapshot has settled. The
+        // provider takes its cached-row fast path, so this does not reopen the
+        // database or rescan calendars.
+        try? await Task.sleep(for: .milliseconds(180))
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.todoWidgetKind)
         return .result()
     }
 }
@@ -97,15 +117,52 @@ struct TogglePlanDoneIntent: AppIntent {
         guard let uuid = UUID(uuidString: planID) else { return .result() }
         let container = testContainer ?? ModelContainerFactory.makeShared()
         let context = ModelContext(container)
-        let plans = (try? context.fetch(FetchDescriptor<PlanEntry>())) ?? []
-        guard let plan = plans.first(where: { $0.id == uuid }) else { return .result() }
+        var planDescriptor = FetchDescriptor<PlanEntry>(
+            predicate: #Predicate { $0.id == uuid }
+        )
+        planDescriptor.fetchLimit = 1
+        guard let plan = (try? context.fetch(planDescriptor))?.first else { return .result() }
 
         let day = Date(timeIntervalSince1970: dayTimestamp)
-        let completions = (try? context.fetch(FetchDescriptor<PlanCompletion>())) ?? []
+        let dayKey = PlanCompletion.dayKey(for: day)
+        let completionDescriptor = FetchDescriptor<PlanCompletion>(
+            predicate: #Predicate { $0.planID == uuid && $0.dayKey == dayKey }
+        )
+        let completions = (try? context.fetch(completionDescriptor)) ?? []
         let isDone = PlanCompletionService.isDone(plan, on: day, completions: completions)
         PlanCompletionService.setDone(!isDone, for: plan, on: day, completions: completions, in: context)
         AppGroup.markDataChanged()
-        WidgetRefresher.refreshWidgetsOnly(context: context)
+        WidgetRefresher.reloadPlanningWidgetsAfterTodoIntent()
+        return .result()
+    }
+}
+
+/// Ticks an imported calendar event off (or back on) from the todo widget.
+/// Notion completion is deliberately pushed after the local save so the
+/// widget remains responsive even while the remote service is slow.
+struct ToggleSubscribedTodoDoneIntent: AppIntent {
+    static var title: LocalizedStringResource = "切换订阅日程完成状态"
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "订阅日程 ID") var todoID: String
+
+    init() {}
+    init(todoID: String) { self.todoID = todoID }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let uuid = UUID(uuidString: todoID) else { return .result() }
+        let context = ModelContext(ModelContainerFactory.makeShared())
+        var descriptor = FetchDescriptor<SubscribedTodo>(
+            predicate: #Predicate { $0.id == uuid }
+        )
+        descriptor.fetchLimit = 1
+        guard let todo = (try? context.fetch(descriptor))?.first else { return .result() }
+        todo.setDone(!todo.done)
+        try? context.save()
+        AppGroup.markDataChanged()
+        WidgetRefresher.reloadPlanningWidgetsAfterTodoIntent()
+        NotionCalendarService.pushCompletion(for: todo, in: context)
         return .result()
     }
 }

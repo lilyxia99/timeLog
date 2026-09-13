@@ -173,7 +173,11 @@ struct BlockTrack: View {
 
         ZStack(alignment: .leading) {
             if tappableForDetail {
-                fill.onTapGesture { onTap(block.id) }
+                // Running blocks cannot be dragged, but they must still use
+                // the same delayed single-tap / immediate double-tap routing
+                // as movable blocks. Calling `onTap` directly here meant a
+                // double tap on a fresh running block could never open notes.
+                fill.onTapGesture { registerTap(on: block.id) }
             } else {
                 fill
             }

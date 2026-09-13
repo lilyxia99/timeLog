@@ -51,6 +51,27 @@ enum DeviceCalendarService {
         }
     }
 
+    /// The EventKit query has the same 240-day materialisation window as ICS
+    /// feeds. Use it automatically only when the locally mirrored calendar is
+    /// stale; Settings and the Plan screen still use `syncAll` when the user
+    /// explicitly asks for a refresh.
+    static func syncStaleSubscriptions(
+        in context: ModelContext,
+        minimumRefreshInterval: TimeInterval,
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) async {
+        let subscriptions = ((try? context.fetch(FetchDescriptor<CalendarSubscription>())) ?? [])
+            .filter { subscription in
+                guard subscription.source == "device", subscription.enabled else { return false }
+                guard let lastFetched = subscription.lastFetched else { return true }
+                return now.timeIntervalSince(lastFetched) >= minimumRefreshInterval
+            }
+        for subscription in subscriptions {
+            await sync(subscription, in: context, calendar: calendar)
+        }
+    }
+
     static func sync(
         _ subscription: CalendarSubscription,
         in context: ModelContext,
@@ -77,6 +98,9 @@ enum DeviceCalendarService {
                     start: event.startDate,
                     end: event.endDate,
                     isAllDay: event.isAllDay,
+                    recurrenceID: (event.recurrenceRules?.isEmpty == false)
+                        ? "eventkit:\(identifier):\(event.calendarItemIdentifier)"
+                        : nil,
                     location: event.location ?? "",
                     notes: event.notes ?? "",
                     url: event.url?.absoluteString ?? ""

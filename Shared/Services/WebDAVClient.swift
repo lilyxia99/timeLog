@@ -88,6 +88,9 @@ struct BackupPayload: Codable {
         var customColorHex: String?
         var startDate: Date?
         var endDate: Date?
+        var warningEnabled: Bool
+        var warningMinuteOfDay: Int
+        var warningLeadMinutes: Int
         var createdAt: Date
         var enabled: Bool
 
@@ -109,6 +112,9 @@ struct BackupPayload: Codable {
             customColorHex: String? = nil,
             startDate: Date? = nil,
             endDate: Date? = nil,
+            warningEnabled: Bool = false,
+            warningMinuteOfDay: Int = 20 * 60,
+            warningLeadMinutes: Int = 10,
             createdAt: Date,
             enabled: Bool = true
         ) {
@@ -129,6 +135,9 @@ struct BackupPayload: Codable {
             self.customColorHex = customColorHex
             self.startDate = startDate
             self.endDate = endDate
+            self.warningEnabled = warningEnabled
+            self.warningMinuteOfDay = warningMinuteOfDay
+            self.warningLeadMinutes = warningLeadMinutes
             self.createdAt = createdAt
             self.enabled = enabled
         }
@@ -158,6 +167,9 @@ struct BackupPayload: Codable {
             customColorHex = try container.decodeIfPresent(String.self, forKey: .customColorHex)
             startDate = try container.decodeIfPresent(Date.self, forKey: .startDate)
             endDate = try container.decodeIfPresent(Date.self, forKey: .endDate)
+            warningEnabled = try container.decodeIfPresent(Bool.self, forKey: .warningEnabled) ?? false
+            warningMinuteOfDay = try container.decodeIfPresent(Int.self, forKey: .warningMinuteOfDay) ?? 20 * 60
+            warningLeadMinutes = try container.decodeIfPresent(Int.self, forKey: .warningLeadMinutes) ?? 10
             createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
             enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         }

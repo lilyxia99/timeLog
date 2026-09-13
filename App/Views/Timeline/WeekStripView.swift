@@ -20,7 +20,15 @@ struct WeekStripView: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Button("‹") { selectedDay = Calendar.current.date(byAdding: .day, value: -7, to: selectedDay) ?? selectedDay }
+            // Jump to the *edge* of the adjacent week, independent of which
+            // day is selected: left always means last Sunday's view, right
+            // always means next Monday's view.
+            Button("‹") {
+                guard let monday = weekDays.first,
+                      let previousSunday = Calendar.current.date(byAdding: .day, value: -1, to: monday)
+                else { return }
+                selectedDay = previousSunday
+            }
             ForEach(weekDays, id: \.self) { day in
                 let isSelected = Calendar.current.isDate(day, inSameDayAs: selectedDay)
                 let progress = todoProgress(on: day)
@@ -65,7 +73,12 @@ struct WeekStripView: View {
                     )
                 }
             }
-            Button("›") { selectedDay = Calendar.current.date(byAdding: .day, value: 7, to: selectedDay) ?? selectedDay }
+            Button("›") {
+                guard let monday = weekDays.first,
+                      let nextMonday = Calendar.current.date(byAdding: .day, value: 7, to: monday)
+                else { return }
+                selectedDay = nextMonday
+            }
         }
     }
 

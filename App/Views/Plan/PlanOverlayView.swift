@@ -70,6 +70,16 @@ private struct MemoDropTarget: Equatable {
     let ontoExistingBlock: Bool
 }
 
+/// A long-pressed all-day or multi-day Notion event being dropped into the
+/// plan column. It deliberately uses the same snapped time range as a memo,
+/// but never merges with an existing local plan block.
+private struct SubscriptionTodoDragState {
+    let todoID: UUID
+    let text: String
+    var location: CGPoint
+    var target: MemoDropTarget?
+}
+
 /// Left half = plan track, right half = actual (timeline) track, hour labels between.
 /// Both tracks lay hours out vertically and minutes horizontally, and all 24 hours
 /// fit on screen without scrolling. Long-press-drag a block to move it, drag its
@@ -78,6 +88,7 @@ private struct MemoDropTarget: Equatable {
 /// existing one prompts to overwrite it, fill only the gaps, or cancel.
 struct PlanOverlayView: View {
     let day: Date
+    let isActive: Bool
     @Environment(\.modelContext) private var context
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query private var allEntries: [TimeEntry]
@@ -100,11 +111,16 @@ struct PlanOverlayView: View {
     @State private var selectedPlanID: UUID?
     @State private var linkingEntryID: UUID?
     @State private var linkingPlanID: UUID?
+    @State private var linkingSubscribedTodoID: UUID?
     @State private var linkConfirmation: String?
     @State private var pendingOverwrite: PendingOverwrite?
     @State private var memoMenuOpen = false
+    @State private var subscribedMenuOpen = false
     @State private var memoDrag: MemoDragState?
     @State private var memoPressStart: Date?
+    @State private var subscriptionTodoDrag: SubscriptionTodoDragState?
+    @State private var subscriptionTodoPressToken: UUID?
+    @State private var subscriptionTodoPendingLocation: CGPoint?
     @State private var linkingMemoID: UUID?
     @State private var pendingMemoAction: MemoLinkConfirm?
     @State private var popoverHeight: CGFloat = 0
@@ -115,14 +131,24 @@ struct PlanOverlayView: View {
     @Environment(\.noteEditHost) private var noteEditHost
     /// Read-only page for a subscribed event's location / link / description.
     @State private var detailSubscribedTodo: SubscribedTodo?
-    /// Visible subscribed events can be adjusted only through this lightweight
-    /// menu; their feed-owned title and time are never editable here.
-    @State private var selectedSubscribedTodoID: UUID?
 
     private let labelWidth: CGFloat = 22
     private let spaceName = "planOverlay"
     /// How long a memo row must be held before the touch becomes a drag.
     private let memoHoldToDrag: TimeInterval = 0.25
+
+    init(day: Date, isActive: Bool = true) {
+        self.day = day
+        self.isActive = isActive
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: day)
+        let lower = calendar.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart
+        let upper = calendar.date(byAdding: .day, value: 2, to: dayStart) ?? dayStart.addingTimeInterval(2 * 86_400)
+        _allEntries = Query(
+            filter: #Predicate<TimeEntry> { $0.startTs >= lower && $0.startTs < upper },
+            sort: [SortDescriptor(\.startTs)]
+        )
+    }
 
     private var isToday: Bool {
         Calendar.current.isDateInToday(day)
@@ -164,6 +190,14 @@ struct PlanOverlayView: View {
         return visible
     }
 
+    /// Keep the header progress independent from the "hide completed" display
+    /// preference. Otherwise a finished item would disappear from both sides
+    /// of the fraction and `3/3` could unexpectedly become `0/0`.
+    private var dayMemoProgress: (completed: Int, total: Int) {
+        let todos = allMemos.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+        return (todos.lazy.filter(\.done).count, todos.count)
+    }
+
     private func planBlocks() -> [GridBlock] {
         let plans = dayPlans.map { plan in
             let isDone = PlanCompletionService.isDone(
@@ -199,16 +233,30 @@ struct PlanOverlayView: View {
         // They are returned *first* so they land underneath: blocks are drawn
         // in order and the topmost one takes the touch, so an event overlapping
         // a plan block used to swallow that block's drag entirely.
-        let subscribed = timedSubscribedTodos.map { todo in
-            GridBlock(
+        // BlockTrack draws later blocks above earlier ones. Keep normal system
+        // calendar events underneath, then draw Notion last: Notion is the
+        // editable subscription type, so it must remain reachable when feeds
+        // overlap at the same time.
+        let subscribed = timedSubscribedTodos
+            .sorted { lhs, rhs in
+                let lhsNotion = isNotion(lhs)
+                let rhsNotion = isNotion(rhs)
+                if lhsNotion != rhsNotion { return !lhsNotion && rhsNotion }
+                return lhs.startMin < rhs.startMin
+            }
+            .map { todo in
+            let times = subscribedTimes(todo, on: day)
+            return GridBlock(
                 id: todo.id,
-                startMin: todo.startMin,
-                endMin: todo.endMin,
-                color: Color(hex: subscriptionColorHex(todo)),
-                name: BlockLabel.title(detail: todo.title, category: "日历"),
+                startMin: times.start,
+                endMin: times.end,
+                color: Color(hex: todo.category?.colorHex ?? subscriptionColorHex(todo)),
+                textColor: Color(hex: todo.category?.textColorHex ?? "#FFFFFF"),
+                name: BlockLabel.title(detail: todo.title, category: todo.category?.name ?? "日历"),
                 dimmed: todo.done,
                 completionMarked: todo.done,
-                draggable: mode == .viewMove && isNotion(todo)
+                draggable: mode == .viewMove && isNotion(todo),
+                highlighted: mode == .link && linkingSubscribedTodoID == todo.id
             )
         }
         return subscribed + plans
@@ -219,19 +267,58 @@ struct PlanOverlayView: View {
     /// plan column and hide everything else. They still appear in the todo list.
     private var planSubscribedTodos: [SubscribedTodo] {
         allSubscribedTodos.filter {
-            $0.showsInPlan && Calendar.current.isDate($0.date, inSameDayAs: day)
+            $0.showsInPlan && subscriptionTodo($0, covers: day)
         }
     }
 
     private var timedSubscribedTodos: [SubscribedTodo] {
-        planSubscribedTodos.filter { !$0.isAllDay }
+        planSubscribedTodos.filter { !isUntimedSubscriptionTodo($0) }
     }
 
     /// A date-only Notion property has no truthful hour to draw in the grid.
     /// Keep it visible as an all-day ribbon rather than inventing a time or
     /// covering the plan column from midnight to midnight.
     private var allDaySubscribedTodos: [SubscribedTodo] {
-        planSubscribedTodos.filter(\.isAllDay)
+        planSubscribedTodos
+            .filter(isUntimedSubscriptionTodo)
+            // Completed Notion tasks remain available in this list, but do not
+            // keep pushing unfinished all-day work below the fold.
+            .sorted { lhs, rhs in
+                if lhs.done != rhs.done { return !lhs.done }
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+    }
+
+    private var allDaySubscribedTodoProgress: (completed: Int, total: Int) {
+        (
+            allDaySubscribedTodos.lazy.filter(\.done).count,
+            allDaySubscribedTodos.count
+        )
+    }
+
+    private func subscriptionTodo(_ todo: SubscribedTodo, covers displayDay: Date) -> Bool {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: todo.date)
+        let end = calendar.startOfDay(for: todo.endDate ?? todo.date)
+        let target = calendar.startOfDay(for: displayDay)
+        return target >= start && target <= end
+    }
+
+    private func isUntimedSubscriptionTodo(_ todo: SubscribedTodo) -> Bool {
+        todo.isAllDay
+    }
+
+    /// A timed range spanning several days becomes one visible slice per day:
+    /// start-day time → midnight, full middle days, and midnight → end time.
+    private func subscribedTimes(_ todo: SubscribedTodo, on displayDay: Date) -> (start: Int, end: Int) {
+        let calendar = Calendar.current
+        let current = calendar.startOfDay(for: displayDay)
+        let start = calendar.startOfDay(for: todo.date)
+        let end = calendar.startOfDay(for: todo.endDate ?? todo.date)
+        guard start != end else { return (todo.startMin, todo.endMin) }
+        if current == start { return (todo.startMin, 24 * 60) }
+        if current == end { return (0, max(1, todo.endMin)) }
+        return (0, 24 * 60)
     }
 
     private static let subscribedColorHex = "#5B7FBF"
@@ -329,8 +416,8 @@ struct PlanOverlayView: View {
             selectedPlanID = nil
             clearLinkSelection()
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { tick in
-            if isToday { nowTick = tick }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { tick in
+            if isActive && isToday { nowTick = tick }
         }
         .confirmationDialog(
             "关联待办到时间块",
@@ -398,44 +485,6 @@ struct PlanOverlayView: View {
                 }
             )
         }
-        // Must be a sibling of the overwrite sheet, not nested inside its
-        // content: attached there it could only ever present while the
-        // confirmation dialog was already on screen, so tapping an actual
-        // block set selectedEntryID and nothing appeared.
-        .confirmationDialog(
-            "订阅日历事件",
-            isPresented: Binding(
-                get: { selectedSubscribedTodoID != nil },
-                set: { if !$0 { selectedSubscribedTodoID = nil } }
-            )
-        ) {
-            if let id = selectedSubscribedTodoID,
-               let todo = allSubscribedTodos.first(where: { $0.id == id }) {
-                Button(todo.showsInPlan ? "从计划与变化隐藏" : "显示在计划与变化") {
-                    todo.showsInPlan.toggle()
-                    WidgetRefresher.saveAndSyncWidgets(context)
-                    AppGroup.markDataChanged()
-                    selectedSubscribedTodoID = nil
-                }
-                Button(todo.done ? "标记为未完成" : "标记为完成") {
-                    todo.setDone(!todo.done)
-                    WidgetRefresher.saveAndSyncWidgets(context)
-                    AppGroup.markDataChanged()
-                    NotionCalendarService.pushCompletion(for: todo, in: context)
-                    selectedSubscribedTodoID = nil
-                }
-                Button("查看详情") {
-                    selectedSubscribedTodoID = nil
-                    detailSubscribedTodo = todo
-                }
-                Button("取消", role: .cancel) { selectedSubscribedTodoID = nil }
-            }
-        } message: {
-            if let id = selectedSubscribedTodoID,
-               let todo = allSubscribedTodos.first(where: { $0.id == id }) {
-                Text(todo.title)
-            }
-        }
         .sheet(item: $detailSubscribedTodo) { todo in
             SubscribedTodoDetailView(todo: todo)
         }
@@ -450,7 +499,7 @@ struct PlanOverlayView: View {
             if let entry = allEntries.first(where: { $0.id == selectedEntryID }) {
                 // Scrollable: a long note used to push the rest of the card
                 // past the bottom of a half sheet with no way to reach it.
-                ScrollView {
+                ScrollView(.vertical) {
                     NoteEditHost {
                         EntryEditorCard(entry: entry) {
                             selectedEntryID = nil
@@ -548,8 +597,10 @@ struct PlanOverlayView: View {
                             WidgetRefresher.saveAndSyncWidgets(context)
                             AppGroup.markDataChanged()
                             NotionCalendarService.pushCompletion(for: todo, in: context)
+                        } else if mode == .link {
+                            selectSubscribedTodoForCategory(id)
                         } else {
-                            selectedSubscribedTodoID = id
+                            detailSubscribedTodo = todo
                         }
                         selectedPlanID = nil
                         return
@@ -587,6 +638,10 @@ struct PlanOverlayView: View {
                         todo.dayKey = PlanCompletion.dayKey(for: dayStart)
                         todo.startMin = startMin
                         todo.endMin = endMin
+                        // A block dragged on a single day's grid is no longer
+                        // a range. Without clearing this, a former multi-day
+                        // all-day task keeps rendering in its old later days.
+                        todo.endDate = dayStart
                         todo.isAllDay = false
                         try? context.save()
                         WidgetRefresher.saveAndSyncWidgets(context)
@@ -634,12 +689,6 @@ struct PlanOverlayView: View {
                     )
                 }
             )
-
-            if !allDaySubscribedTodos.isEmpty {
-                allDaySubscriptionRibbon(trackWidth: trackWidth)
-                    .offset(x: 2, y: 2)
-                    .zIndex(12)
-            }
 
             BlockTrack(
                 blocks: actualBlocks(),
@@ -727,48 +776,14 @@ struct PlanOverlayView: View {
 
             memoDragOverlay(trackWidth: trackWidth, hourHeight: hourHeight)
 
+            subscriptionTodoDragOverlay(trackWidth: trackWidth, hourHeight: hourHeight)
+
         }
         .frame(height: hourHeight * 24 + 12)
         .coordinateSpace(name: spaceName)
         // Record mode draws a new block by dragging down a track. Simultaneous
         // so the blocks' own taps still get through.
         .simultaneousGesture(recordSelectionGesture(trackWidth: trackWidth, hourHeight: hourHeight))
-    }
-
-    private func allDaySubscriptionRibbon(trackWidth: CGFloat) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(allDaySubscribedTodos) { todo in
-                    Button {
-                        selection = nil
-                        if mode == .complete {
-                            todo.setDone(!todo.done)
-                            WidgetRefresher.saveAndSyncWidgets(context)
-                            AppGroup.markDataChanged()
-                            NotionCalendarService.pushCompletion(for: todo, in: context)
-                        } else {
-                            selectedSubscribedTodoID = todo.id
-                        }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text("全天")
-                                .font(.system(size: 7, weight: .bold))
-                            Text(todo.title)
-                                .font(.system(size: 8, weight: .semibold))
-                                .lineLimit(1)
-                            if todo.done { Image(systemName: "checkmark").font(.system(size: 7, weight: .bold)) }
-                        }
-                        .padding(.horizontal, 5)
-                        .frame(height: 18)
-                        .background(Color(hex: subscriptionColorHex(todo)).opacity(todo.done ? 0.35 : 0.88), in: Capsule())
-                        .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 2)
-        }
-        .frame(width: max(0, trackWidth - 4), height: 20, alignment: .leading)
     }
 
     private func planPopover(_ plan: PlanEntry, trackWidth: CGFloat, hourHeight: CGFloat) -> some View {
@@ -819,20 +834,62 @@ struct PlanOverlayView: View {
     private func clearLinkSelection() {
         linkingPlanID = nil
         linkingEntryID = nil
+        linkingSubscribedTodoID = nil
         linkConfirmation = nil
     }
 
     private func selectPlanForLink(_ id: UUID) {
+        linkingSubscribedTodoID = nil
         linkingPlanID = id
         linkConfirmation = nil
         completeLinkIfPossible()
     }
 
     private func selectEntryForLink(_ id: UUID) {
+        // A subscribed event can be paired with an actual time block too. Its
+        // source description is useful context for the record, but stays local
+        // and is never written back to the calendar.
+        if let todoID = linkingSubscribedTodoID,
+           let todo = allSubscribedTodos.first(where: { $0.id == todoID }),
+           let entry = dayEntries.first(where: { $0.id == id }) {
+            linkSubscribedTodo(todo, to: entry)
+            return
+        }
+        linkingSubscribedTodoID = nil
         linkingEntryID = id
         linkConfirmation = nil
         completeLinkIfPossible()
         linkMemoIfPossible()
+    }
+
+    private func selectSubscribedTodoForCategory(_ id: UUID) {
+        if let entryID = linkingEntryID,
+           let entry = dayEntries.first(where: { $0.id == entryID }),
+           let todo = allSubscribedTodos.first(where: { $0.id == id }) {
+            linkSubscribedTodo(todo, to: entry)
+            return
+        }
+        linkingPlanID = nil
+        linkingEntryID = nil
+        linkingMemoID = nil
+        linkingSubscribedTodoID = id
+        linkConfirmation = nil
+    }
+
+    private func linkSubscribedTodo(_ todo: SubscribedTodo, to entry: TimeEntry) {
+        entry.linkedSubscribedTodoUID = todo.uid
+        let sourceNotes = todo.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !sourceNotes.isEmpty && !entry.notes.contains(sourceNotes) {
+            let existing = entry.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            entry.notes = existing.isEmpty ? sourceNotes : "\(existing)\n\n\(sourceNotes)"
+        }
+        try? context.save()
+        NotionCalendarService.syncActualDuration(for: entry, in: context)
+        WidgetRefresher.refreshAll(context: context)
+        clearLinkSelection()
+        linkConfirmation = sourceNotes.isEmpty
+            ? "已关联订阅事件"
+            : "已关联订阅事件，备注已追加到实际记录"
     }
 
     private func completeLinkIfPossible() {
@@ -860,6 +917,8 @@ struct PlanOverlayView: View {
             text = "已选实际，请点击一个计划时间块"
         } else if linkingMemoID != nil {
             text = "已选待办，请点击一个实际时间块"
+        } else if linkingSubscribedTodoID != nil {
+            text = "已选订阅日历事件，请点击一个分类"
         } else {
             text = "依次点击一个计划和一个实际时间块"
         }
@@ -880,42 +939,112 @@ struct PlanOverlayView: View {
 
     private func floatingMemoMenu(trackWidth: CGFloat, hourHeight: CGFloat) -> some View {
         let memos = dayMemos
+        let memoProgress = dayMemoProgress
+        let subscribedProgress = allDaySubscribedTodoProgress
         return VStack(alignment: .leading, spacing: 4) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.15)) { memoMenuOpen.toggle() }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "note.text")
-                    Text("待办 \(memos.count)")
-                    Image(systemName: memoMenuOpen ? "chevron.up" : "chevron.down")
+            HStack(spacing: 5) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.15)) { memoMenuOpen.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "note.text")
+                        Text("待办 \(memoProgress.completed)/\(memoProgress.total)")
+                        Image(systemName: memoMenuOpen ? "chevron.up" : "chevron.down")
+                    }
+                    .font(.system(size: 10, weight: .semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .foregroundStyle(.white)
+                    .background(Color.black.opacity(0.7), in: Capsule())
                 }
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .foregroundStyle(.white)
-                .background(Color.black.opacity(0.7), in: Capsule())
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
 
-            if memoMenuOpen {
+                if !allDaySubscribedTodos.isEmpty {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { subscribedMenuOpen.toggle() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "calendar")
+                            Text("全天 \(subscribedProgress.completed)/\(subscribedProgress.total)")
+                            Image(systemName: subscribedMenuOpen ? "chevron.up" : "chevron.down")
+                        }
+                        .font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .foregroundStyle(.white)
+                        .background(Color.black.opacity(0.7), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if memoMenuOpen || subscribedMenuOpen {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(memos) { memo in
-                            memoMenuItem(memo, trackWidth: trackWidth, hourHeight: hourHeight)
+                        if memoMenuOpen {
+                            ForEach(memos) { memo in
+                                memoMenuItem(memo, trackWidth: trackWidth, hourHeight: hourHeight)
+                            }
+                        }
+                        if subscribedMenuOpen {
+                            ForEach(allDaySubscribedTodos) { todo in
+                                subscriptionTodoMenuItem(todo, trackWidth: trackWidth, hourHeight: hourHeight)
+                            }
                         }
                     }
                     .padding(6)
                 }
-                .frame(width: trackWidth - 4, height: min(CGFloat(memos.count) * 40 + 12, hourHeight * 9))
+                .scrollIndicators(.visible)
+                .frame(width: trackWidth - 4, height: min(CGFloat((memoMenuOpen ? memos.count : 0) + (subscribedMenuOpen ? allDaySubscribedTodos.count : 0)) * 40 + 12, hourHeight * 9))
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                 // A long press has already claimed the touch; letting the
                 // scroll view also react would fight the drag.
-                .scrollDisabled(memoDrag != nil)
+                .scrollDisabled(memoDrag != nil || subscriptionTodoDrag != nil)
             }
         }
         .frame(width: trackWidth, alignment: .topLeading)
         .padding(.top, 14)
         .padding(.leading, 2)
+    }
+
+    private func subscriptionTodoMenuItem(_ todo: SubscribedTodo, trackWidth: CGFloat, hourHeight: CGFloat) -> some View {
+        let color = Color(hex: todo.category?.colorHex ?? subscriptionColorHex(todo))
+        let isDragging = subscriptionTodoDrag?.todoID == todo.id
+        return HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 8))
+                .foregroundStyle(isDragging ? Color.white : Color.secondary)
+                .frame(width: 22, height: 28)
+                .background(isDragging ? color : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+                // Keep the hold-to-drag recognizer on the handle only.  When
+                // it lived on the whole row it took part in every vertical
+                // swipe and the nested ScrollView could never reliably win.
+                .gesture(subscriptionTodoDragGesture(todo, trackWidth: trackWidth, hourHeight: hourHeight))
+            Image(systemName: todo.isAllDay ? "sun.max" : "arrow.left.and.right")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(color)
+            Text(todo.title.isEmpty ? "（无标题）" : todo.title)
+                .font(.system(size: 10))
+                .lineLimit(2)
+                .strikethrough(todo.done)
+                .foregroundStyle(todo.done ? .secondary : .primary)
+            Spacer(minLength: 0)
+            if todo.done { Image(systemName: "checkmark.circle.fill").foregroundStyle(color) }
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(isDragging || linkingSubscribedTodoID == todo.id ? color : .clear, lineWidth: isDragging ? 2.5 : 1.5)
+        )
+        .opacity(isDragging ? 0.35 : 1)
+        .scaleEffect(isDragging ? 0.97 : 1)
+        .contentShape(Rectangle())
+        .frame(height: 32)
+        .onTapGesture { handleSubscriptionTodoTap(todo) }
     }
 
     private func memoMenuItem(_ memo: Memo, trackWidth: CGFloat, hourHeight: CGFloat) -> some View {
@@ -977,6 +1106,93 @@ struct PlanOverlayView: View {
                     handleMemoTap(memo)
                 }
             }
+    }
+
+    /// The handle owns this zero-distance drag, while the rest of the row stays
+    /// completely free for scrolling.  Once it has been held for one second in
+    /// view/move mode, the same finger movement becomes a timeline drop.
+    private func subscriptionTodoDragGesture(_ todo: SubscribedTodo, trackWidth: CGFloat, hourHeight: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(spaceName))
+            .onChanged { value in
+                guard mode == .viewMove else { return }
+                subscriptionTodoPendingLocation = value.location
+                if subscriptionTodoPressToken == nil {
+                    let token = UUID()
+                    subscriptionTodoPressToken = token
+                    // DragGesture does not emit another change while the
+                    // finger is stationary. Arm with a real timer so the
+                    // haptic and lifted-card state happen at exactly one
+                    // second, before the user starts moving.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        guard subscriptionTodoPressToken == token,
+                              mode == .viewMove,
+                              subscriptionTodoDrag == nil else { return }
+                        let location = subscriptionTodoPendingLocation ?? value.location
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            subscriptionTodoDrag = SubscriptionTodoDragState(
+                                todoID: todo.id,
+                                text: todo.title,
+                                location: location
+                            )
+                        }
+                    }
+                    return
+                }
+                guard subscriptionTodoDrag?.todoID == todo.id else { return }
+                subscriptionTodoDrag?.location = value.location
+                subscriptionTodoDrag?.target = subscriptionDropTarget(at: value.location, trackWidth: trackWidth, hourHeight: hourHeight)
+            }
+            .onEnded { _ in
+                defer {
+                    subscriptionTodoDrag = nil
+                    subscriptionTodoPressToken = nil
+                    subscriptionTodoPendingLocation = nil
+                }
+                guard mode == .viewMove else { return }
+                if let drag = subscriptionTodoDrag, drag.todoID == todo.id {
+                    if let target = drag.target { commitSubscriptionTodoDrop(todo, to: target) }
+                }
+            }
+    }
+
+    private func handleSubscriptionTodoTap(_ todo: SubscribedTodo) {
+        guard subscriptionTodoDrag == nil else { return }
+        if mode == .complete {
+            todo.setDone(!todo.done)
+            WidgetRefresher.saveAndSyncWidgets(context)
+            AppGroup.markDataChanged()
+            NotionCalendarService.pushCompletion(for: todo, in: context)
+        } else if mode == .link {
+            selectSubscribedTodoForCategory(todo.id)
+        } else {
+            detailSubscribedTodo = todo
+        }
+    }
+
+    private func subscriptionDropTarget(at point: CGPoint, trackWidth: CGFloat, hourHeight: CGFloat) -> MemoDropTarget? {
+        guard point.y >= 0, point.y <= hourHeight * 24, point.x >= 0, point.x <= trackWidth else { return nil }
+        let (_, minute) = hit(at: point, trackWidth: trackWidth, hourHeight: hourHeight)
+        let snapped = GranularitySnapping.snap(minute: minute, granularity: granularity)
+        let range = MemoPlanConversion.range(startMin: snapped, granularity: granularity)
+        return MemoDropTarget(isPlanSide: true, startMin: range.start, endMin: range.end, ontoExistingBlock: false)
+    }
+
+    private func commitSubscriptionTodoDrop(_ todo: SubscribedTodo, to target: MemoDropTarget) {
+        guard isNotion(todo) else { return }
+        let dayStart = Calendar.current.startOfDay(for: day)
+        todo.date = dayStart
+        todo.dayKey = PlanCompletion.dayKey(for: dayStart)
+        todo.startMin = target.startMin
+        todo.endMin = target.endMin
+        // Converting an all-day / multi-day row to a concrete slot means this
+        // is now one timed task on this one day, not a timed start plus the
+        // previous all-day range.
+        todo.endDate = dayStart
+        todo.isAllDay = false
+        try? context.save()
+        WidgetRefresher.saveAndSyncWidgets(context)
+        NotionCalendarService.pushDate(for: todo, in: context)
     }
 
     /// Resolves where a dragged memo would land, or nil when the finger is
@@ -1069,6 +1285,33 @@ struct PlanOverlayView: View {
             }
             .allowsHitTesting(false)
             .zIndex(60)
+        }
+    }
+
+    @ViewBuilder
+    private func subscriptionTodoDragOverlay(trackWidth: CGFloat, hourHeight: CGFloat) -> some View {
+        if let drag = subscriptionTodoDrag {
+            ZStack(alignment: .topLeading) {
+                if let target = drag.target {
+                    ForEach(Array(minutesToSegments(startMin: target.startMin, endMin: target.endMin).enumerated()), id: \.offset) { _, seg in
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(Color.accentColor.opacity(0.22))
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.accentColor, lineWidth: 2))
+                            .frame(width: max(3, seg.widthFrac * trackWidth), height: max(4, hourHeight - 2))
+                            .offset(x: seg.leftFrac * trackWidth, y: CGFloat(seg.hour) * hourHeight + 1)
+                    }
+                }
+                Text(drag.text)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .foregroundStyle(.white)
+                    .background(Color.accentColor, in: Capsule())
+                    .fixedSize()
+                    .offset(x: drag.location.x + 10, y: drag.location.y - 30)
+            }
+            .allowsHitTesting(false)
+            .zIndex(61)
         }
     }
 
@@ -1229,6 +1472,11 @@ struct PlanOverlayView: View {
     private func selectGesture(trackWidth: CGFloat, hourHeight: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                // The floating all-day / todo lists have their own vertical
+                // ScrollView.  This grid-wide gesture used to run alongside
+                // that scroll, turn the swipe into a time-range selection,
+                // and make a long list appear stuck after its first few rows.
+                guard !memoMenuOpen && !subscribedMenuOpen else { return }
                 guard mode != .complete, mode != .link else { return }
                 if dragAnchor == nil {
                     let start = hit(at: value.startLocation, trackWidth: trackWidth, hourHeight: hourHeight)
@@ -1260,6 +1508,10 @@ struct PlanOverlayView: View {
                 selection = (anchor.side, s, e == s ? min(1440, s + granularity) : e)
             }
             .onEnded { _ in
+                guard !memoMenuOpen && !subscribedMenuOpen else {
+                    dragAnchor = nil
+                    return
+                }
                 dragAnchor = nil
                 if mode == .complete || mode == .link { selection = nil }
             }
@@ -1271,6 +1523,11 @@ struct PlanOverlayView: View {
     private func recordSelectionGesture(trackWidth: CGFloat, hourHeight: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8)
             .onChanged { value in
+                // A menu swipe must never also create a record-mode range.
+                // The menu is visually above the grid, but this gesture is
+                // deliberately simultaneous so it otherwise still receives
+                // the same touch stream.
+                guard !memoMenuOpen && !subscribedMenuOpen else { return }
                 guard mode == .record else { return }
                 if dragAnchor == nil {
                     let start = hit(at: value.startLocation, trackWidth: trackWidth, hourHeight: hourHeight)
@@ -1293,6 +1550,10 @@ struct PlanOverlayView: View {
                 selection = (anchor.side, start, end == start ? min(1440, start + granularity) : end)
             }
             .onEnded { _ in
+                guard !memoMenuOpen && !subscribedMenuOpen else {
+                    dragAnchor = nil
+                    return
+                }
                 if mode == .record { dragAnchor = nil }
             }
     }
@@ -1346,6 +1607,9 @@ struct PlanOverlayView: View {
     }
 
     private func assignSelection(to category: Category) {
+        if mode == .link, assignCategoryToLinkedItem(category) {
+            return
+        }
         guard let sel = selection else {
             switchCurrentTracking(to: category)
             return
@@ -1430,12 +1694,52 @@ struct PlanOverlayView: View {
         }
     }
 
+    /// A category click in 🔗 mode assigns the category to the selected item.
+    /// For subscription rows this only changes local SwiftData, never Notion.
+    private func assignCategoryToLinkedItem(_ category: Category) -> Bool {
+        if let id = linkingPlanID, let plan = dayPlans.first(where: { $0.id == id }) {
+            plan.category = category
+            try? context.save()
+            clearLinkSelection()
+            linkConfirmation = "已将计划设为「\(category.name)」"
+            return true
+        }
+        if let id = linkingEntryID, let entry = dayEntries.first(where: { $0.id == id }) {
+            entry.category = category
+            try? context.save()
+            WidgetRefresher.refreshAll(context: context)
+            clearLinkSelection()
+            linkConfirmation = "已将实际记录设为「\(category.name)」"
+            return true
+        }
+        if let id = linkingSubscribedTodoID, let todo = allSubscribedTodos.first(where: { $0.id == id }) {
+            SubscribedTodoCategoryService.assign(category, to: todo, all: allSubscribedTodos)
+            try? context.save()
+            WidgetRefresher.refreshAll(context: context)
+            clearLinkSelection()
+            linkConfirmation = todo.recurrenceID.isEmpty
+                ? "已将订阅事件设为「\(category.name)」"
+                : "已将整个重复系列设为「\(category.name)」"
+            return true
+        }
+        return false
+    }
+
     private func switchCurrentTracking(to category: Category) {
         let now = Date.now
-        TrackingService.start(category: category, in: context, now: now)
+        TrackingService.start(
+            category: category,
+            in: context,
+            now: now,
+            onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+        )
         AppGroup.markDataChanged()
         Task { @MainActor in
-            await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context, now: now)
+            await WidgetRefresher.refreshAllAwaitingActivityUpdate(
+                context: context,
+                now: now,
+                forceGoalReminders: true
+            )
         }
     }
 
@@ -1448,8 +1752,6 @@ struct PlanOverlayView: View {
         let y = CGFloat(hour) * hourHeight
         let x = frac * trackWidth
         let actualX = trackWidth + labelWidth + x
-        let timeStr = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
-
         return ZStack(alignment: .topLeading) {
             // Plan track line
             Rectangle()
@@ -1477,13 +1779,26 @@ struct PlanOverlayView: View {
                 .frame(width: labelWidth, height: 1)
                 .offset(x: trackWidth, y: y)
             // Time label
-            Text(timeStr)
-                .font(.system(size: 7, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 3)
-                .padding(.vertical, 1)
-                .background(Color.red, in: Capsule())
-                .offset(x: trackWidth, y: y + 2)
+            Group {
+                if isActive {
+                    SwiftUI.TimelineView(.periodic(from: date, by: 1)) { timeline in
+                        Text(timeline.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
+                            .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 3)
+                            .padding(.vertical, 1)
+                            .background(Color.red, in: Capsule())
+                    }
+                } else {
+                    Text(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                        .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 1)
+                        .background(Color.red, in: Capsule())
+                }
+            }
+            .offset(x: trackWidth, y: y + 2)
         }
     }
 }

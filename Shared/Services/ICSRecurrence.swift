@@ -23,6 +23,10 @@ struct ICSRecurrenceRule: Equatable {
     var until: Date?
     var byDay: [Day] = []
     var byMonthDay: [Int] = []
+    /// RFC 5545 positions applied after the month's candidate days are built.
+    /// Apple Calendar commonly exports “the Nth weekday” as
+    /// `BYDAY=MO;BYSETPOS=N` instead of the compact `NMO` form.
+    var bySetPositions: [Int] = []
 }
 
 /// Expands recurring events into their individual occurrences.
@@ -65,6 +69,9 @@ enum ICSRecurrence {
         }
         if let byMonthDay = parts["BYMONTHDAY"] {
             rule.byMonthDay = byMonthDay.split(separator: ",").compactMap { Int($0) }
+        }
+        if let bySetPos = parts["BYSETPOS"] {
+            rule.bySetPositions = bySetPos.split(separator: ",").compactMap { Int($0) }
         }
         return rule
     }
@@ -167,17 +174,22 @@ enum ICSRecurrence {
                 .compactMap { applyTime(of: event.start, to: $0, calendar: calendar) }
 
         case .monthly:
+            var days: [Date]
             if !rule.byMonthDay.isEmpty {
-                return rule.byMonthDay
+                days = rule.byMonthDay
                     .compactMap { dayOfMonth(rule: $0, in: periodStart, calendar: calendar) }
-                    .compactMap { applyTime(of: event.start, to: $0, calendar: calendar) }
+            } else if !rule.byDay.isEmpty {
+                days = rule.byDay.flatMap { day in
+                    if day.ordinal != nil {
+                        return nthWeekday(day, in: periodStart, calendar: calendar).map { [$0] } ?? []
+                    }
+                    return weekdays(day.weekday, in: periodStart, calendar: calendar)
+                }
+            } else {
+                days = [periodStart]
             }
-            if !rule.byDay.isEmpty {
-                return rule.byDay
-                    .compactMap { nthWeekday($0, in: periodStart, calendar: calendar) }
-                    .compactMap { applyTime(of: event.start, to: $0, calendar: calendar) }
-            }
-            return [periodStart]
+            let positioned = selectPositions(rule.bySetPositions, from: days, calendar: calendar)
+            return positioned.compactMap { applyTime(of: event.start, to: $0, calendar: calendar) }
 
         case .yearly:
             return [periodStart]
@@ -239,5 +251,30 @@ enum ICSRecurrence {
         }
         let fromEnd = matches.count + ordinal
         return fromEnd >= 0 && fromEnd < matches.count ? matches[fromEnd] : nil
+    }
+
+    private static func weekdays(_ weekday: Int, in month: Date, calendar: Calendar) -> [Date] {
+        guard let range = calendar.range(of: .day, in: .month, for: month) else { return [] }
+        var parts = calendar.dateComponents([.year, .month], from: month)
+        return range.compactMap { dayNumber in
+            parts.day = dayNumber
+            guard let date = calendar.date(from: parts), calendar.component(.weekday, from: date) == weekday else {
+                return nil
+            }
+            return date
+        }
+    }
+
+    private static func selectPositions(
+        _ positions: [Int], from unsortedDays: [Date], calendar: Calendar
+    ) -> [Date] {
+        let days = Array(Set(unsortedDays.map { calendar.startOfDay(for: $0) })).sorted()
+        guard !positions.isEmpty else { return days }
+        var selected: [Date] = []
+        for position in positions where position != 0 {
+            let index = position > 0 ? position - 1 : days.count + position
+            if days.indices.contains(index) { selected.append(days[index]) }
+        }
+        return Array(Set(selected)).sorted()
     }
 }

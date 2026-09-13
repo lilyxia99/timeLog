@@ -67,6 +67,9 @@ struct UpdateDailySummaryIntent: AppIntent {
 /// Reads a summary back, so a Shortcut can show it or build on it.
 struct ReadDailySummaryIntent: AppIntent {
     static var title: LocalizedStringResource = "读取今日总结"
+    /// This remains available to saved shortcuts, but is not offered as a new
+    /// action because the refresh control is more useful in the limited list.
+    static var isDiscoverable: Bool = false
     static var description = IntentDescription("返回今天的早上总结或夜间总结的内容。")
     static var openAppWhenRun: Bool = false
 

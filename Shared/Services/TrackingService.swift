@@ -19,18 +19,34 @@ enum TrackingService {
     }
 
     @discardableResult
-    static func start(category: Category, in context: ModelContext, now: Date = .now) -> TimeEntry {
-        for running in runningEntries(in: context) {
+    static func start(
+        category: Category,
+        in context: ModelContext,
+        now: Date = .now,
+        onPreviousEntryEnded: (() -> Void)? = nil
+    ) -> TimeEntry {
+        let running = runningEntries(in: context)
+        for running in running {
             running.endTs = now
         }
         let entry = TimeEntry(category: category, startTs: now, endTs: nil, notes: "")
         context.insert(entry)
         try? context.save()
+        AppGroup.markDataChanged()
+        Task { @MainActor in
+            running.forEach { NotionCalendarService.syncActualDuration(for: $0, in: context) }
+        }
+        if !running.isEmpty { onPreviousEntryEnded?() }
         return entry
     }
 
     @discardableResult
-    static func startContinuingPrevious(category: Category, in context: ModelContext, now: Date = .now) -> TimeEntry {
+    static func startContinuingPrevious(
+        category: Category,
+        in context: ModelContext,
+        now: Date = .now,
+        onPreviousEntryEnded: (() -> Void)? = nil
+    ) -> TimeEntry {
         let running = runningEntries(in: context)
         if !running.isEmpty {
             for entry in running {
@@ -39,6 +55,11 @@ enum TrackingService {
             let entry = TimeEntry(category: category, startTs: now, endTs: nil, notes: "")
             context.insert(entry)
             try? context.save()
+            AppGroup.markDataChanged()
+            Task { @MainActor in
+                running.forEach { NotionCalendarService.syncActualDuration(for: $0, in: context) }
+            }
+            onPreviousEntryEnded?()
             return entry
         }
 
@@ -46,16 +67,23 @@ enum TrackingService {
         let entry = TimeEntry(category: category, startTs: min(start, now), endTs: nil, notes: "")
         context.insert(entry)
         try? context.save()
+        AppGroup.markDataChanged()
         return entry
     }
 
-    static func stop(in context: ModelContext, now: Date = .now) {
+    @discardableResult
+    static func stop(in context: ModelContext, now: Date = .now) -> Bool {
         let running = runningEntries(in: context)
-        guard !running.isEmpty else { return }
+        guard !running.isEmpty else { return false }
         for entry in running {
             entry.endTs = now
         }
         try? context.save()
+        AppGroup.markDataChanged()
+        Task { @MainActor in
+            running.forEach { NotionCalendarService.syncActualDuration(for: $0, in: context) }
+        }
+        return true
     }
 
     static func latestClosedEntry(in context: ModelContext, before now: Date = .now) -> TimeEntry? {

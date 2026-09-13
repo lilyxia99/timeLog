@@ -14,22 +14,24 @@ struct TimeLogWidgetView: View {
     }
 
     private var gridColumnCount: Int {
-        buttonSize == .small ? 4 : 3
+        // Four columns lets the medium widget show eight categories in two
+        // compact rows, while long names still shrink rather than truncate.
+        4
     }
 
     private var buttonHeight: CGFloat {
         switch buttonSize {
-        case .small: return 22
-        case .medium: return 27
-        case .large: return 32
+        case .small: return 21
+        case .medium: return 23
+        case .large: return 27
         }
     }
 
     private var buttonFont: Font {
         switch buttonSize {
-        case .small: return .caption2
-        case .medium: return .caption
-        case .large: return .footnote.weight(.semibold)
+        case .small: return .system(size: 9)
+        case .medium: return .system(size: 10)
+        case .large: return .system(size: 11, weight: .semibold)
         }
     }
 
@@ -123,8 +125,8 @@ struct TimeLogWidgetView: View {
                                     Text(category.name)
                                         .font(buttonFont)
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.7)
-                                        .padding(.horizontal, 3)
+                            .minimumScaleFactor(0.55)
+                            .padding(.horizontal, 1)
                                         .frame(maxWidth: .infinity, minHeight: buttonHeight, maxHeight: buttonHeight)
                                         .background(Color(hex: category.colorHex))
                                         .foregroundStyle(.white)
@@ -141,7 +143,8 @@ struct TimeLogWidgetView: View {
                 }
             }
         }
-        .padding()
+        .padding(.vertical, 10)
+        .padding(.horizontal, 8)
     }
 
     private func makeIntent(for category: (id: UUID, name: String, colorHex: String)) -> StartCategoryIntent {
@@ -155,7 +158,7 @@ private struct LargePlanActualWidgetView: View {
     let entry: TimeLogWidgetEntry
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             HStack(spacing: 6) {
                 Text("计划与变化")
                     .font(.headline)
@@ -163,26 +166,31 @@ private struct LargePlanActualWidgetView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                if let title = entry.nextPlanTitle, let start = entry.nextPlanStart {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(Color(hex: entry.nextPlanColorHex ?? "#8B8F97"))
-                            .frame(width: 6, height: 6)
-                        Text("下一项")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        Text(title)
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                        Text(start, format: .dateTime.hour().minute())
-                            .font(.caption.monospacedDigit())
-                    }
-                    .frame(maxWidth: 185, alignment: .trailing)
-                } else {
-                    Text("没有下一项待办")
+            }
+
+            if let title = entry.nextPlanTitle, let start = entry.nextPlanStart {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Color(hex: entry.nextPlanColorHex ?? "#8B8F97"))
+                        .frame(width: 6, height: 6)
+                    Text("下一项")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    Text(start, format: .dateTime.hour().minute())
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Text(title)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("没有下一项待办")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             HStack(spacing: 4) {
@@ -199,23 +207,26 @@ private struct LargePlanActualWidgetView: View {
             GeometryReader { geometry in
                 let hourHeight = max(1, geometry.size.height / 24)
                 let columnWidth = max(1, (geometry.size.width - 35) / 2)
-                HStack(spacing: 4) {
-                    timelineColumn(
-                        blocks: entry.planBlocks,
-                        width: columnWidth,
-                        hourHeight: hourHeight
-                    )
-                    hourLabels(hourHeight: hourHeight)
-                        .frame(width: 27)
-                    timelineColumn(
-                        blocks: entry.actualBlocks,
-                        width: columnWidth,
-                        hourHeight: hourHeight
-                    )
+                ZStack(alignment: .topLeading) {
+                    HStack(spacing: 4) {
+                        timelineColumn(
+                            blocks: entry.planBlocks,
+                            width: columnWidth,
+                            hourHeight: hourHeight
+                        )
+                        hourLabels(hourHeight: hourHeight)
+                            .frame(width: 27)
+                        timelineColumn(
+                            blocks: entry.actualBlocks,
+                            width: columnWidth,
+                            hourHeight: hourHeight
+                        )
+                    }
+                    currentTimeRuler(columnWidth: columnWidth, hourHeight: hourHeight)
                 }
             }
         }
-        .padding()
+        .padding(7)
     }
 
     private func timelineColumn(
@@ -266,6 +277,42 @@ private struct LargePlanActualWidgetView: View {
             alignment: .topLeading
         )
         .clipped()
+    }
+
+    /// The large widget receives prebuilt hourly entries for this marker. Its
+    /// plan data remains unchanged until a user action explicitly refreshes it.
+    private func currentTimeRuler(columnWidth: CGFloat, hourHeight: CGFloat) -> some View {
+        let calendar = Calendar.current
+        let minute = calendar.component(.hour, from: entry.date) * 60
+            + calendar.component(.minute, from: entry.date)
+        let hour = min(23, max(0, minute / 60))
+        let minutePosition = CGFloat(minute % 60) / 60
+        let y = CGFloat(hour) * hourHeight + 0.5
+        let planX = columnWidth * minutePosition
+        let actualX = columnWidth + 35 + columnWidth * minutePosition
+
+        return ZStack(alignment: .topLeading) {
+            currentTimeMarker(x: planX, y: y, hourHeight: hourHeight)
+            currentTimeMarker(x: actualX, y: y, hourHeight: hourHeight)
+        }
+        .frame(
+            width: columnWidth * 2 + 35,
+            height: hourHeight * 24,
+            alignment: .topLeading
+        )
+        .accessibilityLabel("当前时间")
+    }
+
+    private func currentTimeMarker(x: CGFloat, y: CGFloat, hourHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(.red)
+                .frame(width: 5, height: 3)
+            Rectangle()
+                .fill(.red)
+                .frame(width: 1.5, height: max(1, hourHeight - 3))
+        }
+        .offset(x: x - 2.5, y: y)
     }
 
     private func hourLabels(hourHeight: CGFloat) -> some View {

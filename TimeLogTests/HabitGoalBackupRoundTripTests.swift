@@ -37,7 +37,10 @@ final class HabitGoalBackupRoundTripTests: XCTestCase {
             completionPeriod: .week,
             completionEveryN: 2,
             additionalCategoryIDs: [extraA.id, extraB.id],
-            customColorHex: "#123456"
+            customColorHex: "#123456",
+            warningEnabled: true,
+            warningMinuteOfDay: 19 * 60 + 30,
+            warningLeadMinutes: 12
         )
         context.insert(goal)
         try context.save()
@@ -76,6 +79,9 @@ final class HabitGoalBackupRoundTripTests: XCTestCase {
         XCTAssertEqual(restored.completionEveryN, 2)
         XCTAssertEqual(restored.startDate, day(2026, 7, 1))
         XCTAssertEqual(restored.endDate, day(2026, 12, 31))
+        XCTAssertTrue(restored.warningEnabled)
+        XCTAssertEqual(restored.warningMinuteOfDay, 19 * 60 + 30)
+        XCTAssertEqual(restored.warningLeadMinutes, 12)
         XCTAssertTrue(restored.enabled)
     }
 

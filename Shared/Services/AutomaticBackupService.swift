@@ -38,6 +38,24 @@ enum AutomaticBackupService {
         return ["http", "https"].contains(url.scheme?.lowercased() ?? "")
     }
 
+    static func isBackupDue(now: Date = .now) -> Bool {
+        let defaults = UserDefaults.standard
+        let enabled = defaults.object(forKey: AutomaticBackupSchedule.enabledKey) == nil
+            ? true
+            : defaults.bool(forKey: AutomaticBackupSchedule.enabledKey)
+        let credentials = KeychainStore.load()
+        let url = credentials.flatMap { URL(string: $0.url) }
+        let hasConfiguration = credentials != nil
+            && ["http", "https"].contains(url?.scheme?.lowercased() ?? "")
+        return AutomaticBackupSchedule.isDue(
+            enabled: enabled,
+            hasConfiguration: hasConfiguration,
+            lastSuccess: date(forKey: AutomaticBackupSchedule.lastSuccessKey, defaults: defaults),
+            lastAttempt: date(forKey: AutomaticBackupSchedule.lastAttemptKey, defaults: defaults),
+            now: now
+        )
+    }
+
     static func backupIfNeeded(in context: ModelContext, now: Date = .now) async {
         let defaults = UserDefaults.standard
         let enabled = defaults.object(forKey: AutomaticBackupSchedule.enabledKey) == nil

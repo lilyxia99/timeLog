@@ -17,9 +17,16 @@ struct StopTrackingIntent: LiveActivityIntent {
 
         let container = testContainer ?? ModelContainerFactory.makeShared()
         let context = ModelContext(container)
-        TrackingService.stop(in: context, now: now)
+        let didStop = TrackingService.stop(in: context, now: now)
         AppGroup.markDataChanged()
-        await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context, now: now)
+        await WidgetRefresher.refreshAllAwaitingActivityUpdate(
+            context: context,
+            now: now,
+            forceGoalReminders: true
+        )
+        if didStop {
+            WidgetRefresher.reloadGoalAndMedalWidgets()
+        }
         return .result()
     }
 }

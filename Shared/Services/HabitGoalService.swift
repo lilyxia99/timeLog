@@ -12,34 +12,62 @@ enum HabitGoalService {
         Int((DayStats.totals(for: day, entries: entries)[categoryID] ?? 0) / 60_000)
     }
 
-    static func minutes(for goal: HabitGoal, on day: Date, entries: [TimeEntry], calendar: Calendar = .current) -> Int {
+    static func minutes(
+        for goal: HabitGoal,
+        on day: Date,
+        entries: [TimeEntry],
+        calendar: Calendar = .current,
+        now: Date = .now
+    ) -> Int {
         guard let range = calendar.dateInterval(of: .day, for: day) else { return 0 }
-        return minutes(for: goal, during: range, entries: entries, calendar: calendar)
+        return minutes(for: goal, during: range, entries: entries, calendar: calendar, now: now)
     }
 
-    static func minutes(for goal: HabitGoal, during range: DateInterval, entries: [TimeEntry], calendar: Calendar = .current) -> Int {
-        // Sources combine rather than exclude each other: a goal can count a
-        // set of categories and a set of todos at the same time.
-        let countsCategories = goal.counts(.category)
-        let countsTodos = goal.counts(.recurringTodo) || goal.counts(.irregularTodo)
+    static func minutes(
+        for goal: HabitGoal,
+        during range: DateInterval,
+        entries: [TimeEntry],
+        calendar: Calendar = .current,
+        now: Date = .now
+    ) -> Int {
         return entries.reduce(0) { total, entry in
-            let categoryMatch = countsCategories
-                && (entry.category.map { goal.countedCategoryIDs.contains($0.id) } ?? false)
-            let todoMatch = countsTodos
-                && (entry.linkedPlanID.map { goal.countedPlanIDs.contains($0) } ?? false)
-            let matches = categoryMatch || todoMatch
-            guard matches, entry.startTs < range.end, (entry.endTs ?? .now) > range.start,
+            guard matches(entry, goal: goal), entry.startTs < range.end, (entry.endTs ?? now) > range.start,
                   isWithinDateBounds(goal, on: entry.startTs, calendar: calendar)
             else { return total }
             let clippedStart = max(entry.startTs, range.start)
-            let clippedEnd = min(entry.endTs ?? .now, range.end)
+            let clippedEnd = min(entry.endTs ?? now, range.end)
             return total + Int(max(0, clippedEnd.timeIntervalSince(clippedStart)) / 60)
         }
     }
 
-    static func monthlyMinutes(for goal: HabitGoal, monthContaining day: Date, entries: [TimeEntry], calendar: Calendar = .current) -> Int {
+    static func matches(_ entry: TimeEntry, goal: HabitGoal) -> Bool {
+        let categoryMatch = goal.counts(.category)
+            && (entry.category.map { goal.countedCategoryIDs.contains($0.id) } ?? false)
+        let todoMatch = (goal.counts(.recurringTodo) || goal.counts(.irregularTodo))
+            && (entry.linkedPlanID.map { goal.countedPlanIDs.contains($0) } ?? false)
+        return categoryMatch || todoMatch
+    }
+
+    static func monthlyMinutes(
+        for goal: HabitGoal,
+        monthContaining day: Date,
+        entries: [TimeEntry],
+        calendar: Calendar = .current,
+        now: Date = .now
+    ) -> Int {
         guard let range = calendar.dateInterval(of: .month, for: day) else { return 0 }
-        return minutes(for: goal, during: range, entries: entries, calendar: calendar)
+        return minutes(for: goal, during: range, entries: entries, calendar: calendar, now: now)
+    }
+
+    static func weeklyMinutes(
+        for goal: HabitGoal,
+        weekContaining day: Date,
+        entries: [TimeEntry],
+        calendar: Calendar = .current,
+        now: Date = .now
+    ) -> Int {
+        guard let range = calendar.dateInterval(of: .weekOfYear, for: day) else { return 0 }
+        return minutes(for: goal, during: range, entries: entries, calendar: calendar, now: now)
     }
 
     /// Counts completed plan occurrences in the selected month. One-off plans
@@ -176,6 +204,7 @@ enum HabitGoalService {
         switch goal.kind {
         case .dailyMinimum, .weeklyDayMinimum: return minutes >= goal.targetMinutes
         case .dailyMaximum: return minutes <= goal.targetMinutes
+        case .weeklyTotal: return weeklyMinutes(for: goal, weekContaining: day, entries: entries, calendar: calendar) >= goal.targetMinutes
         case .monthlyTotal: return monthlyMinutes(for: goal, monthContaining: day, entries: entries, calendar: calendar) >= goal.targetMinutes
         case .monthlyCompletionCount:
             return completionCount(for: goal, containing: day, plans: plans, completions: completions, calendar: calendar) >= goal.targetMinutes

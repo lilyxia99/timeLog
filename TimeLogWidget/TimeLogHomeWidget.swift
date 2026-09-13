@@ -10,6 +10,19 @@ struct WidgetTimelineBlock: Identifiable {
     let endMin: Int
     let title: String
     let colorHex: String
+    init(
+        id: UUID,
+        startMin: Int,
+        endMin: Int,
+        title: String,
+        colorHex: String
+    ) {
+        self.id = id
+        self.startMin = startMin
+        self.endMin = endMin
+        self.title = title
+        self.colorHex = colorHex
+    }
 }
 
 struct TimeLogWidgetEntry: TimelineEntry {
@@ -35,6 +48,36 @@ struct TimeLogWidgetEntry: TimelineEntry {
     let nextPlanColorHex: String?
     /// Resolved from this widget's own configuration.
     var shortcutName: String = ""
+
+    /// A future ruler entry reuses the already-loaded plan data. WidgetKit can
+    /// advance the marker without launching this provider or reopening
+    /// SwiftData.
+    func at(_ date: Date) -> TimeLogWidgetEntry {
+        TimeLogWidgetEntry(
+            date: date,
+            startTs: startTs,
+            categoryName: categoryName,
+            categoryColorHex: categoryColorHex,
+            isRunning: isRunning,
+            elapsedMs: elapsedMs,
+            remainingMs: remainingMs,
+            remainingEndTs: remainingEndTs,
+            categories: categories,
+            lockCategories: lockCategories,
+            runningCategoryId: runningCategoryId,
+            appearanceRaw: appearanceRaw,
+            categoryPage: categoryPage,
+            categoryPageCount: categoryPageCount,
+            buttonSizeRaw: buttonSizeRaw,
+            planBlocks: planBlocks,
+            actualBlocks: actualBlocks,
+            nextPlanTitle: nextPlanTitle,
+            nextPlanStart: nextPlanStart,
+            nextPlanColorHex: nextPlanColorHex,
+            shortcutName: shortcutName
+        )
+    }
+
 }
 
 struct TimeLogWidgetProvider: AppIntentTimelineProvider {
@@ -44,22 +87,33 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: NoteButtonConfigurationIntent, in context: Context) async -> TimeLogWidgetEntry {
-        buildEntry(shortcutName: configuration.effectiveShortcutName)
+        buildEntry(shortcutName: configuration.effectiveShortcutName, family: context.family)
     }
 
     func timeline(for configuration: NoteButtonConfigurationIntent, in context: Context) async -> Timeline<TimeLogWidgetEntry> {
-        let entry = buildEntry(shortcutName: configuration.effectiveShortcutName)
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 1, to: .now) ?? .now.addingTimeInterval(60)
-        return Timeline(entries: [entry], policy: .after(nextUpdate))
+        let entry = buildEntry(shortcutName: configuration.effectiveShortcutName, family: context.family)
+        // All visible data is pushed after a relevant edit. `Text(timer:)`
+        // continues counting without waking the widget extension. The red
+        // ruler is anchored when the widget is explicitly refreshed (plan
+        // edit, timer change, or the dedicated Shortcut); scheduling hourly
+        // marker entries still causes iOS to classify this widget as updating
+        // frequently, even though those entries reuse cached data.
+        let calendar = Calendar.current
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: entry.date))
+            ?? entry.date.addingTimeInterval(86_400)
+        return Timeline(entries: [entry], policy: .after(dayEnd))
     }
 
-    private func buildEntry(shortcutName: String = "") -> TimeLogWidgetEntry {
+    private func buildEntry(shortcutName: String = "", family: WidgetFamily) -> TimeLogWidgetEntry {
         let now = Date.now
         // SwiftData is the source of truth for the timer anchor. A very short
         // optimistic snapshot is allowed only while an App Intent is saving;
         // process-restored widgets always reconcile with the database.
         let cachedSnapshot = WidgetSnapshotStore.load()
-        let databaseData = loadDataFromDatabase(now: now)
+        let databaseData = loadDataFromDatabase(
+            now: now,
+            includesPlanAndActual: family == .systemLarge
+        )
         let databaseSnapshot = databaseData.snapshot
         let snapshot = WidgetSnapshotStore.preferredSnapshot(
             cached: cachedSnapshot,
@@ -106,7 +160,7 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
         )
     }
 
-    private func loadDataFromDatabase(now: Date) -> (
+    private func loadDataFromDatabase(now: Date, includesPlanAndActual: Bool) -> (
         snapshot: WidgetSnapshot,
         planBlocks: [WidgetTimelineBlock],
         actualBlocks: [WidgetTimelineBlock],
@@ -116,6 +170,14 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
         let modelContext = ModelContext(container)
         let snapshot = WidgetRefresher.makeWidgetSnapshot(context: modelContext, now: now)
         WidgetSnapshotStore.save(snapshot)
+
+        // Small, medium, and Lock Screen variants never draw plan blocks or
+        // the "下一项" label. Returning after the lightweight category/timer
+        // snapshot avoids fetching subscriptions, recurrence exceptions, and
+        // a 31-day look-ahead for those variants.
+        guard includesPlanAndActual else {
+            return (snapshot, [], [], nil)
+        }
 
         let calendar = Calendar.current
         let dayStart = calendar.startOfDay(for: now)
@@ -147,8 +209,30 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
                 )
             }
 
+        // The plan column is also the calendar column in the app. Include
+        // visible timed subscription events here (Notion, Outlook, ICS and
+        // device calendars), otherwise the large widget silently loses an
+        // important part of the user's day.
+        let subscriptions = (try? modelContext.fetch(FetchDescriptor<CalendarSubscription>())) ?? []
+        let subscribedTodos = (try? modelContext.fetch(FetchDescriptor<SubscribedTodo>())) ?? []
+        let subscribedBlocks = subscribedTodos
+            .filter { $0.showsInPlan && !$0.isAllDay && Self.subscriptionTodo($0, covers: now, calendar: calendar) }
+            .map { todo -> WidgetTimelineBlock in
+                let times = Self.subscribedTimes(todo, on: now, calendar: calendar)
+                let calendarColor = subscriptions.first(where: { $0.id == todo.subscriptionID })?.colorHex
+                return WidgetTimelineBlock(
+                    id: todo.id,
+                    startMin: times.start,
+                    endMin: times.end,
+                    title: todo.title.isEmpty ? "订阅日程" : todo.title,
+                    colorHex: todo.category?.colorHex ?? calendarColor ?? "#5B7FBF"
+                )
+            }
+
         let nextPlan = upcomingPlan(
             from: allPlans,
+            subscribedTodos: subscribedTodos,
+            subscriptions: subscriptions,
             completions: completions,
             skipped: skipped,
             segments: segments,
@@ -176,7 +260,30 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
                     colorHex: entry.category?.colorHex ?? "#8B8F97"
                 )
             }
-        return (snapshot, plans, entries, nextPlan)
+        return (snapshot, (plans + subscribedBlocks).sorted { $0.startMin < $1.startMin }, entries, nextPlan)
+    }
+
+    private static func subscriptionTodo(
+        _ todo: SubscribedTodo, covers day: Date, calendar: Calendar
+    ) -> Bool {
+        let target = calendar.startOfDay(for: day)
+        let start = calendar.startOfDay(for: todo.date)
+        let end = calendar.startOfDay(for: todo.endDate ?? todo.date)
+        return target >= start && target <= end
+    }
+
+    /// A timed multi-day subscription task is rendered as the same clipped
+    /// daily slice used by the in-app plan grid.
+    private static func subscribedTimes(
+        _ todo: SubscribedTodo, on day: Date, calendar: Calendar
+    ) -> (start: Int, end: Int) {
+        let target = calendar.startOfDay(for: day)
+        let start = calendar.startOfDay(for: todo.date)
+        let end = calendar.startOfDay(for: todo.endDate ?? todo.date)
+        guard start != end else { return (todo.startMin, max(todo.startMin + 1, todo.endMin)) }
+        if target == start { return (todo.startMin, 24 * 60) }
+        if target == end { return (0, max(1, todo.endMin)) }
+        return (0, 24 * 60)
     }
 
     static func effectiveTimes(
@@ -191,6 +298,8 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
 
     private func upcomingPlan(
         from plans: [PlanEntry],
+        subscribedTodos: [SubscribedTodo],
+        subscriptions: [CalendarSubscription],
         completions: [PlanCompletion],
         skipped: [PlanSkippedOccurrence],
         segments: [PlanScheduleSegment],
@@ -219,6 +328,22 @@ struct TimeLogWidgetProvider: AppIntentTimelineProvider {
                     colorHex: plan.category?.colorHex ?? "#8B8F97"
                 ))
             }
+        }
+        // “下一项” should mean the next visible item in the combined plan
+        // column, not only a TimeLog-owned plan. Include Notion, system,
+        // Outlook and ICS subscriptions with the same visibility rule.
+        for todo in subscribedTodos where todo.showsInPlan && !todo.done {
+            let startDay = calendar.startOfDay(for: todo.date)
+            guard let start = calendar.date(byAdding: .minute, value: todo.startMin, to: startDay),
+                  start > now,
+                  start <= (calendar.date(byAdding: .day, value: 31, to: dayStart) ?? .distantFuture)
+            else { continue }
+            let sourceColor = subscriptions.first { $0.id == todo.subscriptionID }?.colorHex
+            candidates.append((
+                title: todo.title.isEmpty ? "订阅日程" : todo.title,
+                start: start,
+                colorHex: todo.category?.colorHex ?? sourceColor ?? "#5B7FBF"
+            ))
         }
         return candidates.min { $0.start < $1.start }
     }

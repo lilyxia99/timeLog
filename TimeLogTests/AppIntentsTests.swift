@@ -3,6 +3,24 @@ import SwiftData
 
 final class AppIntentsTests: XCTestCase {
     @MainActor
+    func testAddPlainTodoIntentStoresOptionalNote() async throws {
+        let container = ModelContainerFactory.makeInMemoryForTesting()
+        var intent = AddPlainTodoIntent()
+        intent.title = "买牛奶"
+        intent.note = "记得买无乳糖的"
+        intent.date = Date(timeIntervalSince1970: 1_788_240_000)
+        intent.testContainer = container
+
+        _ = try await intent.perform()
+
+        let context = ModelContext(container)
+        let memo = try XCTUnwrap(try context.fetch(FetchDescriptor<Memo>()).first)
+        XCTAssertEqual(memo.text, "买牛奶\n记得买无乳糖的")
+        XCTAssertEqual(memo.date, Calendar.current.startOfDay(for: intent.date!))
+        XCTAssertFalse(memo.done)
+    }
+
+    @MainActor
     func testUpdateCurrentNoteIntentUpdatesRunningEntry() async throws {
         let container = ModelContainerFactory.makeInMemoryForTesting()
         let context = ModelContext(container)

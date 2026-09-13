@@ -33,6 +33,10 @@ struct RootTabView: View {
     @State private var statsGoalsSignal = 0
     @State private var planTodoListSignal = 0
     @State private var planActivationSignal = 0
+    /// Avoid constructing all four data-heavy tabs during launch. A tab stays
+    /// alive after its first visit so its navigation state is still preserved
+    /// when the user comes back.
+    @State private var loadedTabs: Set<RootTab> = [.timeline]
     /// The app's one note editor — see `NoteEditCenter`.
     @State private var noteEditCenter = NoteEditCenter()
 
@@ -40,29 +44,37 @@ struct RootTabView: View {
         NoteEditHost {
         VStack(spacing: 0) {
             ZStack {
-                tabContent(.timeline) {
-                    TimelineView(
-                        reselectSignal: timelineReselectSignal,
-                        noteFocusSignal: timelineNoteFocusSignal
-                    )
+                if loadedTabs.contains(.timeline) {
+                    tabContent(.timeline) {
+                        TimelineView(
+                            reselectSignal: timelineReselectSignal,
+                            noteFocusSignal: timelineNoteFocusSignal,
+                            isActive: selectedTab == .timeline
+                        )
+                    }
                 }
-                tabContent(.plan) {
-                    PlanView(
-                        reselectSignal: planReselectSignal,
-                        openOverlaySignal: planOverlayOpenSignal,
-                        openTodoListSignal: planTodoListSignal,
-                        activationSignal: planActivationSignal
-                    )
+                if loadedTabs.contains(.plan) {
+                    tabContent(.plan) {
+                        PlanView(
+                            reselectSignal: planReselectSignal,
+                            openOverlaySignal: planOverlayOpenSignal,
+                            openTodoListSignal: planTodoListSignal,
+                            activationSignal: planActivationSignal,
+                            isActive: selectedTab == .plan
+                        )
+                    }
                 }
-                tabContent(.stats) {
-                    StatsView(
-                        reselectSignal: statsReselectSignal,
-                        openWaterfallSignal: statsWaterfallSignal,
-                        openGoalsSignal: statsGoalsSignal
-                    )
+                if loadedTabs.contains(.stats) {
+                    tabContent(.stats) {
+                        StatsView(
+                            reselectSignal: statsReselectSignal,
+                            openWaterfallSignal: statsWaterfallSignal,
+                            openGoalsSignal: statsGoalsSignal
+                        )
+                    }
                 }
-                tabContent(.settings) {
-                    SettingsView()
+                if loadedTabs.contains(.settings) {
+                    tabContent(.settings) { SettingsView() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,24 +92,29 @@ struct RootTabView: View {
             guard url.scheme?.lowercased() == "timelog" else { return }
             switch url.host?.lowercased() {
             case "plan-and-actual":
+                loadedTabs.insert(.plan)
                 selectedTab = .plan
                 planOverlayOpenSignal += 1
             case "note":
                 // From the widget / Live Activity "记备注" button: jump to the
                 // running entry's note. A widget has no keyboard, so the most
                 // it can do is take you straight to the field.
+                loadedTabs.insert(.timeline)
                 selectedTab = .timeline
                 timelineNoteFocusSignal += 1
             case "waterfall":
                 // Tapping the notes-waterfall widget lands on the same view.
+                loadedTabs.insert(.stats)
                 selectedTab = .stats
                 statsWaterfallSignal += 1
             case "goals":
+                loadedTabs.insert(.stats)
                 selectedTab = .stats
                 statsGoalsSignal += 1
             case "todos":
                 // Tapping the todo widget lands on the todo list, not the
                 // plan/actual overlay.
+                loadedTabs.insert(.plan)
                 selectedTab = .plan
                 planTodoListSignal += 1
             default:
@@ -170,6 +187,7 @@ struct RootTabView: View {
     }
 
     private func select(_ tab: RootTab) {
+        loadedTabs.insert(tab)
         if selectedTab == tab {
             sendReselectSignal(for: tab)
         } else {

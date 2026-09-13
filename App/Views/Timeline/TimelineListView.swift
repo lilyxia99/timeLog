@@ -25,6 +25,7 @@ private enum TimelineListItem: Identifiable {
 struct TimelineListView: View {
     let day: Date
     var noteFocusSignal: Int = 0
+    let isActive: Bool
     @Environment(\.modelContext) private var context
     @Query(sort: \Category.sortOrder) private var categories: [Category]
     @Query private var allEntries: [TimeEntry]
@@ -38,9 +39,26 @@ struct TimelineListView: View {
     /// editing to save and resign.
     @State private var dismissKeyboardSignal = 0
 
-    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    // The rows and gap calculation only need minute precision. Running the
+    // whole list every second became increasingly expensive on a long day;
+    // the two second-bearing labels below use a local TimelineView instead.
+    private let ticker = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
     private let topAnchorID = "timeline-list-top"
     private let bottomAnchorID = "timeline-list-bottom"
+
+    init(day: Date, noteFocusSignal: Int = 0, isActive: Bool = true) {
+        self.day = day
+        self.noteFocusSignal = noteFocusSignal
+        self.isActive = isActive
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: day)
+        let lower = calendar.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart
+        let upper = calendar.date(byAdding: .day, value: 2, to: dayStart) ?? dayStart.addingTimeInterval(2 * 86_400)
+        _allEntries = Query(
+            filter: #Predicate<TimeEntry> { $0.startTs >= lower && $0.startTs < upper },
+            sort: [SortDescriptor(\.startTs)]
+        )
+    }
 
     private var isToday: Bool {
         Calendar.current.isDateInToday(day)
@@ -133,7 +151,7 @@ struct TimelineListView: View {
         // extensions (e.g. 微信键盘) are fragile during their attach handshake
         // and this churn can kill them. Pause the clock while editing.
         .onReceive(ticker) { date in
-            if !isAnyNotesEditing { now = date }
+            if isActive && !isAnyNotesEditing { now = date }
         }
         // Tapping off the content saves and puts the keyboard away.
         //
@@ -158,9 +176,12 @@ struct TimelineListView: View {
 
         if TrackingService.runningEntry(in: context) != nil {
             Button {
-                TrackingService.stop(in: context)
+                let didStop = TrackingService.stop(in: context)
                 shouldContinuePreviousOnNextStart = true
-                WidgetRefresher.refreshAll(context: context)
+                WidgetRefresher.refreshAll(context: context, forceGoalReminders: true)
+                if didStop {
+                    WidgetRefresher.reloadGoalAndMedalWidgets()
+                }
             } label: {
                 Text("■ 完成本项，记录下一项")
                     .font(.subheadline.bold())
@@ -190,9 +211,17 @@ struct TimelineListView: View {
         HStack(spacing: 6) {
             Circle().fill(Color.red).frame(width: 6, height: 6)
             Rectangle().fill(Color.red.opacity(0.4)).frame(height: 1)
-            Text(now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.red)
+            if isActive {
+                SwiftUI.TimelineView(.periodic(from: now, by: 1)) { timeline in
+                    Text(timeline.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.red)
+                }
+            } else {
+                Text(now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.red)
+            }
             Rectangle().fill(Color.red.opacity(0.4)).frame(height: 1)
             Circle().fill(Color.red).frame(width: 6, height: 6)
         }
@@ -242,6 +271,7 @@ struct TimelineListView: View {
         TimelineEntryRow(
             entry: entry,
             now: now,
+            isActive: isActive,
             isExpanded: expandedEntryID == entry.id,
             dismissKeyboardSignal: dismissKeyboardSignal,
             beginEditingSignal: entry.id == noteFocusEntryID ? noteFocusSignal : 0,
@@ -266,12 +296,20 @@ struct TimelineListView: View {
                 ForEach(categories) { category in
                     Button {
                         if shouldContinuePreviousOnNextStart {
-                            TrackingService.startContinuingPrevious(category: category, in: context)
+                            TrackingService.startContinuingPrevious(
+                                category: category,
+                                in: context,
+                                onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+                            )
                             shouldContinuePreviousOnNextStart = false
                         } else {
-                            TrackingService.start(category: category, in: context)
+                            TrackingService.start(
+                                category: category,
+                                in: context,
+                                onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
+                            )
                         }
-                        WidgetRefresher.refreshAll(context: context)
+                        WidgetRefresher.refreshAll(context: context, forceGoalReminders: true)
                     } label: {
                         Text(category.name)
                             .font(.caption.bold())
@@ -294,6 +332,7 @@ struct TimelineListView: View {
 private struct TimelineEntryRow: View {
     @Bindable var entry: TimeEntry
     let now: Date
+    let isActive: Bool
     let isExpanded: Bool
     let dismissKeyboardSignal: Int
     let beginEditingSignal: Int
@@ -306,7 +345,9 @@ private struct TimelineEntryRow: View {
     @Environment(\.noteEditHost) private var noteEditHost
 
     private var isRunning: Bool { entry.isRunning }
-    private var durationMs: Double { ((entry.endTs ?? now).timeIntervalSince(entry.startTs)) * 1000 }
+    private func durationMs(at date: Date) -> Double {
+        ((entry.endTs ?? date).timeIntervalSince(entry.startTs)) * 1000
+    }
     private var catColor: Color { Color(hex: entry.category?.colorHex ?? "#8B8F97") }
 
     private func hhmm(_ date: Date) -> String {
@@ -328,13 +369,21 @@ private struct TimelineEntryRow: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         HStack(spacing: 4) {
-                            if isRunning {
+                            if isRunning && isActive {
                                 Circle().fill(.red).frame(width: 7, height: 7)
                             }
-                            Text(TimeFormatting.fmtDur(durationMs))
-                                .font(.subheadline.bold())
-                                .monospacedDigit()
-                                .foregroundStyle(isRunning ? .red : .primary)
+                            if isRunning {
+                                SwiftUI.TimelineView(.periodic(from: now, by: 1)) { timeline in
+                                    Text(TimeFormatting.fmtDur(durationMs(at: timeline.date)))
+                                        .font(.subheadline.bold())
+                                        .monospacedDigit()
+                                        .foregroundStyle(.red)
+                                }
+                            } else {
+                                Text(TimeFormatting.fmtDur(durationMs(at: now)))
+                                    .font(.subheadline.bold())
+                                    .monospacedDigit()
+                            }
                         }
                         Spacer()
                         Text(entry.category?.name ?? "未分类")
@@ -358,8 +407,7 @@ private struct TimelineEntryRow: View {
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { startEditingNotes() }
-                    .onTapGesture(count: 1) { rowTapped() }
+                    .gesture(entryTapGesture)
 
                     if !entry.notes.isEmpty {
                         Text(entry.notes)
@@ -371,8 +419,7 @@ private struct TimelineEntryRow: View {
                             .padding(.vertical, 6)
                             .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { startEditingNotes() }
-                            .onTapGesture(count: 1) { rowTapped() }
+                            .gesture(entryTapGesture)
                     }
                 }
                 .padding(10)
@@ -403,6 +450,16 @@ private struct TimelineEntryRow: View {
         onOpenDetail()
     }
 
+    /// Make double-tap win over the detail-card tap. Two independent tap
+    /// modifiers let the single tap open the old editor on the first touch,
+    /// leaving the second touch to interact with that card instead of opening
+    /// the shared note panel.
+    private var entryTapGesture: some Gesture {
+        TapGesture(count: 2)
+            .onEnded { startEditingNotes() }
+            .exclusively(before: TapGesture().onEnded { rowTapped() })
+    }
+
     private func startEditingNotes() {
         onCloseDetail()
         noteEditCenter.open(NoteEditRequest(
@@ -421,4 +478,3 @@ private struct TimelineEntryRow: View {
         WidgetRefresher.saveAndSyncWidgets(context)
     }
 }
-

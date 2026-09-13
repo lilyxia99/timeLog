@@ -190,11 +190,16 @@ struct WebDAVBackupSection: View {
     private func backup() async {
         guard let url = URL(string: urlText) else { statusMessage = "地址无效"; return }
         KeychainStore.save(username: username, password: password, url: urlText)
+        statusMessage = "正在同步日历…"
+        await CalendarSubscriptionService.syncAll(in: context)
+        await DeviceCalendarService.syncAll(in: context)
+        WidgetRefresher.refreshWidgetsOnly(context: context)
         transfer = Transfer(phase: .uploading, fraction: 0)
         defer { transfer = nil }
         do {
+            let payload = try BackupPayload.make(in: context)
             try await WebDAVClient.backup(
-                currentPayload(),
+                payload,
                 to: url,
                 username: username,
                 password: password,

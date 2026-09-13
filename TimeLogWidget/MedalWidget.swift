@@ -38,8 +38,7 @@ struct MedalWidgetProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MedalWidgetEntry>) -> Void) {
-        let next = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now.addingTimeInterval(3600)
-        completion(Timeline(entries: [build()], policy: .after(next)))
+        completion(Timeline(entries: [build()], policy: .never))
     }
 
     private func build() -> MedalWidgetEntry {

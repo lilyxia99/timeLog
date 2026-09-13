@@ -37,22 +37,39 @@ struct NoteEditRequest: Identifiable {
 struct NoteEditPanel: View {
     let request: NoteEditRequest
     @Environment(\.dismiss) private var dismiss
+    @Environment(NoteEditCenter.self) private var noteEditCenter
     @State private var text: String
-    /// Focus is taken only after the panel has finished rising. Grabbing it
-    /// immediately made the keyboard re-lay-out a sheet that was still
-    /// animating, so the field flashed as a single line before settling.
-    @State private var isEditing = false
+    /// Start focused so the sheet and keyboard are requested in the same
+    /// presentation turn. Waiting for the half-sheet animation made every
+    /// note edit feel like two separate taps.
+    @State private var isEditing: Bool
     /// Guards against committing twice when 完成 is followed by `onDisappear`.
     @State private var committed = false
+    /// An explicit control is more dependable than relying on Shift+Return,
+    /// which is not consistently delivered by every hardware keyboard.
+    @State private var newlineRequest = 0
 
     init(request: NoteEditRequest) {
         self.request = request
         _text = State(initialValue: request.initialText)
+        _isEditing = State(initialValue: true)
     }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { proxy in
+                // The sheet's available height contracts when the keyboard
+                // arrives. Keep the text view inside that live height so its
+                // own UIKit scroll view — not the sheet — reaches the last
+                // line without bouncing against a clipped parent.
+                let fixedChrome = request.subtitle.isEmpty ? CGFloat(76) : CGFloat(102)
+                let editorHeight = min(300, max(96, proxy.size.height - fixedChrome))
+                ZStack {
+                // Do not let NavigationStack supply an opaque system
+                // background over the sheet material.
+                Color.clear
+
+                VStack(alignment: .leading, spacing: 8) {
                 if !request.subtitle.isEmpty {
                     Text(request.subtitle)
                         .font(.caption)
@@ -68,37 +85,67 @@ struct NoteEditPanel: View {
                     placeholder: request.placeholder,
                     textStyle: .body,
                     maximumHeight: 300,
+                    newlineRequest: newlineRequest,
                     onSubmit: { commitAndClose() }
                 )
-                .frame(maxWidth: .infinity, minHeight: 140, maxHeight: 300, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: editorHeight, maxHeight: editorHeight, alignment: .topLeading)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
-                        .fill(Color(.secondarySystemGroupedBackground))
+                        // A slightly denser material than the panel keeps
+                        // typed notes readable over the blurred schedule.
+                        .fill(.regularMaterial)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color(.secondarySystemGroupedBackground).opacity(0.78))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+                        )
                 )
                 .padding(.horizontal, 12)
 
                 HStack {
+                    Button("换行") {
+                        newlineRequest += 1
+                    }
+                    .buttonStyle(.bordered)
                     Spacer()
                     Button("保存") { commitAndClose() }
                         .buttonStyle(.borderedProminent)
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
             }
             .padding(.top, 8)
             .navigationTitle("备注")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
+        // Keep the editing context visible: a faint view of the timetable
+        // behind the panel makes it easier to remember which block is being
+        // annotated without sacrificing the text field's contrast.
+        .presentationBackground(.ultraThinMaterial)
         .presentationDetents([.medium, .large])
-        .task {
-            // Long enough for the presentation animation to finish.
-            try? await Task.sleep(for: .milliseconds(350))
-            isEditing = true
-        }
         .presentationDragIndicator(.visible)
+        // The note field is a real UITextView scroll view. Without this the
+        // sheet's interactive detent gesture wins when a pre-filled long note
+        // is reopened, so an upward drag expands/bounces the sheet instead of
+        // revealing the final lines of text.
+        .presentationContentInteraction(.scrolls)
         // Swiping the panel away is a save, not a cancel — the inline editors
         // this replaces also saved whatever had been typed.
-        .onDisappear { commit() }
+        .onDisappear {
+            commit()
+            // `dismiss()` does not reliably invoke the presenting sheet's
+            // binding setter when this panel is nested under another sheet.
+            // Leaving the request in the shared center then made every later
+            // single-tap or double-tap look like a duplicate and get ignored.
+            noteEditCenter.close()
+        }
     }
 
     private func commit() {
@@ -135,11 +182,10 @@ final class NoteEditCenter {
     private(set) var request: NoteEditRequest?
     private(set) var host: UUID?
 
-    /// Ignores a second open while one is already up: a double tap fires the
-    /// gesture twice, and replacing the request mid-presentation is what made
-    /// the panel flicker.
+    /// Replaces a stale request as well as accepting a new one. A nested sheet
+    /// can dismiss without sending its binding callback, so rejecting every
+    /// open while `request` is non-nil left later single/double taps inert.
     func open(_ request: NoteEditRequest, host: UUID?) {
-        guard self.request == nil else { return }
         self.host = host
         self.request = request
     }

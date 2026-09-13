@@ -22,6 +22,8 @@ enum HabitGoalWidgetPaging {
 
 struct PreviousHabitGoalWidgetMonthIntent: AppIntent {
     static var title: LocalizedStringResource = "查看上个月目标"
+    /// Reserved for the goal-widget button; don't offer it in Shortcuts search.
+    static var isDiscoverable: Bool = false
     static var openAppWhenRun = false
     @Parameter(title: "目标 ID") var goalID: String
 
@@ -36,6 +38,8 @@ struct PreviousHabitGoalWidgetMonthIntent: AppIntent {
 
 struct NextHabitGoalWidgetMonthIntent: AppIntent {
     static var title: LocalizedStringResource = "查看下个月目标"
+    /// Reserved for the goal-widget button; don't offer it in Shortcuts search.
+    static var isDiscoverable: Bool = false
     static var openAppWhenRun = false
     @Parameter(title: "目标 ID") var goalID: String
 

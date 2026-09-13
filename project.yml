@@ -19,7 +19,7 @@ settings:
     # re-read AppIntent configuration metadata. Keep this ahead of the
     # previously shipped extension so existing Home Screen widgets do not stay
     # pinned to the old, non-configurable descriptor.
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "4"
 targets:
   TimeLog:
     type: application

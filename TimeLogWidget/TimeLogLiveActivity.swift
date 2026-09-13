@@ -7,16 +7,6 @@ struct TimeLogLiveActivity: Widget {
         ActivityConfiguration(for: TimeLogActivityAttributes.self) { context in
             LiveActivityLockScreenView(state: context.state)
         } dynamicIsland: { context in
-            guard LiveActivityPreferences.dynamicIslandEnabled() else {
-                // Dynamic Island suppressed; the lock-screen Live Activity stays.
-                return DynamicIsland {
-                    DynamicIslandExpandedRegion(.leading) { EmptyView() }
-                    DynamicIslandExpandedRegion(.trailing) { EmptyView() }
-                    DynamicIslandExpandedRegion(.bottom) { EmptyView() }
-                } compactLeading: { EmptyView() }
-                    compactTrailing: { EmptyView() }
-                    minimal: { EmptyView() }
-            }
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 5) {
@@ -44,15 +34,25 @@ struct TimeLogLiveActivity: Widget {
                     LiveActivityExpandedBottomView(state: context.state)
                 }
             } compactLeading: {
-                HStack(spacing: 4) {
-                    Circle().fill(Color(hex: context.state.categoryColorHex)).frame(width: 8, height: 8)
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(Color(hex: context.state.categoryColorHex))
+                        .frame(width: 7, height: 7)
                     Text(context.state.categoryName)
-                        .font(.caption2)
+                        .font(.caption2.weight(.semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.65)
+                        .minimumScaleFactor(0.62)
+                        .allowsTightening(true)
+                        .frame(width: 39, alignment: .leading)
+                        .contentTransition(.identity)
                 }
-                .frame(width: 42, alignment: .leading)
+                .frame(width: 50, alignment: .leading)
                 .clipped()
+                // Category changes initiated by App Intents otherwise use
+                // ActivityKit's cross-fade/move transition. Mid-transition the
+                // new label can be offset to the right and clipped by the
+                // compact island's hard boundary.
+                .transaction { transaction in transaction.animation = nil }
             } compactTrailing: {
                 Text(timerInterval: context.state.startTs...Date.distantFuture, countsDown: false)
                     .font(.caption2)
@@ -60,6 +60,8 @@ struct TimeLogLiveActivity: Widget {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .frame(width: 42, alignment: .trailing)
+                    .contentTransition(.identity)
+                    .transaction { transaction in transaction.animation = nil }
             } minimal: {
                 Circle().fill(Color(hex: context.state.categoryColorHex))
             }
@@ -115,14 +117,17 @@ struct LiveActivityExpandedBottomView: View {
     }
 
     var body: some View {
-        // 3 columns for roomier tap targets (matches medium widget)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+        // Show the same twelve selected categories as the Lock Screen widget.
+        // The Live Activity has more vertical space, so it uses three rows of
+        // four instead of making labels unnecessarily narrow.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
             ForEach(categories, id: \.id) { category in
                 Button(intent: startIntent(for: category)) {
                     Text(category.name)
-                        .font(.caption)
+                        .font(.system(size: 11))
                         .lineLimit(1)
-                        .padding(.vertical, 7)
+                        .minimumScaleFactor(0.5)
+                        .padding(.vertical, 4)
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity)
                         .background(category.id == state.categoryId ? Color(hex: category.colorHex) : Color(hex: category.colorHex).opacity(0.5))

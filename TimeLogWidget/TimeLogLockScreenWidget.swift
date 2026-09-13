@@ -47,9 +47,10 @@ struct TimeLogLockScreenView: View {
 struct LockRectangularView: View {
     let entry: TimeLogWidgetEntry
 
-    // No stop button here, so the whole row is categories.
+    // Four columns make long category names legible while three rows still
+    // accommodate all twelve selected categories.
     private var displayCategories: [(id: UUID, name: String, colorHex: String)] {
-        Array(entry.lockCategories.prefix(4))
+        Array(entry.lockCategories.prefix(WidgetStylePreferences.maximumLockScreenCategoryCount))
     }
 
     var body: some View {
@@ -81,15 +82,15 @@ struct LockRectangularView: View {
                 .accessibilityLabel("记备注")
             }
 
-            // ── Row 2: category quick-launch buttons ──────────────
-            HStack(spacing: 3) {
+            // ── Rows 2–3: category quick-launch buttons ───────────
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 4), spacing: 2) {
                 ForEach(displayCategories, id: \.id) { cat in
                     Button(intent: makeIntent(for: cat)) {
                         Text(cat.name)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 8, weight: .medium))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .padding(.vertical, 4)
+                            .minimumScaleFactor(0.5)
+                            .padding(.vertical, 1)
                             .frame(maxWidth: .infinity)
                             .background(
                                 cat.id == entry.runningCategoryId
@@ -97,9 +98,9 @@ struct LockRectangularView: View {
                                     : Color(hex: cat.colorHex).opacity(0.55)
                             )
                             .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 5)
+                                RoundedRectangle(cornerRadius: 4)
                                     .strokeBorder(.white.opacity(0.6),
                                                   lineWidth: cat.id == entry.runningCategoryId ? 1.5 : 0)
                             )

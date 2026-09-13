@@ -16,6 +16,20 @@ enum WidgetButtonSize: String, CaseIterable, Identifiable {
     }
 }
 
+enum TodoWidgetTitleStyle: String, CaseIterable, Identifiable {
+    case wrap
+    case truncate
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .wrap: return "自动换行"
+        case .truncate: return "末尾 … 省略"
+        }
+    }
+}
+
 struct WidgetCategoryLayout: Equatable {
     let orderedVisibleIDs: [UUID]
     let pageIDs: [UUID]
@@ -25,11 +39,13 @@ struct WidgetCategoryLayout: Equatable {
 }
 
 enum WidgetStylePreferences {
+    static let maximumLockScreenCategoryCount = 12
     static let hiddenCategoryIDsKey = "widgetHiddenCategoryIDs"
     static let categoryOrderKey = "widgetCategoryOrder"
     static let pageCountKey = "widgetCategoryPageCount"
     static let currentPageKey = "widgetCategoryCurrentPage"
     static let buttonSizeKey = "widgetCategoryButtonSize"
+    static let todoTitleStyleKey = "todoWidgetTitleStyle"
     static let lockScreenFollowsHomeKey = "lockScreenFollowsHomeWidget"
     static let lockScreenCategoryIDsKey = "lockScreenCategoryIDs"
 
@@ -66,6 +82,15 @@ enum WidgetStylePreferences {
             return .medium
         }
         return size
+    }
+
+    static func todoTitleStyle(defaults: UserDefaults? = nil) -> TodoWidgetTitleStyle {
+        let store = defaults ?? sharedDefaults
+        guard let raw = store.string(forKey: todoTitleStyleKey),
+              let style = TodoWidgetTitleStyle(rawValue: raw) else {
+            return .wrap
+        }
+        return style
     }
 
     static func layout(allCategoryIDs: [UUID], defaults: UserDefaults? = nil) -> WidgetCategoryLayout {
@@ -115,6 +140,10 @@ enum WidgetStylePreferences {
         (defaults ?? sharedDefaults).set(size.rawValue, forKey: buttonSizeKey)
     }
 
+    static func setTodoTitleStyle(_ style: TodoWidgetTitleStyle, defaults: UserDefaults? = nil) {
+        (defaults ?? sharedDefaults).set(style.rawValue, forKey: todoTitleStyleKey)
+    }
+
     // MARK: - Lock screen widget categories
 
     static func lockScreenFollowsHome(defaults: UserDefaults? = nil) -> Bool {
@@ -128,12 +157,24 @@ enum WidgetStylePreferences {
     }
 
     static func lockScreenCategoryIDs(defaults: UserDefaults? = nil) -> [UUID] {
-        ((defaults ?? sharedDefaults).stringArray(forKey: lockScreenCategoryIDsKey) ?? [])
-            .compactMap(UUID.init(uuidString:))
+        Array(
+            ((defaults ?? sharedDefaults).stringArray(forKey: lockScreenCategoryIDsKey) ?? [])
+                .compactMap(UUID.init(uuidString:))
+                .reduce(into: [UUID]()) { ids, id in
+                    if !ids.contains(id) { ids.append(id) }
+                }
+                .prefix(maximumLockScreenCategoryCount)
+        )
     }
 
     static func setLockScreenCategoryIDs(_ ids: [UUID], defaults: UserDefaults? = nil) {
-        (defaults ?? sharedDefaults).set(ids.map(\.uuidString), forKey: lockScreenCategoryIDsKey)
+        let limited = Array(
+            ids.reduce(into: [UUID]()) { unique, id in
+                if !unique.contains(id) { unique.append(id) }
+            }
+            .prefix(maximumLockScreenCategoryCount)
+        )
+        (defaults ?? sharedDefaults).set(limited.map(\.uuidString), forKey: lockScreenCategoryIDsKey)
     }
 
     /// IDs to show on the lock screen widget, in order. Follows the home
@@ -143,10 +184,14 @@ enum WidgetStylePreferences {
     static func lockScreenIDs(allCategoryIDs: [UUID], defaults: UserDefaults? = nil) -> [UUID] {
         let store = defaults ?? sharedDefaults
         let homeOrdered = layout(allCategoryIDs: allCategoryIDs, defaults: store).orderedVisibleIDs
-        guard !lockScreenFollowsHome(defaults: store) else { return homeOrdered }
+        guard !lockScreenFollowsHome(defaults: store) else {
+            return Array(homeOrdered.prefix(maximumLockScreenCategoryCount))
+        }
         let all = Set(allCategoryIDs)
         let custom = lockScreenCategoryIDs(defaults: store).filter(all.contains)
-        return custom.isEmpty ? homeOrdered : custom
+        return custom.isEmpty
+            ? Array(homeOrdered.prefix(maximumLockScreenCategoryCount))
+            : Array(custom.prefix(maximumLockScreenCategoryCount))
     }
 
     static func advancePage(defaults: UserDefaults? = nil) {

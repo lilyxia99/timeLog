@@ -34,6 +34,17 @@ enum LiveActivityRestartResult: Equatable {
 enum WidgetRefresher {
     private static let logger = Logger(subsystem: "com.homarr.timelog", category: "LiveActivity")
 
+    /// Keep the running timer eligible for the compact Dynamic Island slot.
+    /// A zero relevance score is the ActivityKit default; iOS may keep that
+    /// activity on the Lock Screen while declining to promote it into the
+    /// System Aperture. TimeLog only owns one running activity, so it should
+    /// always have the highest relevance while it is active.
+    private static func liveContent(
+        state: TimeLogActivityAttributes.ContentState
+    ) -> ActivityContent<TimeLogActivityAttributes.ContentState> {
+        ActivityContent(state: state, staleDate: nil, relevanceScore: 1)
+    }
+
     static func optimisticStartSnapshot(
         previous: WidgetSnapshot?,
         category: WidgetCategorySnapshot,
@@ -90,28 +101,72 @@ enum WidgetRefresher {
     }
 
     @MainActor
-    static func refreshAll(context: ModelContext, now: Date = .now) {
+    static func refreshAll(
+        context: ModelContext,
+        now: Date = .now,
+        forceGoalReminders: Bool = false
+    ) {
         Task(priority: .userInitiated) {
             // ActivityKit must run first. A LiveActivityIntent only gets a
             // short background execution window, while WidgetKit reloads can
             // be coalesced and should not delay creation of the activity.
             await updateActivity(context: context, now: now)
+            await GoalReminderService.rescheduleIfAuthorized(
+                in: context,
+                now: now,
+                force: forceGoalReminders
+            )
             saveWidgetSnapshot(context: context, now: now)
             reloadWidgetTimelines()
+            reloadGoalAndMedalWidgets()
         }
     }
 
     @MainActor
-    static func refreshAllAwaitingActivityUpdate(context: ModelContext, now: Date = .now) async {
+    static func refreshAllAwaitingActivityUpdate(
+        context: ModelContext,
+        now: Date = .now,
+        forceGoalReminders: Bool = false
+    ) async {
         await updateActivity(context: context, now: now)
+        await GoalReminderService.rescheduleIfAuthorized(
+            in: context,
+            now: now,
+            force: forceGoalReminders
+        )
         saveWidgetSnapshot(context: context, now: now)
         reloadWidgetTimelines()
+        reloadGoalAndMedalWidgets()
     }
 
     @MainActor
     static func refreshWidgetsOnly(context: ModelContext, now: Date = .now) {
         saveWidgetSnapshot(context: context, now: now)
         reloadWidgetTimelines()
+    }
+
+    /// An interactive todo widget gets its own timeline refresh automatically
+    /// when the intent returns. Only wake the other planning surfaces whose
+    /// "next item" can change; requesting the todo widget a second time makes
+    /// a checkmark tap visibly wait on duplicate provider work.
+    static func reloadPlanningWidgetsAfterTodoIntent() {
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.homeWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.lockScreenWidgetKind)
+    }
+
+    /// The home widget contains the "Plan & Changes" presentation. Reloading
+    /// it creates a new large-widget timeline anchored to the current time,
+    /// which also moves its red current-time ruler without waking unrelated
+    /// widgets, the Live Activity, or calendar synchronization.
+    static func reloadPlanAndChangesWidget() {
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.homeWidgetKind)
+    }
+
+    /// Notes have their own large waterfall widget. Saving a note should not
+    /// wait for its passive timeline, nor wake unrelated widgets or the Live
+    /// Activity just to redraw a paragraph.
+    static func reloadWaterfallWidget() {
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.waterfallWidgetKind)
     }
 
     @MainActor
@@ -180,39 +235,38 @@ enum WidgetRefresher {
         // together, including when a caller only used this convenience API.
         Task(priority: .userInitiated) {
             await updateActivity(context: context, now: .now)
+            await GoalReminderService.rescheduleIfAuthorized(in: context)
             saveWidgetSnapshot(context: context, now: .now)
             reloadWidgetTimelines()
         }
     }
 
-    /// The goal and medal widgets read a long history to draw a heatmap or
-    /// score a medal, so rebuilding them is expensive. Their content also
-    /// changes slowly — a minute of newly recorded time rarely flips a medal —
-    /// so they are reloaded at most this often. Everything else is immediate.
-    private static let slowWidgetInterval: TimeInterval = 60
-    private static var lastSlowWidgetReload: Date = .distantPast
-
     /// Use after editing a goal or a medal: those edits must show up at once,
-    /// so they bypass the throttle.
+    /// independently of ordinary timer, memo, and widget updates.
     @MainActor
     static func saveAndSyncGoalWidgets(_ context: ModelContext) {
         try? context.save()
         AppGroup.markDataChanged()
-        reloadWidgetTimelines(forceSlowWidgets: true)
+        reloadGoalAndMedalWidgets()
+        Task { @MainActor in
+            await GoalReminderService.rescheduleIfAuthorized(in: context, force: true)
+        }
     }
 
-    static func reloadWidgetTimelines(now: Date = .now, forceSlowWidgets: Bool = false) {
+    /// Goal progress depends on completed actual time, unlike the operational
+    /// widgets above. Rebuild its history only when a running time block has
+    /// actually ended (or after an explicit goal/medal edit), rather than
+    /// after every note save, todo tap, or widget-page change.
+    static func reloadGoalAndMedalWidgets() {
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.goalWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.medalWidgetKind)
+    }
+
+    static func reloadWidgetTimelines() {
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.homeWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.lockScreenWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.waterfallWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.todoWidgetKind)
-
-        guard forceSlowWidgets
-            || now.timeIntervalSince(lastSlowWidgetReload) >= slowWidgetInterval
-        else { return }
-        lastSlowWidgetReload = now
-        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.goalWidgetKind)
-        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.medalWidgetKind)
     }
 
     /// Checks Live Activity authorization status and logs guidance.
@@ -234,15 +288,19 @@ enum WidgetRefresher {
     /// activities on its own after several hours and can drop one when the app
     /// is terminated; re-asserting recreates it rather than waiting for the
     /// next data change.
-    static let keepAliveInterval: TimeInterval = 300
+    // `Text(timerInterval:)` renders the elapsed time locally, so it does not
+    // need a recurring ActivityKit update to keep counting. Reassert only
+    // occasionally as a recovery measure; launch and foreground already
+    // repair a missing activity immediately. Five-minute updates were doing
+    // needless extension work throughout a long tracking session.
+    static let keepAliveInterval: TimeInterval = 30 * 60
 
     /// Periodic re-assert of the Live Activity only.
     ///
-    /// Deliberately does not reload widget timelines: the widget provider
-    /// already returns a `.after(+1 minute)` policy, so WidgetKit refreshes on
-    /// its own. Reloading them here would spawn a widget renderer process every
-    /// interval for no benefit — and widget reloads are a budgeted resource on
-    /// real devices. Returns immediately when there is nothing to keep alive.
+    /// Deliberately does not reload widget timelines. Widgets refresh after a
+    /// relevant edit or at the next day boundary; reloading them here would
+    /// spawn a widget renderer process for no visible benefit. Returns
+    /// immediately when there is nothing to keep alive.
     @MainActor
     static func keepActivityAlive(context: ModelContext, now: Date = .now) async {
         let hasActivity = !Activity<TimeLogActivityAttributes>.activities.isEmpty
@@ -268,15 +326,17 @@ enum WidgetRefresher {
         }
 
         await endAllActivities()
-        // ActivityKit can retain an activity in `activities` briefly after its
-        // immediate end call. Creating while it is still there often makes the
-        // system discard the new request silently or treat the old activity as
-        // current, which made the previous "restart" button look successful
-        // while leaving both Lock Screen and Dynamic Island empty.
-        for _ in 0..<10 where !Activity<TimeLogActivityAttributes>.activities.isEmpty {
-            try? await Task.sleep(for: .milliseconds(200))
+        // A just-ended activity is often still counted by ActivityKit for a
+        // moment. Requesting its replacement during that window is commonly
+        // rejected by the system, which made the manual recovery control look
+        // like a no-op. Wait for removal when possible, with a bounded timeout
+        // so a zombie activity cannot trap this button forever.
+        for _ in 0..<24 {
+            guard !Activity<TimeLogActivityAttributes>.activities.isEmpty else { break }
+            try? await Task.sleep(for: .milliseconds(250))
         }
         guard Activity<TimeLogActivityAttributes>.activities.isEmpty else {
+            logger.warning("Old Live Activity did not finish ending after six seconds")
             return .previousActivityStillEnding
         }
 
@@ -289,18 +349,54 @@ enum WidgetRefresher {
             remainingMs: remaining,
             remainingEndTs: now.addingTimeInterval(remaining / 1000)
         )
-        do {
-            _ = try Activity.request(
-                attributes: TimeLogActivityAttributes(),
-                content: ActivityContent(state: state, staleDate: nil),
-                pushType: nil
-            )
-            logger.info("Restarted Live Activity")
-            return .restarted
-        } catch {
-            logger.error("Failed to restart Live Activity: \(error.localizedDescription)")
-            return .failed(error.localizedDescription)
+        // The Live Activity view reads its category buttons from the shared
+        // snapshot. Publish it before requesting the presentation so the first
+        // render is complete rather than briefly empty.
+        saveWidgetSnapshot(context: context, now: now)
+        var lastError = "未知错误"
+        for attempt in 0..<5 {
+            do {
+                let activity = try Activity.request(
+                    attributes: TimeLogActivityAttributes(),
+                    content: liveContent(state: state),
+                    pushType: nil
+                )
+                // `Activity.request` returning does not guarantee that the
+                // system presentation is active yet. Confirm the exact new ID
+                // is observable and active before telling Settings it worked.
+                var becameActive = false
+                for _ in 0..<12 {
+                    if activity.activityState == .active,
+                       Activity<TimeLogActivityAttributes>.activities.contains(where: { $0.id == activity.id }) {
+                        becameActive = true
+                        break
+                    }
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+                if becameActive {
+                    // A first explicit update also wakes a presentation that
+                    // was requested while Shortcuts/app processes were handing
+                    // execution back to the system.
+                    await activity.update(liveContent(state: state))
+                    logger.info("Restarted and verified Live Activity on attempt \(attempt + 1): \(activity.id)")
+                    reloadWidgetTimelines()
+                    return .restarted
+                }
+                lastError = "系统创建了活动，但没有进入 active 状态"
+                await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .immediate)
+            } catch {
+                lastError = error.localizedDescription
+                logger.warning("Live Activity restart attempt \(attempt + 1) failed: \(lastError)")
+                if attempt < 4 {
+                    // The first retry is quick; later retries give iOS time to
+                    // clear its activity budget after the old item disappears.
+                    let delay = min(2_000, 400 * (1 << attempt))
+                    try? await Task.sleep(for: .milliseconds(delay))
+                }
+            }
         }
+        logger.error("Failed to restart Live Activity: \(lastError)")
+        return .failed(lastError)
     }
 
     /// Ends all active Live Activities for this app. Used for cleanup.
@@ -331,28 +427,36 @@ enum WidgetRefresher {
         let running = TrackingService.runningEntry(in: context)
         let remaining = TrackingService.remainingMs(for: now, in: context, now: now)
 
-        // 1. Clean up duplicate activities (should only ever be one)
+        // Prefer the activity that already matches the running category when
+        // an older build left duplicates. Otherwise keep the first active one.
+        // Most importantly, a category change is normal content evolution and
+        // must update this same activity — widget/background processes are
+        // allowed to update an activity but may not be allowed to create one.
+        let existingActivity = allActivities.first(where: {
+            $0.activityState == .active
+                && $0.content.state.categoryId == running?.category?.id
+        }) ?? allActivities.first(where: { $0.activityState == .active })
+            ?? allActivities.first
+
+        // 1. Clean up duplicate activities (should only ever be one), while
+        // preserving the primary item chosen above.
         if allActivities.count > 1 {
             logger.warning("Found \(allActivities.count) Live Activities, removing duplicates")
-            for activity in allActivities.dropFirst() {
+            for activity in allActivities where activity.id != existingActivity?.id {
                 let finalState = activity.content.state
                 await activity.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
             }
         }
 
-        var existingActivity = allActivities.first
-
-        // 2. Detect stale activity: the running entry's category doesn't match
-        //    the activity's stored category. This happens after a crash, force
-        //    quit, or app update left a zombie activity in the system.
+        // 2. A category mismatch is expected after tapping an app/widget
+        // category button. Keep the activity identity and update its state.
+        // Ending it here previously made every background widget interaction
+        // fail with "Target is not foreground" when it tried to recreate it.
         if let existing = existingActivity,
            let runningEntry = running,
            let category = runningEntry.category,
            existing.content.state.categoryId != category.id {
-            logger.info("Stale activity detected (category mismatch), ending and restarting")
-            let finalState = existing.content.state
-            await existing.end(ActivityContent(state: finalState, staleDate: nil), dismissalPolicy: .immediate)
-            existingActivity = nil
+            logger.info("Live Activity category changed; updating existing activity \(existing.id)")
         }
 
         let action = decideActivityAction(
@@ -374,7 +478,7 @@ enum WidgetRefresher {
             // self-updating `Text(timerInterval:)`, so the content is never
             // actually out of date. A stale date made the system dim and
             // eventually evict a perfectly good activity after an hour.
-            let content = ActivityContent(state: state, staleDate: nil)
+            let content = liveContent(state: state)
             do {
                 let activity = try Activity.request(
                     attributes: TimeLogActivityAttributes(),
@@ -386,7 +490,7 @@ enum WidgetRefresher {
                 logger.error("Failed to start Live Activity: \(error.localizedDescription)")
             }
         case .update(let state):
-            let content = ActivityContent(state: state, staleDate: nil)
+            let content = liveContent(state: state)
             await existingActivity?.update(content)
             logger.info("Updated activity: \(existingActivity?.id ?? "")")
         case .end:

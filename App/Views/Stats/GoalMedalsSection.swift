@@ -66,7 +66,7 @@ struct GoalMedalsSection: View {
     /// result. Editing an old time block reopens this screen with a new view,
     /// which also starts a fresh calculation.
     private var progressInputKey: String {
-        let medalRules = medals.map { "\($0.id.uuidString):\($0.requirementRaw):\($0.windowRaw):\($0.amount)" }
+        let medalRules = medals.map { "\($0.id.uuidString):\($0.requirementRaw):\($0.windowRaw):\($0.amountComparisonRaw):\($0.amount):\($0.secondaryComparisonRaw):\($0.secondaryAmount):\($0.conditionOperatorRaw)" }
             .joined(separator: "|")
         return "\(goal.id.uuidString)-\(entries.count)-\(plans.count)-\(completions.count)-\(medalRules)"
     }
@@ -107,9 +107,7 @@ struct MedalProgressRow: View {
                 Text(medal.title.isEmpty ? "未命名奖章" : medal.title)
                     .font(.callout)
                     .foregroundStyle(.primary)
-                Text(medal.requirement == .streak
-                     ? "\(medal.requirement.title) \(medal.amount)"
-                     : "\(medal.window.shortTitle)\(medal.requirement.title) \(medal.amount)")
+                Text(summary)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 if !progress.earned {
@@ -130,6 +128,19 @@ struct MedalProgressRow: View {
         }
         .padding(.vertical, 2)
     }
+
+    private var summary: String {
+        if medal.requirement == .streak { return "\(medal.requirement.title) \(medal.amount)" }
+        if medal.requirement == .totalAmount, medal.amountComparison == .atMost {
+            let primary = "\(medal.window.shortTitle)\(medal.amountComparison.title) \(medal.amount)"
+            guard medal.hasSecondaryCondition else { return primary }
+            return "\(primary) \(medal.conditionOperator.title) \(medal.secondaryComparison.title) \(medal.secondaryAmount)"
+        }
+        if medal.requirement == .totalAmount, medal.hasSecondaryCondition {
+            return "\(medal.window.shortTitle)\(medal.amountComparison.title) \(medal.amount) \(medal.conditionOperator.title) \(medal.secondaryComparison.title) \(medal.secondaryAmount)"
+        }
+        return "\(medal.window.shortTitle)\(medal.requirement.title) \(medal.amount)"
+    }
 }
 
 /// Create or edit one medal. Pushed onto the goal editor's navigation stack.
@@ -144,7 +155,12 @@ private struct MedalEditorView: View {
     @State private var icon = "🏅"
     @State private var requirement: MedalRequirement = .streak
     @State private var window: MedalWindow = .allTime
+    @State private var amountComparison: MedalAmountComparison = .atLeast
     @State private var amount = 7
+    @State private var hasSecondaryCondition = false
+    @State private var secondaryComparison: MedalAmountComparison = .atMost
+    @State private var secondaryAmount = 60
+    @State private var conditionOperator: MedalConditionOperator = .and
 
     /// A small palette beats a free-text emoji field, which would open the
     /// keyboard just to type one character.
@@ -190,10 +206,44 @@ private struct MedalEditorView: View {
                 // the decision people make first ("单日超额" vs "这一周"), and
                 // it decides which measures are even meaningful.
                 Picker("范围", selection: $window) {
-                    ForEach(MedalWindow.allCases) { Text($0.title).tag($0) }
+                    ForEach(availableWindows) { Text($0.title).tag($0) }
                 }
                 Picker("统计", selection: $requirement) {
                     ForEach(availableRequirements) { Text(measureTitle($0)).tag($0) }
+                }
+                if requirement == .totalAmount {
+                    Picker("比较方式", selection: $amountComparison) {
+                        ForEach(MedalOptions.amountComparisons(for: goal)) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    Toggle("组合另一条数量条件", isOn: $hasSecondaryCondition)
+                    if hasSecondaryCondition {
+                        Picker("组合方式", selection: $conditionOperator) {
+                            ForEach(MedalConditionOperator.allCases) { Text($0.title).tag($0) }
+                        }
+                        Picker("第二条件", selection: $secondaryComparison) {
+                            ForEach(MedalOptions.amountComparisons(for: goal)) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }
+                        HStack(spacing: 10) {
+                            Text("第二条件\(unit == "次" ? "次数" : "分钟")")
+                            Spacer()
+                            Button { secondaryAmount = max(1, secondaryAmount - 1) } label: { Image(systemName: "minus") }
+                                .buttonStyle(.bordered)
+                            TextField("数量", value: $secondaryAmount, format: .number)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.center)
+                                .frame(width: 64)
+                                .textFieldStyle(.roundedBorder)
+                            Button { secondaryAmount = min(100_000, secondaryAmount + 1) } label: { Image(systemName: "plus") }
+                                .buttonStyle(.bordered)
+                        }
+                        Text("两条数量条件使用同一个\(window.title)，可组合成范围，例如「至少 30 且不多于 60 分钟」。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 HStack(spacing: 10) {
                     Text(amountLabel)
@@ -236,13 +286,28 @@ private struct MedalEditorView: View {
             title = medal.title
             icon = medal.icon
             requirement = medal.requirement
-            window = MedalOptions.resolvedWindow(medal.window, for: goal, requirement: medal.requirement)
+            amountComparison = medal.amountComparison
+            hasSecondaryCondition = medal.hasSecondaryCondition
+            secondaryComparison = medal.secondaryComparison
+            secondaryAmount = medal.secondaryAmount == 0 ? 60 : medal.secondaryAmount
+            conditionOperator = medal.conditionOperator
+            window = MedalOptions.resolvedWindow(medal.window, for: goal, requirement: medal.requirement, comparison: medal.amountComparison)
             amount = medal.amount
         }
         // Switching type can invalidate the window (and vice versa): "累计达成"
         // needs a window bigger than the goal's own period.
         .onChange(of: requirement) { _, newRequirement in
-            window = MedalOptions.resolvedWindow(window, for: goal, requirement: newRequirement)
+            if newRequirement != .totalAmount { hasSecondaryCondition = false }
+            window = MedalOptions.resolvedWindow(window, for: goal, requirement: newRequirement, comparison: windowComparison)
+        }
+        .onChange(of: amountComparison) { _, newComparison in
+            window = MedalOptions.resolvedWindow(window, for: goal, requirement: requirement, comparison: windowComparison)
+        }
+        .onChange(of: secondaryComparison) { _, _ in
+            window = MedalOptions.resolvedWindow(window, for: goal, requirement: requirement, comparison: windowComparison)
+        }
+        .onChange(of: hasSecondaryCondition) { _, _ in
+            window = MedalOptions.resolvedWindow(window, for: goal, requirement: requirement, comparison: windowComparison)
         }
         .onChange(of: window) { _, newWindow in
             let allowed = MedalOptions.requirements(for: goal, window: newWindow)
@@ -257,6 +322,14 @@ private struct MedalEditorView: View {
     /// Only the combinations that measure something — see `MedalOptions`.
     private var availableRequirements: [MedalRequirement] {
         MedalOptions.requirements(for: goal, window: window)
+    }
+
+    private var availableWindows: [MedalWindow] {
+        MedalOptions.windows(for: goal, requirement: requirement, comparison: windowComparison)
+    }
+
+    private var windowComparison: MedalAmountComparison {
+        hasSecondaryCondition && secondaryComparison == .atMost ? .atMost : amountComparison
     }
 
     /// Names the measure in the goal's own units, so "累计时长" and
@@ -274,7 +347,9 @@ private struct MedalEditorView: View {
         case .streak: return "连续\(periodName)数"
         case .totalMet: return "\(window.shortTitle)达成\(periodName)数"
         
-        case .totalAmount: return "\(window.shortTitle)\(unit == "次" ? "次数" : "分钟")"
+        case .totalAmount:
+            let suffix = unit == "次" ? "次数" : "分钟"
+            return amountComparison == .atMost ? "\(window.shortTitle)\(suffix)上限" : "\(window.shortTitle)\(suffix)"
         }
     }
 
@@ -290,6 +365,12 @@ private struct MedalEditorView: View {
                 return "只要有\(windowName)达成了 \(amount) 个\(periodName)，就能拿到。"
             }
         case .totalAmount:
+            if hasSecondaryCondition {
+                return "在同一个\(windowName)内，实际数量需要满足两条条件：\(amountComparison.title) \(amount) \(unit)，\(conditionOperator.title) \(secondaryComparison.title) \(secondaryAmount) \(unit)。"
+            }
+            if amountComparison == .atMost {
+                return "只要有\(windowName)记录不多于 \(amount) \(unit)，就能拿到。"
+            }
             switch window {
             case .allTime:
                 return "累计记录满 \(amount) \(unit)就能拿到。"
@@ -317,7 +398,11 @@ private struct MedalEditorView: View {
         result.icon = icon
         result.requirement = requirement
         result.window = requirement == .streak ? .allTime : window
+        result.amountComparison = requirement == .totalAmount ? amountComparison : .atLeast
         result.amount = max(1, amount)
+        result.secondaryAmount = requirement == .totalAmount && hasSecondaryCondition ? max(1, secondaryAmount) : 0
+        result.secondaryComparison = secondaryComparison
+        result.conditionOperator = conditionOperator
         // The stamp is re-derived from history, so a changed condition must not
         // keep an award that is no longer deserved.
         result.earnedAt = nil

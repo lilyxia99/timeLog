@@ -147,6 +147,9 @@ private struct GoalCard: View {
 
     private var goalProgress: GoalProgress {
         switch goal.kind {
+        case .weeklyTotal:
+            let current = HabitGoalService.weeklyMinutes(for: goal, weekContaining: anchor, entries: entries)
+            return GoalProgress(current: current, target: goal.targetMinutes, unit: "分", title: "本周", isMaximum: false)
         case .monthlyTotal:
             let current = HabitGoalService.monthlyMinutes(for: goal, monthContaining: displayedMonth, entries: entries)
             return GoalProgress(current: current, target: goal.targetMinutes, unit: "分", title: "本月", isMaximum: false)
@@ -379,6 +382,7 @@ private struct CompletionPeriodHeatmap: View {
 
 private struct GoalEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
     let categories: [Category]
     let plans: [PlanEntry]
     var goal: HabitGoal?
@@ -407,6 +411,11 @@ private struct GoalEditorSheet: View {
     @State private var hasEndDate = false
     @State private var startDate = Date.now
     @State private var endDate = Date.now
+    @State private var warningEnabled = false
+    @State private var warningTime = Date.now
+    @State private var warningLeadMinutes = 10
+    @State private var isSaving = false
+    @State private var notificationPermissionDenied = false
 
     var body: some View {
         NavigationStack {
@@ -414,13 +423,27 @@ private struct GoalEditorSheet: View {
                 Section("目标") {
                     TextField("名称，例如：每日创作", text: $title)
                     TextField("小组件简介（可留空）", text: $subtitle)
-                    Picker("分类", selection: $categoryID) {
-                        Text("选择分类").tag(Optional<UUID>.none)
-                        ForEach(categories) { Text($0.name).tag(Optional($0.id)) }
+                    // A navigation-link Picker inside this editing sheet can
+                    // be popped while SwiftData is updating the category
+                    // selection, which crashes on a newly-created goal. A
+                    // direct menu has no secondary navigation state to lose.
+                    HStack {
+                        Text("分类")
+                        Spacer()
+                        Menu {
+                            ForEach(categories) { category in
+                                Button {
+                                    categoryID = category.id
+                                    additionalCategoryIDs.remove(category.id)
+                                } label: {
+                                    Label(category.name, systemImage: categoryID == category.id ? "checkmark" : "circle")
+                                }
+                            }
+                        } label: {
+                            Text(categories.first(where: { $0.id == categoryID })?.name ?? "选择分类")
+                                .foregroundStyle(categoryID == nil ? Color.secondary : Color.primary)
+                        }
                     }
-                    // A menu-style picker can't be scrolled once the list of
-                    // categories outgrows the popover; a pushed list always can.
-                    .pickerStyle(.navigationLink)
                     // A habit is often spread over more than one category —
                     // "创作" and "研读学习" can both count towards writing.
                     NavigationLink {
@@ -530,6 +553,32 @@ private struct GoalEditorSheet: View {
                         DatePicker("结束", selection: $endDate, in: (hasStartDate ? startDate : .distantPast)..., displayedComponents: .date)
                     }
                 }
+                if kind != .monthlyCompletionCount {
+                    Section("目标警告") {
+                        Toggle("手机提醒", isOn: $warningEnabled.animation())
+                        if warningEnabled {
+                            if kind == .dailyMaximum {
+                                Stepper(
+                                    "离上限还差 \(warningLeadMinutes) 分钟时提醒",
+                                    value: $warningLeadMinutes,
+                                    in: 1...max(1, targetMinutes)
+                                )
+                                Text("当前目标累计到 \(max(0, targetMinutes - warningLeadMinutes)) 分钟时提醒。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                DatePicker(
+                                    "未达到目标时提醒",
+                                    selection: $warningTime,
+                                    displayedComponents: .hourAndMinute
+                                )
+                                Text(minimumWarningExplanation)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
                 if kind == .weeklyDayMinimum {
                     Section("生效日") {
                         HStack {
@@ -549,10 +598,20 @@ private struct GoalEditorSheet: View {
             .navigationTitle(goal == nil ? "一个小目标" : "编辑目标")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存") { save() }.disabled(categoryID == nil || completionSources.isEmpty || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isSaving ? "保存中…" : "保存") { save() }
+                        .disabled(
+                            isSaving || categoryID == nil || completionSources.isEmpty
+                                || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
+                }
             }
             .onAppear {
-                guard let goal else { categoryID = categories.first?.id; return }
+                guard let goal else {
+                    categoryID = categories.first?.id
+                    warningTime = warningDate(for: 20 * 60)
+                    return
+                }
                 additionalCategoryIDs = Set(goal.additionalCategoryIDs)
                 selectedPlanIDs = Set(goal.countedPlanIDs)
                 title = goal.title; subtitle = goal.subtitle; categoryID = goal.categoryID; kind = goal.kind; targetMinutes = goal.targetMinutes; weekdayMask = goal.weekdayMask
@@ -560,6 +619,14 @@ private struct GoalEditorSheet: View {
                 completionSource = goal.completionSource; completionPlanID = goal.completionPlanID; completionPeriod = goal.completionPeriod; completionEveryN = goal.completionEveryN; customColorHex = goal.customColorHex
                 if let start = goal.startDate { hasStartDate = true; startDate = start }
                 if let end = goal.endDate { hasEndDate = true; endDate = end }
+                warningEnabled = goal.warningEnabled
+                warningTime = warningDate(for: goal.warningMinuteOfDay)
+                warningLeadMinutes = goal.warningLeadMinutes
+            }
+            .alert("目标已保存", isPresented: $notificationPermissionDenied) {
+                Button("知道了") { dismiss() }
+            } message: {
+                Text("TimeLog 没有通知权限。请在系统设置中允许通知，目标警告才会出现。")
             }
         }
     }
@@ -608,8 +675,44 @@ private struct GoalEditorSheet: View {
         result.completionPeriod = completionPeriod; result.completionEveryN = max(1, completionEveryN); result.customColorHex = customColorHex
         result.startDate = hasStartDate ? Calendar.current.startOfDay(for: startDate) : nil
         result.endDate = hasEndDate ? Calendar.current.startOfDay(for: max(endDate, hasStartDate ? startDate : endDate)) : nil
+        result.warningEnabled = warningEnabled && kind != .monthlyCompletionCount
+        let timeParts = Calendar.current.dateComponents([.hour, .minute], from: warningTime)
+        result.warningMinuteOfDay = (timeParts.hour ?? 20) * 60 + (timeParts.minute ?? 0)
+        result.warningLeadMinutes = min(max(1, targetMinutes), max(1, warningLeadMinutes))
         onSave(result)
-        dismiss()
+        guard result.warningEnabled else {
+            dismiss()
+            return
+        }
+        isSaving = true
+        Task { @MainActor in
+            let granted = await GoalReminderService.requestAuthorizationAndSchedule(in: context)
+            isSaving = false
+            if granted {
+                dismiss()
+            } else {
+                notificationPermissionDenied = true
+            }
+        }
+    }
+
+    private func warningDate(for minuteOfDay: Int) -> Date {
+        Calendar.current.date(
+            bySettingHour: minuteOfDay / 60,
+            minute: minuteOfDay % 60,
+            second: 0,
+            of: .now
+        ) ?? .now
+    }
+
+    private var minimumWarningExplanation: String {
+        switch kind {
+        case .dailyMinimum: return "到这个时间仍未达到每日最低时长时提醒。"
+        case .weeklyDayMinimum: return "在生效日到这个时间仍未达到最低时长时提醒。"
+        case .weeklyTotal: return "每周最后一天到这个时间仍未达到本周目标时提醒。"
+        case .monthlyTotal: return "每月最后一天到这个时间仍未达到本月目标时提醒。"
+        case .dailyMaximum, .monthlyCompletionCount: return ""
+        }
     }
 
     private var targetLabel: String {
