@@ -1,6 +1,6 @@
 # TimeLog Next · 自托管试运行版
 
-这是单用户测试发布包。app/RELEASE 标识版本，app/server、app/web 和 app/contracts/v1 随包提供。运行环境是 Node 24、SQLite、外部 Docker 网络 homelab。iOS 正式库、老版 JSON、Notion 和 APNs 均未接入。
+这是单用户测试发布包。app/RELEASE 标识版本，app/server、app/web 和 app/contracts/v1 随包提供。运行环境是 Node 24、SQLite、外部 Docker 网络 homelab。默认不连接外部服务。可选用服务器后台队列将已结束的时间块单向写入已有 Notion 数据源。iOS 正式库和 APNs 未接入。
 
 ## 访问范围
 
@@ -66,3 +66,43 @@ verify 检查摘要、完整性、版本、游标、记录总数和运行中计�
 - 新增目标、时间分配或早晚总结后，旧版无法读取这些记录，即使 schema 编号相同也要按不兼容流程处理。
 - 数据兼容时恢复上一版发布文件及 RELEASE_ID，核对镜像存在，再执行 `docker compose up -d --no-deps --no-build --pull never --wait timelog-next`。
 - 若 schema 不兼容，先停止新服务和写入。获得恢复授权后将整个原 data 目录改名保留，把已校验的 restored-UUID 目录作为全新 data，核对其映射权限后启动匹配版本。不要覆盖单个数据库文件或混用 WAL。恢复点之后的新增记录需要单独核对。不得删除原库或对其他 Compose 项目执行 down。
+
+## 可选的 Notion 时间记录同步
+
+常规更新只使用 compose.yaml。没有 Notion 配置时不创建同步队列，不向 Notion 发请求。同步开关作用于整台服务器，任何能访问此单用户私网站点的人都能操作它。配置完成并开启后，服务器会将结束、补录及修改的实际时间块异步写入指定数据源。计划、待办、运行中计时和其他个人数据不会作为时间块上传。网页关闭后服务器继续处理已收到的记录。离线浏览器中的改动需要先联网同步到服务器。
+
+### 连接已有数据源
+
+1. 等用户提供目标库链接和字段映射，核对具体的数据源 ID。链接中的数据库 ID 或视图 ID 不能直接当作数据源 ID。只给集成授权所需的数据源以及读取、创建和更新页面所需权限。先确认可用的唯一编号列，不能自动修改已有库结构。
+2. 在服务器的 deploy/secrets/ 中保存两个文件。notion-token 为仅包含集成令牌的一行纯文本，notion-mapping.json 为以下格式的 JSON。确保容器的 1000:1000 用户可读且只有受信任用户能访问。禁止把令牌放入镜像、前端、聊天、日志、仓库或发布包。保留整个 secrets 目录供升级使用。
+3. 示例字段名需要替换为目标库的实际字段名。id 是专用文本列，title 是标题列，start 是日期列。默认将起止时间写为日期范围。若开始和结束分列，可增加 end 日期列。category 可映射为单选或文本，minutes 为数字，notes 为文本。未指定的可选列不写入。标题写分类名。只配置允许由 TimeLog 更新的列。
+
+```json
+{
+  "dataSourceId": "<目标数据源 UUID>",
+  "fields": {
+    "id": "TimeLog ID",
+    "title": "名称",
+    "start": "时间",
+    "category": "分类",
+    "minutes": "分钟",
+    "notes": "备注"
+  }
+}
+```
+
+4. 配置就绪后在 deploy 目录执行以下命令。启用此功能后的升级也需要沿用两个 Compose 文件。
+
+```sh
+docker compose -f compose.yaml -f compose.notion.yaml config --quiet
+docker compose -f compose.yaml -f compose.notion.yaml up -d --no-deps --build --wait timelog-next
+```
+
+5. 设置页点「检查连接与字段」只读取数据源结构。通过后手动开启自动同步，再以一条获准的测试记录核对实际写权限、时区和字段。不要直接批量写入。开关关闭时停止发送，保留已排队记录，暂停期间的全新记录可稍后补传。已经发出的请求可能仍会完成。
+
+### 历史补传与故障处理
+
+- 「补传网页历史记录」排入尚未入队的已结束记录。旧 iOS App 可在备份设置导出 JSON，选择「从旧 App 的 JSON 补传」，预览后确认。浏览器只提取时间块，不上传备份原件，不改写网页主库。旧版新的本地记录须再次导出补传。
+- 队列按 web:UUID 和 ios:UUID 分别去重。写入前按编号和开始时间查询。编号唯一匹配时更新映射的列。遇到同开始时间但编号不匹配、编号重复或查询结果过多时，保留原页面并标记失败，核对后再重试。删除网页记录不会清理 Notion 页面。这里不从 Notion 回写网页，不替代旧版的关联任务累计分钟数功能。
+- 网络错误自动延迟重试，限流遵循 Retry-After。连续失败会转为待人工重试。网页端可刷新状态和重试失败项。跨设备对同一 Notion 库只运行一个写入服务。字段映射或数据源变化后重新检查，原队列不会投递到新目标。
+- 可选 SQLite 表 notion_jobs 和 notion_settings 位于主库内，随在线备份保存。恢复副本更换 store ID，默认不发送原队列，需重新授权并核对历史补传。启用过可选表的数据库不能直接交给不认识这些表的旧镜像。回滚前停止写入并保留完整快照，在独立目录验证恢复，防止丢失升级后的新记录。

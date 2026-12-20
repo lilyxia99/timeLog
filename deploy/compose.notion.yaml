@@ -1,0 +1,14 @@
+# Optional overlay. Only mount these files after the target is confirmed.
+services:
+  timelog-next:
+    environment:
+      NOTION_CONFIG_FILE: /run/secrets/notion-mapping
+      NOTION_TOKEN_FILE: /run/secrets/notion-token
+    secrets:
+      - notion-mapping
+      - notion-token
+secrets:
+  notion-mapping:
+    file: ./secrets/notion-mapping.json
+  notion-token:
+    file: ./secrets/notion-token

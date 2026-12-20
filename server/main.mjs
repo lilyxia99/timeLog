@@ -10,7 +10,14 @@ process.umask(0o077)
 if (process.env.NODE_ENV === 'production' && !origin) throw Error('Missing APP_ORIGIN')
 const dir = DATA_DIR || fileURLToPath(new URL('data/',import.meta.url))
 mkdirSync(dir,{recursive:true,mode:0o700})
-const store = openStore(join(dir,'timelog.sqlite'))
+let notion
+if(process.env.NOTION_CONFIG_FILE){
+  try {
+    notion=JSON.parse(readFileSync(process.env.NOTION_CONFIG_FILE,'utf8'))
+    notion.token=readFileSync(process.env.NOTION_TOKEN_FILE,'utf8').trim()
+  } catch {throw Error('Check the Notion configuration and token files')}
+}
+const store = openStore(join(dir,'timelog.sqlite'),notion)
 const api = service(store,{origin,token,basePath,access})
 api.listen(Number(PORT))
 api.server.on('listening',() => console.log((origin || 'http://127.0.0.1:'+api.server.address().port)+basePath))

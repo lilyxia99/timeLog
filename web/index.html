@@ -46,14 +46,15 @@
 <h1>设置</h1>
 <section>
 <h2>本机偏好</h2>
+<label>默认打开<select id="startup"></select></label>
 <label>外观模式<select id="theme" aria-label="外观模式"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
 <label>拖选精度<select id="precision"></select></label>
-<p class="hint">外观和拖选精度保存在当前浏览器中。</p>
+<p class="hint">启动视图、外观和拖选精度保存在当前浏览器中。</p>
 </section>
 <section>
 <h2>首页内容</h2>
 <div id="homeChoices"></div>
-<p class="hint">选择首页显示的内容，偏好保存在当前浏览器中。</p>
+<p class="hint">选中多个方块视图时，在首页切换查看。</p>
 </section>
 <section>
 <div class="heading"><h2>时间分类</h2><button class="link" id="addCategory"><i data-icon="plus"></i>添加分类</button></div>
@@ -64,6 +65,28 @@
 <div class="heading"><h2>数据同步</h2><button class="link" id="resync">立即同步</button></div>
 <div id="syncState" role="status"></div>
 <p class="hint">时间记录、待办和分类会自动同步到服务器。离线时的修改会在重新连接后同步。</p>
+</section>
+<section id="notion">
+<div class="heading"><h2>Notion 时间记录</h2><button class="link" id="notionRefresh">刷新状态</button></div>
+<p id="notionState" role="status">正在检查配置…</p>
+<p id="notionInfo" class="hint"></p>
+<div id="notionActions" hidden>
+<label>自动同步已结束的时间块<input type="checkbox" id="notionEnabled"></label>
+<div class="row">
+<button class="link" data-notion="check">检查连接与字段</button>
+<button class="link" data-notion="retry" hidden>重试失败项</button>
+</div>
+<div id="notionHistory" hidden>
+<button class="link" data-notion="backfill">补传网页历史记录</button>
+<details><summary>从旧 App 的 JSON 补传</summary>
+<p class="hint">先在旧 App 导出 JSON。选择文件后只在本机预览，确认后仅把已结束的时间块加入 Notion 队列，不改动网页时间轴。</p>
+<input id="iosFile" type="file" accept=".json,application/json">
+<p id="iosPreview"></p>
+<button id="iosSend" class="link" disabled>加入补传队列</button>
+</details>
+</div>
+</div>
+<p role="alert" id="notionError"></p>
 </section>
 </div>
 <div class="columns">
@@ -90,12 +113,6 @@
 <button id="useGap" class="primary">仅使用空白时段</button>
 <button id="overwrite">覆盖重叠部分</button>
 <button id="keepOriginal">取消</button>
-</dialog>
-<dialog id="filterDialog" aria-labelledby="filterTitle">
-<div class="heading"><h2 id="filterTitle">汇总显示</h2><button aria-label="关闭"><i data-icon="close"></i></button></div>
-<div id="filterChoices"></div>
-<p class="hint">仅影响首页和流水账汇总。剩余时间按全天减去所有已记录时间计算。</p>
-<button class="primary" id="filterDone">完成</button>
 </dialog>
 <dialog id="chooseDialog"><div class="heading"><h2>选择分类计时</h2><button aria-label="关闭"><i data-icon="close"></i></button></div><div class="choices"></div></dialog>
 <dialog id="dialog"><form id="form"><div class="heading"><h2></h2><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button></div>

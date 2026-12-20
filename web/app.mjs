@@ -2,6 +2,7 @@ import {dayStart, shiftDay, slices} from './model.mjs'
 import {calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays} from './timeline.mjs'
 import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
+import {notionSettings} from './notion-ui.mjs'
 import {gridControls} from './gestures.mjs'
 
 const $ = selector=>document.querySelector(selector)
@@ -51,13 +52,34 @@ function loadSet(key,fallback=[]){
 function saveSet(key,values){
   localStorage.setItem(prefKey(key),JSON.stringify([...values]))
 }
-const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记录时间',tasks:'当天待办',history:'流水账'}
+const homeCalendars={grid:'日方块',week:'周视图',compare:'计划与变化'}
+const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记录时间',...homeCalendars,stats:'统计',tasks:'当天待办',history:'流水账'}
+let homeCalendar
+
 let home,hiddenSummary
 const views={tasks:{overlay:'计划与变化',todo:'一个个来'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
+const startupViews={home:'首页',grid:'日方块',week:'周视图',list:'流水账',...views.tasks,...views.stats,settings:'设置'}
+const startup=$('#startup')
+startup.replaceChildren(...Object.entries(startupViews).map(([id,label])=>new Option(label,id)))
+startup.onchange=()=>localStorage.setItem(prefKey('startup'),startup.value)
+function selectView(view){
+  if(Object.hasOwn(views.tasks,view)){
+    selected.tasks=view
+    tab='tasks'
+  }else if(Object.hasOwn(views.stats,view)){
+    selected.stats=view
+    tab='stats'
+  }else if(['grid','week','list'].includes(view)){
+    mode=view
+    tab='day'
+  }else tab=view
+  for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',b.dataset.tab===tab)
+}
 const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,limit:40,metric:'heatmap'}
 let taskScope='1'
 let customDays=5,visibleDays=31
+const notion=notionSettings()
 const controls=gridControls($('#panel'),{read:()=>state,send,message})
 let mode=localStorage.getItem(preference)
 $('#precision').innerHTML=snapOptions
@@ -83,6 +105,10 @@ function render(data,status) {
   state=data
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
+    homeCalendar=localStorage.getItem(prefKey('calendar'))
+    const initial=localStorage.getItem(prefKey('startup'))
+    startup.value=Object.hasOwn(startupViews,initial)?initial:'home'
+    if(!mini) selectView(startup.value)
     hiddenSummary=loadSet('summary',['free'])
     options.hidden=loadSet('stats:'+options.scope)
   }
@@ -150,6 +176,7 @@ function draw() {
   const settings=tab==='settings'
   $('#views').hidden=mini || timeline || settings || isHome
   $('#settings').hidden=!settings
+  notion.visible(settings)
   $('.columns').hidden=$('.datebar').hidden=settings
   if(settings){
     document.body.dataset.view='settings'
@@ -212,7 +239,10 @@ function dayView(now) {
   const show=key=>!isHome || home.has(key)
   const summary=show('summary')?summaryView(rows,now,live):''
   const tasks=isHome && home.has('tasks')?taskList(now):''
-  if(!show('history')) return summary+tasks
+  const charts=isHome && home.has('stats')?distributionView(state,day,now,options):''
+  const calendar=isHome?homeCalendarView(now):''
+  const content=summary+calendar+charts+tasks
+  if(!show('history')) return content
   const history=`<section class="history"><div class="heading"><h2>流水账</h2><button class="link" data-add>${icon('plus')}补录</button></div>
     ${rows.map(e=>{
       const c=category(e.category)
@@ -221,42 +251,36 @@ function dayView(now) {
         <span class="block"><b>${esc(c.name)}</b><small>${esc(e.notes||'添加备注')}</small></span>
         <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}</section>`
-  return summary+tasks+history
+  return content+history
+}
+function homeCalendarView(now){
+  const enabled=Object.entries(homeCalendars).filter(([id])=>home.has(id))
+  if(!enabled.length) return ''
+  if(!enabled.some(([id])=>id===homeCalendar)) homeCalendar=enabled[0][0]
+  const tabs=enabled.length>1?`<div class="pills" aria-label="首页时间视图">${switches('calendar',Object.fromEntries(enabled),homeCalendar)}</div>`:''
+  return `<div class="homeCalendar fit">${tabs}${calendarView(state,day,now,homeCalendar,icon,homeCalendar==='compare').html}</div>`
 }
 function summaryView(rows,now,live){
   const visible=rows.filter(r=>!hiddenSummary.has(r.category))
   const total=sum(visible)
   const ticking=live && !hiddenSummary.has(running?.category)
   const remaining=Math.max(0,shiftDay(day,1)-day-sum(rows))
-  const showFree=!hiddenSummary.has('free')
-  const totals=state.categories.map(c=>({...c,ms:sum(visible.filter(r=>r.category===c.id))}))
-    .filter(c=>c.ms>0).sort((a,b)=>b.ms-a.ms)
-  const capacity=total+(showFree?remaining:0)
-  const filtered=state.categories.some(c=>hiddenSummary.has(c.id))
-  const free=showFree?`<span class="free"><i class="dot"></i>剩余时间 <b ${live?'data-until="'+(now+remaining)+'"':''}>${duration(remaining)}</b></span>`:''
-  return `<section class="summary"><div class="heading"><h2>已记录时间</h2>
-    <button class="link" data-filter>${icon('settings')}${filtered?'已筛选':'显示选项'}</button></div>
+  const totals=state.categories.map(c=>({...c,ms:sum(rows.filter(e=>e.category===c.id))}))
+    .filter(c=>c.ms>0 || live && running?.category===c.id).sort((a,b)=>b.ms-a.ms)
+  const filtered=totals.some(c=>hiddenSummary.has(c.id))
+  totals.push({id:'free',name:'剩余时间',colorHex:'#9fada9',ms:remaining})
+  const shown=totals.filter(c=>!hiddenSummary.has(c.id) && c.ms>0)
+  const capacity=shown.reduce((n,c)=>n+c.ms,0)
+  const labels=totals.map(c=>{
+    const timer=!live?'':c.id==='free'?`data-until="${now+c.ms}"`:running.category===c.id?`data-since="${now-c.ms}"`:''
+    return `<button data-summary-id="${c.id}" aria-pressed="${!hiddenSummary.has(c.id)}">${dot(c)}<span>${esc(c.name)}</span><b ${timer}>${duration(c.ms)}</b></button>`
+  }).join('')
+  return `<section class="summary"><div class="heading"><h2>已记录时间</h2><small>点分类显示或隐藏</small></div>
     <div class="summaryTotal"><strong ${ticking?'data-since="'+(now-total)+'"':''}>${duration(total)}</strong>
     <small>${filtered?'所选分类 · ':''}${visible.length} 条记录</small></div>
-    <div class="strip">${totals.map(c=>`<div style="background:${c.colorHex};width:${c.ms/capacity*100}%"></div>`).join('')}
-    ${showFree && remaining?`<div class="free" style="width:${remaining/capacity*100}%"></div>`:''}</div>
-    <div class="legend">${totals.map(c=>`<span>${dot(c)}${esc(c.name)} <b ${ticking&&running?.category===c.id?'data-since="'+(now-c.ms)+'"':''}>${duration(c.ms)}</b></span>`).join('')}${free}</div></section>`
+    <div class="strip">${shown.map(c=>`<div style="background:${c.colorHex};width:${c.ms/capacity*100}%"></div>`).join('')}</div>
+    <div class="legend">${labels}</div></section>`
 }
-const filters=$('#filterDialog')
-function showFilters(){
-  const choices=[{id:'free',name:'剩余时间',colorHex:'#9fada9'},...state.categories]
-  $('#filterChoices').innerHTML=choices.map(c=>`<label>${dot(c)}<span>${esc(c.name)}</span>
-    <input type="checkbox" data-summary-id="${c.id}" ${hiddenSummary.has(c.id)?'':'checked'}></label>`).join('')
-  filters.showModal()
-}
-$('#filterChoices').onchange=e=>{
-  const id=e.target.dataset.summaryId
-  if(e.target.checked) hiddenSummary.delete(id)
-  else hiddenSummary.add(id)
-  saveSet('summary',hiddenSummary)
-  draw()
-}
-$('#filterDone').onclick=$('#filterDialog .heading button').onclick=()=>filters.close()
 $('#editHome').onclick=()=>{
   $('nav [data-tab=settings]').click()
   $('#homeChoices input').focus()
@@ -452,12 +476,35 @@ $('#panel').onclick=e=>{
     if(lane) fillSlot(lane,e.clientX)
     return
   }
-  if(b.hasAttribute('data-filter')) return showFilters()
+  if(b.dataset.summaryId){
+    const id=b.dataset.summaryId
+    if(hiddenSummary.has(id)) hiddenSummary.delete(id)
+    else hiddenSummary.add(id)
+    saveSet('summary',hiddenSummary)
+    draw()
+    return
+  }
+  if(b.dataset.calendar){
+    homeCalendar=b.dataset.calendar
+    localStorage.setItem(prefKey('calendar'),homeCalendar)
+    draw()
+    return
+  }
+  if(tab==='home' && b.id==='expand'){
+    selectView(homeCalendar==='compare'?'overlay':homeCalendar)
+    window.scrollTo(0,0)
+    draw()
+    return
+  }
   if(b.id==='expand') return focusGrid()
   if(b.dataset.shift) {day=shiftDay(day,Number(b.dataset.shift));draw();return}
   if(b.dataset.pick) {
     day=Number(b.dataset.pick)
-    if(tab==='day' && mode==='week') setMode('grid')
+    if(tab==='home' && homeCalendar==='week'){
+      selectView('grid')
+      window.scrollTo(0,0)
+      draw()
+    }else if(tab==='day' && mode==='week') setMode('grid')
     else draw()
     return
   }

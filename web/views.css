@@ -181,7 +181,7 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 
 /* The timer, category keys and chart swatches retain their category colors. */
 :root[data-theme=dark]{color-scheme:dark;background:#0f1515;color:#ecf3ef;--brand:#76dfbb;--muted:#acbcb6;--line:#35403e;--surface:#192220;--soft:#242f2c;--selected:#26463e}
-[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#newCategory,#picker,.datebar button,#theme,#precision,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
+[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#newCategory,#picker,.datebar button,#theme,#precision,#startup,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
 @media(min-width:761px){[data-theme=dark] .groups{background:var(--surface)}}
 [data-theme=dark] .mini .groups{background:var(--surface)}
 [data-theme=dark] .timer{background:var(--fill,#103f36);color:var(--ink,white)}
@@ -370,16 +370,10 @@ body[data-tab=home] .datebar{grid-column:1}
 body[data-tab=home] .columns{min-width:0}
 .summaryTotal{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .summaryTotal strong{margin:4px 0 12px}
-.summary .free .dot,.summary .strip .free{background:#9fada9}
-.summary .legend span{min-width:0;max-width:100%}
 .summary .legend b{flex:none}
-.summary .link{font-size:13px;gap:5px}
-#settings #homeChoices label,#filterChoices label{display:flex;align-items:center;gap:8px;padding:9px 0;margin:0;cursor:pointer}
-#homeChoices,#filterChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;margin-top:10px}
-#homeChoices input,#filterChoices input{flex:none;width:18px;height:18px;accent-color:var(--brand);margin:0 0 0 auto}
-#filterChoices label:first-child{grid-column:1/-1;border-bottom:1px solid var(--line)}
-#filterChoices span{overflow-wrap:anywhere}
-#filterDone{margin:16px 0 0 auto}
+#settings #homeChoices label{display:flex;align-items:center;gap:8px;padding:9px 0;margin:0;cursor:pointer}
+#homeChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;margin-top:10px}
+#homeChoices input{flex:none;width:18px;height:18px;accent-color:var(--brand);margin:0 0 0 auto}
 #swatches button:hover{box-shadow:inset 0 0 0 2px currentColor}
 #swatches button{font-size:inherit}
 #fields input[type=color]{padding:3px;cursor:pointer}
@@ -407,7 +401,7 @@ body[data-tab=home] .columns{min-width:0}
   body[data-tab=home] .datebar{justify-content:flex-start;gap:12px}
   body[data-tab=home] .datebar h1 small{display:block;margin:2px 0 0}
   body[data-tab=home] #editHome{font-size:13px;gap:4px;padding-inline:4px}
-  #homeChoices,#filterChoices{font-size:14px;column-gap:14px}
+  #homeChoices{font-size:14px;column-gap:14px}
   .summary .legend{gap:0 14px}
 }
 @media(max-width:490px){
@@ -425,5 +419,35 @@ body[data-tab=home] .columns{min-width:0}
   body[data-tab=home] .datebar button,body[data-tab=home] #picker{padding-inline:3px;min-width:26px}
   body[data-tab=home] #editHome{font-size:12px;padding-inline:0}
   body[data-tab=home] h1{font-size:14px}
-  #filterChoices{grid-template-columns:minmax(0,1fr)}
 }
+
+.summary .legend{gap:5px 9px;margin-top:12px}
+.summary .legend button{background:var(--soft,#f3f6f5);min-width:0;max-width:100%;padding:7px 9px;gap:6px;min-height:34px;font-size:13px}
+.summary .legend span{display:block;overflow-wrap:anywhere;min-width:0;margin:0}
+.summary .legend button[aria-pressed=false]{opacity:.6}
+.summary .legend [aria-pressed=false] :is(b,span){text-decoration:line-through}
+.summary .legend [aria-pressed=false] .dot{filter:grayscale(1)}
+.homeCalendar{min-width:0}
+.homeCalendar .pills{margin-bottom:6px}
+.homeCalendar .calendar{display:flex;flex-direction:column;height:clamp(540px,83dvh,850px)}
+.homeCalendar .tools{height:auto;min-height:0}
+.homeCalendar .palette{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);overflow:visible}
+.homeCalendar .palette button{min-height:0}
+.homeCalendar .workbench:has(.palette button:nth-child(14)){grid-template-columns:minmax(0,1fr) clamp(105px,30%,176px)}
+.homeCalendar .palette:has(button:nth-child(14)){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:540px){
+  .homeCalendar .calendar{padding:7px}
+  .summary .legend button{font-size:12px}
+  .summary .heading small{font-size:11px}
+}
+
+#notionState,#iosPreview,#notionError{font-size:13px;line-height:1.6;margin-top:6px}
+#notionError{color:#bd4040}
+[data-theme=dark] #notionError{color:#ffada5}
+#notion .row{flex-wrap:wrap;justify-content:space-between}
+#notionEnabled{width:19px;height:19px;accent-color:var(--brand)}
+#notion .link{padding-inline:0}
+#notion button:disabled{opacity:.5}
+#notion details{margin-top:8px;border-top:1px solid var(--line);padding-top:12px}
+#notion summary{cursor:pointer;color:var(--brand);font-size:14px}
+#iosFile{width:100%;margin:10px 0;font-size:13px}

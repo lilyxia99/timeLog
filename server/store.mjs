@@ -1,3 +1,4 @@
+import { notionSync } from './notion.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { changes, apply, collections, Conflict, Invalid } from '../web/model.mjs'
@@ -8,7 +9,7 @@ const defaults = [
   ['睡觉','#202F6E'],['狗','#8A7A2E']
 ]
 export const schemaVersion = 1
-export function openStore(path) {
+export function openStore(path,config,notionOptions) {
   const db = new DatabaseSync(path)
   const version = db.prepare('PRAGMA user_version').get().user_version
   if (version > schemaVersion) {
@@ -16,7 +17,7 @@ export function openStore(path) {
     throw Error('SQLite schema is newer than this release')
   }
   const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()
-  if ((tables.length || version) && tables.map(t=>t.name).join(',') !== 'metadata,operations,records') {
+  if ((tables.length || version) && !['metadata,operations,records','metadata,notion_jobs,notion_settings,operations,records'].includes(tables.map(t=>t.name).join(','))) {
     db.close()
     throw Error('Unrecognized database. Use a separate TimeLog Next directory.')
   }
@@ -59,8 +60,10 @@ export function openStore(path) {
   for (const row of db.prepare('SELECT kind,value FROM records ORDER BY rowid').all()) {
     state[row.kind].push(JSON.parse(row.value))
   }
+  const notion=config?notionSync(db,config,()=>state,transaction,notionOptions):null
   return {
-    close: () => db.close(),
+    notion,
+    close(){notion?.close();db.close()},
     ready() {
       try { return latest.get().version === state.version }
       catch { return false }
@@ -88,10 +91,14 @@ export function openStore(path) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))
         }
         for (const id of patch.deleted ?? []) remove.run(id)
+        notion?.capture(patch)
         record.run(patch.version, op.operationId, body, JSON.stringify(patch))
         return {version:patch.version,patch}
       })
-      if (!result.repeated) state = apply(state,result.patch)
+      if (!result.repeated) {
+        state=apply(state,result.patch)
+        notion?.wake()
+      }
       return result
     }
   }

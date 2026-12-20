@@ -51,3 +51,7 @@
 - server/store.test.mjs 覆盖 SQLite 重启、重试、过期停止、并发、跨日和删除。
 - tests/browser.cjs 在临时端口以两个独立 Chrome 会话联调，使用内存库。
 - tests/NativeSmoke.swift 与 tests/native-smoke.mjs 使用临时端口，验证 Swift 收发。
+
+## 可选 Notion 出站队列
+
+GET /api/v1/notion 返回配置状态、开关、排队数、失败数、完成数和上次成功时间，不返回凭据。未配置时返回 {"configured":false}。POST /api/v1/notion 复用现有访问控制和来源校验。action 可为 check、enable、disable、backfill、retry、legacy。check 仅检查映射字段，enable 需先检查。legacy 的 rows 包含旧 iOS 记录的 id、category 名、startTs、endTs 和 notes，客户端按 64 KiB 以下分批提交。队列与网页记录共用 SQLite 事务，投递在提交后进行。同步状态独立于业务版本号。

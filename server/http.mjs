@@ -7,7 +7,7 @@ import { Invalid, Conflict } from '../web/model.mjs'
 const assets = new Map(Object.entries({
   'index.html':'text/html', 'style.css':'text/css', 'app.mjs':'text/javascript',
   'timeline.mjs':'text/javascript','gestures.mjs':'text/javascript','stats.mjs':'text/javascript','views.css':'text/css',
-  'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
+  'notion-ui.mjs':'text/javascript', 'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
   'manifest.webmanifest':'application/manifest+json', 'sw.js':'text/javascript'
 }).map(([file,type]) => ['/'+file,[type,readFileSync(new URL('../web/'+file,import.meta.url))]]))
 
@@ -73,6 +73,7 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
           return res.end(asset[1])
         }
         if (!auth(req)) return send(401,{error:'请登录'})
+        if (path === '/api/v1/notion') return send(200,store.notion?.status()??{configured:false})
         if (path === '/api/v1/state') {
           const since = Number(url.searchParams.get('since') ?? -1)
           return send(200,{...store.read(since,url.searchParams.get('store')),private:!!token})
@@ -102,6 +103,10 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
         res.setHeader('Set-Cookie',cookie('',0))
         for (const client of events.clients) if (!client.authorized()) client.close()
         return send(200,{ok:true})
+      }
+      if (path === '/api/v1/notion'){
+        if(!store.notion) throw new Invalid('服务器尚未配置 Notion')
+        return send(200,await store.notion.control(body))
       }
       if (path !== '/api/v1/commands') return send(404,{error:'未知路径'})
       const result = store.write(body)
