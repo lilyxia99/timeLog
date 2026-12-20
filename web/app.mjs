@@ -1,5 +1,5 @@
 import {dayStart, shiftDay, slices} from './model.mjs'
-import {calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays} from './timeline.mjs'
+import {calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
 import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
 import {notionSettings} from './notion-ui.mjs'
@@ -60,6 +60,28 @@ let home,hiddenSummary
 const views={tasks:{overlay:'计划与变化',todo:'一个个来'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const startupViews={home:'首页',grid:'日方块',week:'周视图',list:'流水账',...views.tasks,...views.stats,settings:'设置'}
+const tabs=[...document.querySelectorAll('nav [data-tab]')]
+function arrange(order){
+  const sorted=[...new Set([...order,...tabs.map(b=>b.dataset.tab)])]
+    .map(id=>tabs.find(b=>b.dataset.tab===id)).filter(Boolean)
+  $('nav').append(...sorted)
+  $('#tabOrder').innerHTML=sorted.map((b,i)=>`<div><span>${b.textContent}</span>
+    <button aria-label="${b.textContent}上移" data-move="-1" ${i?'':'disabled'}>↑</button>
+    <button aria-label="${b.textContent}下移" data-move="1" ${i===sorted.length-1?'disabled':''}>↓</button></div>`).join('')
+}
+$('#tabOrder').onclick=e=>{
+  const delta=Number(e.target.dataset.move)
+  if(!delta) return
+  const i=[...$('#tabOrder').children].indexOf(e.target.parentNode)
+  const order=[...document.querySelectorAll('nav [data-tab]')].map(b=>b.dataset.tab)
+  order.splice(i+delta,0,...order.splice(i,1))
+  arrange(order)
+  saveSet('tabs',order)
+}
+$('#firstDay').onchange=e=>{
+  localStorage.setItem(prefKey('weekStart'),e.target.value)
+  setWeekStart(e.target.value)
+}
 const startup=$('#startup')
 startup.replaceChildren(...Object.entries(startupViews).map(([id,label])=>new Option(label,id)))
 startup.onchange=()=>localStorage.setItem(prefKey('startup'),startup.value)
@@ -117,7 +139,11 @@ function render(data,status) {
     homeCalendar=localStorage.getItem(prefKey('calendar'))
     const initial=localStorage.getItem(prefKey('startup'))
     startup.value=Object.hasOwn(startupViews,initial)?initial:'home'
-    if(!mini) selectView(startup.value)
+    arrange(loadSet('tabs'))
+    $('#firstDay').value=localStorage.getItem(prefKey('weekStart'))??'1'
+    setWeekStart($('#firstDay').value)
+    const target=new URL(location.href).searchParams.get('view')
+    if(!mini) selectView(Object.hasOwn(startupViews,target)?target:startup.value)
     hiddenSummary=loadSet('summary',['free'])
     options.hidden=loadSet('stats:'+options.scope)
   }
@@ -529,7 +555,7 @@ $('#panel').onclick=e=>{
     return
   }
   if(b.id==='expand') return focusGrid()
-  if(b.dataset.shift) {day=shiftDay(day,Number(b.dataset.shift));draw();return}
+  if(b.dataset.shift) {day=jumpWeek(Number(b.dataset.shift));draw();return}
   if(b.dataset.pick) {
     day=Number(b.dataset.pick)
     if(tab==='home' && homeCalendar==='week'){
@@ -612,9 +638,15 @@ $('#panel').onchange=e=>{
   }
   if(e.target.dataset.todo) send({type:'check',id:e.target.dataset.todo,done:e.target.checked})
 }
+function jumpWeek(delta){
+  const days=weekDays(day)
+  if(delta>0 && day===days[6]) return shiftDay(day,1)
+  if(delta<0 && day===days[0]) return shiftDay(day,-1)
+  return shiftDay(day,delta)
+}
 $('#today').onclick=()=>{day=dayStart(Date.now());draw()}
-$('#prev').onclick=()=>{day=shiftDay(day,tab==='day'&&mode==='week'?-7:-1);draw()}
-$('#next').onclick=()=>{day=shiftDay(day,tab==='day'&&mode==='week'?7:1);draw()}
+$('#prev').onclick=()=>{day=tab==='day'&&mode==='week'?jumpWeek(-7):shiftDay(day,-1);draw()}
+$('#next').onclick=()=>{day=tab==='day'&&mode==='week'?jumpWeek(7):shiftDay(day,1);draw()}
 $('#day').onchange=e=>{if(e.target.value){day=new Date(e.target.value+'T00:00').getTime();draw()}}
 for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   $('nav [aria-pressed=true]').setAttribute('aria-pressed',false)

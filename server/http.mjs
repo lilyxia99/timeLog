@@ -60,6 +60,31 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
     }else throw new Invalid('支持 start、stop 和 note')
     return store.write(op)
   }
+  function widget(params){
+    const [day,until,week,month]=['day','until','week','month'].map(k=>Number(params.get(k)))
+    const now=Date.now()
+    if(![day,until,week,month].every(Number.isSafeInteger)||!(day<=now && now<until &&
+      until-day<=27*3600000 && week<=day && month<=day && day-week<8*86400000 && day-month<32*86400000))
+      throw new Invalid('请检查日期范围')
+    const {entries,todos,goals}=store.read().snapshot
+    const blocks=[]
+    for(const [rows,planned] of [[todos,true],[entries,false]]) for(const r of rows){
+      const end=Math.min(until,r.endTs??now)
+      if(r.startTs && r.startTs<end && r.startTs<until && end>day)
+        blocks.push({planned,category:r.category,start:Math.max(day,r.startTs),end,done:!!r.done})
+    }
+    const progress=goals.map(g=>{
+      const count=g.kind==='monthlyCompletionCount'
+      const period=count?g.period:g.kind==='weeklyTotal'?'week':g.kind==='monthlyTotal'?'month':'day'
+      const from=period==='week'?week:period==='month'?month:day
+      const value=count?todos.filter(t=>t.category===g.category && t.done && t.date>=from && t.date<until).length:
+        entries.reduce((n,r)=>n+(r.category===g.category?Math.max(0,Math.min(r.endTs??now,now)-Math.max(r.startTs,from)):0),0)/60000
+      return {category:g.category,name:g.text,amount:g.amount,value,count,mask:g.mask,maximum:g.kind==='dailyMaximum'}
+    })
+    const {running,categories,version}=shortcut()
+    return {running:running?{id:running.id,category:running.category,name:running.name,startTs:running.startTs}:null,
+      categories,version,blocks,progress,day,until}
+  }
   const server = createServer(async (req,res) => {
     const wsOrigin = expected().replace(/^http/,'ws')
     res.setHeader('Cache-Control','no-store')
@@ -94,6 +119,7 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
           return res.end(asset[1])
         }
         if (!auth(req)) return send(401,{error:'请登录'})
+        if (path === '/api/v1/widget') return send(200,widget(url.searchParams))
         if (path === '/api/v1/shortcut') return send(200,shortcut())
         if (path === '/api/v1/notion' && url.searchParams.has('entry'))
           return send(200,{links:store.notion?.links?.(url.searchParams.get('entry'))??[]})
@@ -150,8 +176,9 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
     }
   })
   server.on('upgrade',(req,socket,head) => {
+    const companion=!token && !req.headers.origin && req.headers['x-timelog-client']==='widget'
     if (!allowed(req) || !auth(req) || req.url !== eventPath ||
-       (req.headers.origin !== expected() && !native(req) && origin)) {
+       (req.headers.origin !== expected() && !native(req) && !companion && origin)) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
       return
     }

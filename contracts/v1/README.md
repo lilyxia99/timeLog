@@ -71,3 +71,7 @@ GET /api/v1/notion 返回配置状态、开关、排队数、失败数、完成�
 - start 也支持分类 UUID 和可选 notes。已在计时相同分类时保持原记录，切换分类自动结束上一条。
 - stop 结束当前计时，note 用 notes 替换当前备注。三个操作均可传 target 作为当前计时 ID 的前置条件，计时已变化会返回 409。
 - 响应与 GET 相同。由服务器取当前时间并广播版本。把指令加入系统快捷指令小组件即可点按。自制 WidgetKit 可通过 App Intent 使用 URLSession 调用同一接口，交互后刷新时间线。接口需要联网，正式 iOS App 的本地库与灵动岛没有自动切换到此接口。
+
+## TimeLog Link
+
+私网伴侣使用 GET api/v1/widget，传 day、until、week、month 四个本地时间边界的毫秒时间戳，依次为今日零点、明日零点、本周及本月起点。返回版本号、分类、当前计时、日内计划与实际区间及目标进度。响应排除时间备注。前台通过 api/v1/events 监听版本，私网原生连接发送 X-TimeLog-Client 为 widget。写入复用 shortcut 接口。网页首页支持 ?view=home、?view=overlay 和 ?view=goals。

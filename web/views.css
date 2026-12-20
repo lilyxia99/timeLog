@@ -477,3 +477,17 @@ body[data-tab=home] .columns{min-width:0}
 
 [data-theme=dark] #notionConfig select{background:var(--surface)}
 [data-theme=dark] #notionConfig .primary{color:#102821}
+
+#tabOrder>div{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#tabOrder span{flex:1}
+#tabOrder button{min-width:44px;min-height:42px;color:var(--brand);font-size:20px}
+#tabOrder button:disabled{opacity:.22}
+[data-theme=dark] #firstDay{background:var(--surface)}
+.actionline:has([data-clear]:not([hidden])) #selection{opacity:0;white-space:nowrap;overflow:hidden}
+@media(max-width:920px),(max-height:500px){
+  html:has(body.block-view),body.block-view{overflow:hidden;overscroll-behavior:none;height:100%}
+  body.block-view{position:fixed;inset:0;height:auto;touch-action:pinch-zoom}
+  body.block-view .calendar{touch-action:none}
+  body.block-view:has(dialog[open]){touch-action:auto}
+  body.block-view .palette{overflow:hidden}
+}

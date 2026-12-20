@@ -46,6 +46,7 @@
 <h1>设置</h1>
 <section>
 <h2>本机偏好</h2>
+<label>每周第一天<select id="firstDay"><option value="1">周一</option><option value="0">周日</option></select></label>
 <label>默认打开<select id="startup"></select></label>
 <label>外观模式<select id="theme" aria-label="外观模式"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
 <label>拖选精度<select id="precision"></select></label>
@@ -55,6 +56,10 @@
 <h2>首页内容</h2>
 <div id="homeChoices"></div>
 <p class="hint">选中多个方块视图时，在首页切换查看。</p>
+</section>
+<section>
+<div class="heading"><h2>顶部标签顺序</h2></div>
+<div id="tabOrder"></div>
 </section>
 <section>
 <div class="heading"><h2>时间分类</h2><button class="link" id="addCategory"><i data-icon="plus"></i>添加分类</button></div>

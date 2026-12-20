@@ -20,8 +20,10 @@ export function ink(hex) {
 export function colors(c) {
   return `--fill:${c.colorHex};--ink:${ink(c.colorHex)}`
 }
+let firstWeekday=1
+export function setWeekStart(value){ firstWeekday=Number(value)===0?0:1 }
 export function weekDays(day) {
-  const monday=shiftDay(day,-((new Date(day).getDay()+6)%7))
+  const monday=shiftDay(day,-((new Date(day).getDay()+7-firstWeekday)%7))
   return Array.from({length:7},(_,i)=>shiftDay(monday,i))
 }
 export const sum=rows=>rows.reduce((s,r)=>s+r.to-r.from,0)
@@ -58,7 +60,7 @@ function header(days,selected,now,todos) {
     const value=tasks?tasks.filter(t=>t.done).length+'/'+tasks.length:recorded?duration(recorded).slice(0,5):'—'
     return `<button data-pick="${date}" aria-label="${dayName(date)}，${tasks?'待办完成 '+value:'已记录 '+duration(recorded)}"
       ${date===selected?'aria-pressed="true"':''} ${here?'aria-current="date"':''}>
-      <span>周${'一二三四五六日'[i]}</span><b>${new Date(date).getDate()}</b>
+      <span>周${'日一二三四五六'[new Date(date).getDay()]}</span><b>${new Date(date).getDate()}</b>
       <small>${value}</small></button>`
   }).join('')
 }

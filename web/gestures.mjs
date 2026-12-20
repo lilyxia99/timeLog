@@ -161,7 +161,7 @@ export function gridControls(panel,{read,send,message}) {
     paintPreview()
   }
   function autoScroll(){
-    if(!drag?.moved) return
+    if(!drag?.moved || document.body.classList.contains('fit')) return
     const delta=drag.y<34?-8:drag.y>innerHeight-34?8:0
     if(!delta) return
     const old=scrollY
@@ -279,7 +279,7 @@ export function gridControls(panel,{read,send,message}) {
       if(row) send({type:'check',id:row.id,done:!row.done})
       return true
     }
-    if(selection) return true
+    if(selection){cancel();return true}
     return false
   }
   return {refresh,click,cancel,setStep,getStep:()=>step,busy:()=>!!drag,selected:()=>!!selection}
