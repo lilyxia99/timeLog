@@ -354,7 +354,7 @@
 			<key>buildConfigurationList</key>
 			<string>BAFBC077C916EB27D9046146</string>
 			<key>developmentRegion</key>
-			<string>en</string>
+			<string>zh-Hans</string>
 			<key>hasScannedForEncodings</key>
 			<string>0</string>
 			<key>isa</key>
@@ -362,7 +362,7 @@
 			<key>knownRegions</key>
 			<array>
 				<string>Base</string>
-				<string>en</string>
+				<string>zh-Hans</string>
 			</array>
 			<key>mainGroup</key>
 			<string>EB234E02FAEB239312BF169D</string>
@@ -535,6 +535,7 @@
 			<key>files</key>
 			<array>
 				<string>0000000000000000000000CB</string>
+				<string>B1BC0C135C00426682E81003</string>
 			</array>
 			<key>isa</key>
 			<string>PBXResourcesBuildPhase</string>
@@ -553,6 +554,39 @@
 			<string>TimeLogLink.app</string>
 			<key>sourceTree</key>
 			<string>BUILT_PRODUCTS_DIR</string>
+		</dict>
+		<key>B1BC0C135C00426682E81001</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>text.plist.strings</string>
+			<key>name</key>
+			<string>zh-Hans</string>
+			<key>path</key>
+			<string>zh-Hans.lproj/AppShortcuts.strings</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>B1BC0C135C00426682E81002</key>
+		<dict>
+			<key>children</key>
+			<array>
+				<string>B1BC0C135C00426682E81001</string>
+			</array>
+			<key>isa</key>
+			<string>PBXVariantGroup</string>
+			<key>name</key>
+			<string>AppShortcuts.strings</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>B1BC0C135C00426682E81003</key>
+		<dict>
+			<key>fileRef</key>
+			<string>B1BC0C135C00426682E81002</string>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
 		</dict>
 		<key>BAFBC077C916EB27D9046146</key>
 		<dict>
@@ -752,6 +786,7 @@
 				<string>000000000000000000000065</string>
 				<string>000000000000000000000066</string>
 				<string>000000000000000000000067</string>
+				<string>B1BC0C135C00426682E81002</string>
 			</array>
 			<key>isa</key>
 			<string>PBXGroup</string>

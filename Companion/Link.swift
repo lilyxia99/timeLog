@@ -100,6 +100,7 @@ enum LinkServer {
 }
 
 struct TimerAction: LiveActivityIntent {
+    static let isDiscoverable = false
     static let title: LocalizedStringResource = "更新 TimeLog 计时"
     @Parameter(title:"分类") var category: String
     @Parameter(title:"原计时") var target: String

@@ -63,6 +63,15 @@ const {join}=require('node:path')
       return page
     }
     const a=await open(1440), b=await open(390)
+    await a.click('nav [data-tab=settings]')
+    assert.equal(await a.isVisible('#setupLink'),direct)
+    if(direct){
+      await a.selectOption('#quickCategory',{label:'睡觉'})
+      const deep=new URL(await a.getAttribute('#setupLink','href'))
+      assert.equal(deep.searchParams.get('site'),origin+basePath)
+      assert.equal(deep.searchParams.get('category'),db.read().snapshot.categories.find(c=>c.name==='睡觉').id)
+    }
+    await a.click('nav [data-tab=home]')
     await a.locator('#categories button').first().click()
     await b.locator('#running').filter({hasText:'创作'}).waitFor()
     await b.goto(origin+basePath+'mini')

@@ -81,6 +81,7 @@ $('#tabOrder').onclick=e=>{
 $('#firstDay').onchange=e=>{
   localStorage.setItem(prefKey('weekStart'),e.target.value)
   setWeekStart(e.target.value)
+  setupShortcut()
 }
 const startup=$('#startup')
 startup.replaceChildren(...Object.entries(startupViews).map(([id,label])=>new Option(label,id)))
@@ -102,6 +103,25 @@ const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:fals
 let taskScope='1'
 let customDays=5,visibleDays=31
 const notion=notionSettings(()=>state.categories)
+function setupShortcut(){
+  const site=new URL('./',import.meta.url)
+  const category=$('#quickCategory')
+  const option=category.selectedOptions[0]
+  const allowed=site.protocol==='https:' && $('#logout').hidden && !!option
+  $('#setupLink').hidden=!allowed
+  $('#setupInfo').textContent=allowed?'将连接 '+site.href+'，在 App 里确认后生效。':'请在手机打开服务器的私网免登录 HTTPS 首页设置。'
+  if(!allowed) return
+  const link=new URL('timeloglink://setup')
+  link.search=new URLSearchParams({site:site.href,category:option.value,sunday:String($('#firstDay').value==='0')})
+  $('#setupLink').href=link.href
+  $('#setupLink').textContent='设置「'+option.text+'」为常用计时 ↗'
+  category.style.backgroundColor=option.dataset.fill
+  category.style.color=ink(option.dataset.fill)
+}
+$('#quickCategory').onchange=e=>{
+  localStorage.setItem(prefKey('quickCategory'),e.target.value)
+  setupShortcut()
+}
 $('#shortcutURL').textContent=new URL('api/v1/shortcut',import.meta.url).href
 $('#copyAPI').onclick=async e=>{
   const copy=e.currentTarget
@@ -224,6 +244,17 @@ function draw() {
     document.body.dataset.view='settings'
     $('#panel').replaceChildren()
     controls.cancel()
+    const quick=$('#quickCategory')
+    quick.replaceChildren(...state.categories.map(c=>{
+      const option=new Option(c.name,c.id)
+      option.dataset.fill=c.colorHex
+      option.style.backgroundColor=c.colorHex
+      option.style.color=ink(c.colorHex)
+      return option
+    }))
+    const saved=localStorage.getItem(prefKey('quickCategory'))
+    if(state.categories.some(c=>c.id===saved)) quick.value=saved
+    setupShortcut()
     $('#precision').value=controls.getStep()
     $('#syncState').textContent=$('#sync').textContent
     $('#homeChoices').innerHTML=Object.entries(homeSections).map(([id,name])=>

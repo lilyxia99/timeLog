@@ -111,13 +111,20 @@
 <p role="alert" id="notionError"></p>
 </section>
 <section id="shortcuts">
-<div class="heading"><h2>iOS 快捷指令</h2><button class="link" id="copyAPI">复制接口地址</button></div>
+<h2>iOS 快捷指令</h2>
+<p class="hint">安装 TimeLog Link 后，在 iPhone 上选择常用分类。连接后可直接在系统「快捷指令」里使用常用计时、切换分类和停止。</p>
+<label>常用计时<select id="quickCategory"></select></label>
+<a id="setupLink" class="link">在 TimeLog Link 中设置</a>
+<p class="hint" id="setupInfo"></p>
+<details><summary>高级 · 手动配置 API</summary>
+<button class="link" id="copyAPI">复制接口地址</button>
 <code id="shortcutURL"></code>
 <p class="hint">在「获取 URL 内容」中使用 GET 查看当前计时和分类，或用 POST 发送 JSON。添加请求头 X-TimeLog-Client，值为 shortcut。密钥模式还需 Authorization 请求头。</p>
 <code>{"action":"start","category":"创作"}</code>
 <code>{"action":"note","notes":"整理思路"}</code>
 <code>{"action":"stop"}</code>
 <p class="hint">把指令添加到桌面「快捷指令」小组件即可点按。请在手机能访问的服务器上复制地址。</p>
+</details>
 </section>
 </div>
 <div class="columns">

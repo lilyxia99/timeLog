@@ -1,0 +1,4 @@
+"用 ${applicationName} 开始常用计时" = "用 ${applicationName} 开始常用计时";
+"用 ${applicationName} 开始计时" = "用 ${applicationName} 开始计时";
+"用${applicationName}记录${category}" = "用${applicationName}记录${category}";
+"用 ${applicationName} 停止计时" = "用 ${applicationName} 停止计时";
