@@ -4,8 +4,8 @@
 
 1. 核对附件中的版本化 tar.gz 和单独提供的 SHA-256。确认归档只含 app/、deploy/ 下的普通文件和目录，无绝对路径、上级跳转或链接。若缺附件或哈希不符，停止并说明。禁止拉取原始 iOS 仓库。
 2. 核对 /srv/homelab 的真实路径及新根目录 /srv/homelab/timelog-next 是否空闲，确认 external 网络 homelab、Compose 项目及服务名 timelog-next 无冲突。仅在确认目标未存在后执行首次安装。不要触碰 timelog、timelog-api、timelog-data、中央 Compose、现有备份和其他服务。
-3. 仅在我明确授权内部试运行后，按包内 deploy/README.md 创建上述新目录，解压 app 和 deploy，单独创建 data、backups 和受限 secrets，核查容器 UID 映射。APP_ORIGIN 填勘察报告中原有 Tailscale MagicDNS HTTPS 站点的来源，不含尾斜线和路径。使用包内 RELEASE_ID。只在服务器本机生成随机密钥，禁止在报告、聊天或日志输出密钥、Cookie、私钥、完整环境变量和真实记录。
+3. 仅在我明确授权内部试运行后，按包内 deploy/README.md 创建上述新目录，解压 app 和 deploy，单独创建 data、backups，核查容器 UID 映射。APP_ORIGIN 填勘察报告中原有 Tailscale MagicDNS HTTPS 站点的来源，不含尾斜线和路径。使用包内 RELEASE_ID。使用新版 Compose 的 TIMELOG_ACCESS=private-network，不生成、不挂载应用密钥。先核实 Tailscale 访问范围及 homelab 网络内的服务可信，网页和 /mini 打开即可读写。禁止在报告、聊天或日志输出密钥、Cookie、私钥、完整环境变量和真实记录。
 4. 独立执行 docker compose config --quiet、构建、启动和容器内只读 smoke.mjs。检查没有发布任何宿主机端口。用全新测试库完成在线备份、校验和只恢复到独立目录的演练。禁止执行清理命令。遇到失败停止，保留诊断信息，不替换镜像、不改写应用代码或绕过鉴权。
-5. 返回脱敏报告，包含版本、路径、项目、网络、健康检查、HTTP 和 WebSocket 鉴权与重连、备份和恢复核对结果、失败原因及回滚方法。不得声明已通过手机或门户验收。到此停止。
+5. 返回脱敏报告，包含版本、路径、项目、网络、健康检查、免登录 HTTP、WebSocket 同源检查与重连、备份和恢复核对结果、失败原因及回滚方法。不得声明已通过手机或门户验收。到此停止。
 
 本轮禁止修改 Caddy、Homarr、DNS、防火墙、端口映射或其他服务，禁止迁移真实数据、读写 Notion、自动开放任何网页入口。Caddyfile.snippet 只是下一轮待审核的候选片段。

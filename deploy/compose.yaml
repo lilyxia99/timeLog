@@ -17,8 +17,7 @@ services:
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?Set the HTTPS origin without a trailing slash}
       BASE_PATH: /timelog-next/
-      TIMELOG_TOKEN_FILE: /run/secrets/timelog_key
-    secrets: [timelog_key]
+      TIMELOG_ACCESS: private-network
     networks: [homelab]
     volumes:
       - type: bind
@@ -57,6 +56,3 @@ networks:
   homelab:
     external: true
     name: homelab
-secrets:
-  timelog_key:
-    file: ./secrets/timelog_key

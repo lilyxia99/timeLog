@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
-import { changes, apply, Conflict, Invalid } from '../web/model.mjs'
+import { changes, apply, collections, Conflict, Invalid } from '../web/model.mjs'
 
 const defaults = [
   ['创作','#E2637A'],['工事要务','#3F7FC4'],['wellness','#3CB878'],['生活起居','#F0A7B9'],
@@ -50,7 +50,7 @@ export function openStore(path) {
     }
   })
   const latest = db.prepare('SELECT COALESCE(MAX(version),0) AS version FROM operations')
-  let state = {store:meta.get().id, version:latest.get().version, categories:[], entries:[], todos:[]}
+  let state = {store:meta.get().id, version:latest.get().version, ...Object.fromEntries(collections.map(key=>[key,[]]))}
   for (const row of db.prepare('SELECT kind,value FROM records ORDER BY rowid').all()) {
     state[row.kind].push(JSON.parse(row.value))
   }
@@ -79,7 +79,7 @@ export function openStore(path) {
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
         if (!['plan','replan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
         const patch = {...changes(state,op), version:state.version+1}
-        for (const kind of ['entries','categories','todos']) {
+        for (const kind of collections) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))
         }
         for (const id of patch.deleted ?? []) remove.run(id)

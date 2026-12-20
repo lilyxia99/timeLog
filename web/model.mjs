@@ -2,6 +2,8 @@
 // Times are UTC epoch milliseconds. Calendar boundaries belong to the viewer.
 export class Invalid extends Error {}
 export class Conflict extends Error {}
+export const collections=['entries','categories','todos','goals','allocations','summaries']
+export const goalKinds={dailyMinimum:'每天至少',dailyMaximum:'每天不超过',weeklyTotal:'本周累计',monthlyTotal:'本月累计',weeklyDayMinimum:'每周指定日',monthlyCompletionCount:'完成待办次数'}
 function requireValue(ok, reason = '请求格式有误') {
   if (!ok) throw new Invalid(reason)
 }
@@ -18,7 +20,7 @@ function text(s, max = 10000) {
 export function changes(state, op) {
   requireValue(op && uuid(op.operationId) && uuid(op.deviceId) && Number.isSafeInteger(op.version))
   if (op.version !== state.version) throw new Conflict('其他设备已修改记录')
-  const {entries, categories, todos} = state
+  const {entries, categories, todos, goals=[], allocations=[], summaries=[]} = state
   const current = entries.find(e => e.endTs === null)
   const target = entries.find(e => e.id === op.id)
   const category = () => {
@@ -26,7 +28,7 @@ export function changes(state, op) {
     return op.category
   }
   function fresh() {
-    requireValue(uuid(op.id) && ![...entries, ...categories, ...todos].some(r => r.id === op.id), '编号已存在')
+    requireValue(uuid(op.id) && !collections.some(key=>state[key]?.some(r=>r.id===op.id)), '编号已存在')
     return op.id
   }
   const close = () => {
@@ -64,7 +66,7 @@ export function changes(state, op) {
     case 'replan': {
       const previous = todos.find(t => t.id === op.id)
       if (op.type === 'plan') fresh()
-      else requireValue(previous?.startTs, '找不到原计划')
+      else requireValue(previous, '找不到原待办')
       const startTs = time(op.startTs), endTs = time(op.endTs)
       requireValue(startTs < endTs, '结束时间必须晚于开始时间')
       requireValue(todos.every(t => !t.startTs || t.id === op.id || t.endTs <= startTs || t.startTs >= endTs),
@@ -73,10 +75,44 @@ export function changes(state, op) {
       requireValue(title, '请填写计划名称')
       return {todos:[{id:op.id,date:startTs,startTs,endTs,category:category(),text:title,done:previous?.done ?? false}]}
     }
+    case 'summary': {
+      const {date,kind}=op
+      time(date)
+      requireValue(['morning','evening'].includes(kind))
+      if(!summaries.some(s=>s.id===op.id)) fresh()
+      requireValue(!summaries.some(s=>s.id!==op.id && s.date===date && s.kind===kind),'已有此时段总结')
+      const notes=text(op.notes).trim()
+      requireValue(notes,'请填写总结')
+      return {summaries:[{id:op.id,date,kind,notes}]}
+    }
+    case 'goal': {
+      if (!goals.some(g=>g.id===op.id)) fresh()
+      const title=text(op.text,80).trim()
+      requireValue(title && Object.hasOwn(goalKinds,op.kind) && typeof op.kind==='string','请选择目标规则并填写名称')
+      requireValue(Number.isInteger(op.amount) && op.amount>=1 && op.amount<=50000,'目标值需为正整数')
+      const mask=op.kind==='weeklyDayMinimum'?op.mask:127
+      requireValue(Number.isInteger(mask) && mask>0 && mask<=127,'至少选择一天')
+      const period=op.kind==='monthlyCompletionCount'?op.period:'day'
+      requireValue(['day','week','month'].includes(period))
+      return {goals:[{id:op.id,category:category(),kind:op.kind,text:title,amount:op.amount,mask,period}]}
+    }
+    case 'allocate': {
+      if (!allocations.some(a=>a.id===op.id)) fresh()
+      const {startMin,endMin}=op
+      requireValue(Number.isInteger(startMin) && Number.isInteger(endMin) &&
+        0<=startMin && startMin<endMin && endMin<=1440,'请在一天内分配时间，结束需晚于开始')
+      requireValue(allocations.every(a=>a.id===op.id || endMin<=a.startMin || startMin>=a.endMin),'与已有分配重叠，请调整时段')
+      return {allocations:[{id:op.id,startMin,endMin,category:category()}]}
+    }
+    case 'retodo':
     case 'todo': {
       const title = text(op.text, 300).trim()
       requireValue(title, '请输入待办')
-      return {todos:[{id:fresh(), date:time(op.date), text:title, done:false}]}
+      const previous=todos.find(t=>t.id===op.id)
+      if(op.type==='todo') fresh()
+      else requireValue(previous,'找不到原待办')
+      return {todos:[{id:op.id, date:time(op.date), text:title, done:previous?.done??false,
+        ...(op.category?{category:category()}:{})}]}
     }
     case 'check': {
       const todo = todos.find(t => t.id === op.id)
@@ -84,7 +120,7 @@ export function changes(state, op) {
       return {todos:[{...todo,done:op.done}]}
     }
     case 'delete':
-      requireValue(target?.endTs || todos.some(t => t.id === op.id), '请先停止计时')
+      requireValue(target?.endTs || [...todos,...goals,...allocations,...summaries].some(t => t.id === op.id), '请先停止计时')
       return {deleted:[op.id]}
     default: throw new Invalid('操作类型未知')
   }
@@ -92,8 +128,8 @@ export function changes(state, op) {
 export function apply(state, patch) {
   const result = {...state, version:patch.version}
   const removed = new Set(patch.deleted)
-  for (const key of ['entries','categories','todos']) {
-    const rows = new Map(state[key].map(row => [row.id, row]))
+  for (const key of collections) {
+    const rows = new Map((state[key]??[]).map(row => [row.id, row]))
     for (const row of patch[key] ?? []) rows.set(row.id,row)
     result[key] = [...rows.values()].filter(row => !removed.has(row.id))
   }

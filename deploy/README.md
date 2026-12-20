@@ -2,6 +2,10 @@
 
 这是单用户测试发布包。app/RELEASE 标识版本，app/server、app/web 和 app/contracts/v1 随包提供。运行环境是 Node 24、SQLite、外部 Docker 网络 homelab。iOS 正式库、老版 JSON、Notion 和 APNs 均未接入。
 
+## 访问范围
+
+本版 Compose 显式设置 TIMELOG_ACCESS=private-network。网页和 /mini 直接打开，应用不再要求密钥。仅供已有 Tailscale 私网 HTTPS 站点使用。能访问站点或在 homelab 网络中直接访问服务的客户端均可读写数据。先确认 Tailscale 访问范围和同网络服务可信，禁止配置公网、Funnel 或宿主机端口映射。Host 与来源校验不能替代网络访问控制。
+
 ## 首次安装边界
 
 只在明确授权的 Ubuntu 服务器上执行。项目名、服务名均为 timelog-next。新根目录固定为 /srv/homelab/timelog-next，解压后直接包含 app 和 deploy。先核对 /srv/homelab 的真实路径、网络、可用磁盘、端口策略、Docker 用户映射、Compose 项目和 DNS 别名冲突。若目标已存在或是软链接，停止首次安装，改走版本升级流程。不得改动中央 Compose、Legacy 目录或现有门户。
@@ -12,23 +16,17 @@
 cd /srv/homelab/timelog-next
 umask 077
 install -d -m 0700 -o 1000 -g 1000 data backups
-install -d -m 0700 deploy/secrets
 cd deploy
 cp -n .env.example .env
 # 只替换 .env 中 APP_ORIGIN 的占位值，填实际 HTTPS 来源，不带末尾斜线或路径。
-# 使用发布包中生成的 RELEASE_ID。以下密钥只在首次安装生成，禁止回显。
-( set -C; openssl rand -hex 32 > secrets/timelog_key )
-chown 1000:1000 secrets/timelog_key
-chmod 0400 secrets/timelog_key
+# 保留发布包生成的 RELEASE_ID，无需创建密钥文件。
 docker compose config --quiet
 docker compose build timelog-next
 docker compose up -d --no-deps --no-build --pull never --wait timelog-next
 docker compose exec -T timelog-next node server/smoke.mjs
 ```
 
-以上命令应逐步检查，任一步失败立即停止。不要用 docker compose config 打印配置，也不要读取已有其他服务的凭据。应用使用单个独立随机密钥。管理员通过已有私密渠道在可信设备使用密钥，不要在聊天、命令行参数或网址传递它。需要轮换时先安全替换密钥文件，再重新创建容器，原会话随进程结束而失效。
-
-服务仅在容器内监听 4317，没有宿主机端口。自动健康检查读取 GET /timelog-next/health，只返回 ok。容器内 smoke.mjs 检查公开页面、拒绝未认证的 API 和 WebSocket、允许合法请求及重连，不写记录。构建时会运行合成数据测试。SQLite 主文件为 data/timelog.sqlite，启动时启用 WAL。空库和早期未标版本的 TimeLog SQLite 库在事务内初始化为 user_version=1，遇到更高版本则拒绝启动。单实例运行，禁止挂载任何旧应用的目录。
+以上命令应逐步检查，任一步失败立即停止。不要用 docker compose config 打印配置，也不要读取已有其他服务的凭据。服务仅在容器内监听 4317，没有宿主机端口。自动健康检查读取 GET /timelog-next/health，只返回 ok。容器内 smoke.mjs 检查公开页面、免登录 API 和 WebSocket、拒绝跨来源 WebSocket 及同源重连，不写记录。构建时会运行合成数据测试。SQLite 主文件为 data/timelog.sqlite，启动时启用 WAL。空库和早期未标版本的 TimeLog SQLite 库在事务内初始化为 user_version=1，遇到更高版本则拒绝启动。单实例运行，禁止挂载任何旧应用的目录。
 
 ## 备份、校验与恢复演练
 
@@ -52,18 +50,19 @@ verify 检查摘要、完整性、版本、游标、记录总数和运行中计�
 | 用途 | 路径 |
 | --- | --- |
 | 网页、快捷面板 | /timelog-next/ 和 /timelog-next/mini |
-| 认证、状态、命令 | /timelog-next/api/v1/login、logout、state、commands |
+| 状态、命令 | /timelog-next/api/v1/state、commands |
 | WebSocket | /timelog-next/api/v1/events |
 | PWA | /timelog-next/manifest.webmanifest 和 /timelog-next/sw.js |
 
-确认未登录请求被拒、两个浏览器互相切换计时、断线补拉、手机触摸和 PWA 可用。确认旧版 /timelog/ 仍可访问。之后另加 Homarr HTTPS 应用入口，不覆盖原卡片。Homarr 健康检查异常另案处理，不在本次修复。
+用全新浏览器会话确认打开即可用、两个浏览器互相切换计时、断线补拉、手机触摸和 PWA 可用。确认旧版 /timelog/ 仍可访问。之后另加 Homarr HTTPS 应用入口，不覆盖原卡片。Homarr 健康检查异常另案处理，不在本次修复。
 
-Cookie 限定在 /timelog-next/，浏览器缓存也按路径命名。路径不能隔离同源脚本，参见 [MDN Cookie Path](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#pathpath-value)。同一站点下的其他应用须可信。若无法满足，应在导入个人记录前改用独立 HTTPS 来源。初次打开私有页面需联网验证，会话期间可离线排队。浏览器会保存本地副本，只在可信设备登录。
+浏览器缓存按路径命名，同站点下的应用须可信。仅在可信设备打开页面，浏览器会保存本地副本以便离线使用。
 
 ## 升级及回滚
 
-保留上个发布包、镜像标签和备份目录。升级前做一次 create、verify 和 restore 演练。保存上版非秘密部署文件，停写后只更新 app 与 deploy 的发布文件，保留 secrets 与 .env 的站点设置。更新 RELEASE_ID 后构建并启动，重复内部验证。不要对已有目录直接覆盖解包。
+保留上个发布包、镜像标签和备份目录。升级前做一次 create、verify 和 restore 演练。保存上版非秘密部署文件，停写后只更新 app 与 deploy 的发布文件，保留 secrets 与 .env 的站点设置。更新 RELEASE_ID 后构建并启动，重复内部验证。升级旧密钥版时同步更新 compose.yaml，移除旧容器的 TIMELOG_TOKEN 和 TIMELOG_TOKEN_FILE 配置，不要删旧密钥文件。确认此入口仅私网可达后，重新创建 timelog-next 容器。旧容器仅重启不会更新环境。不要对已有目录直接覆盖解包。
 
 - 首次试运行失败时在新的 deploy 内执行 `docker compose stop timelog-next`。保留新目录供诊断。无须改动其他服务。
-- 同一 schema 回滚时恢复上一版发布文件及 RELEASE_ID，核对镜像存在，再执行 `docker compose up -d --no-deps --no-build --pull never --wait timelog-next`。
+- 新增目标、时间分配或早晚总结后，旧版无法读取这些记录，即使 schema 编号相同也要按不兼容流程处理。
+- 数据兼容时恢复上一版发布文件及 RELEASE_ID，核对镜像存在，再执行 `docker compose up -d --no-deps --no-build --pull never --wait timelog-next`。
 - 若 schema 不兼容，先停止新服务和写入。获得恢复授权后将整个原 data 目录改名保留，把已校验的 restored-UUID 目录作为全新 data，核对其映射权限后启动匹配版本。不要覆盖单个数据库文件或混用 WAL。恢复点之后的新增记录需要单独核对。不得删除原库或对其他 Compose 项目执行 down。

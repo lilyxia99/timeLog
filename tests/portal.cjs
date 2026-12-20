@@ -25,13 +25,14 @@ const {join}=require('node:path')
     tls.listen(0,'127.0.0.1')
     await once(tls,'listening')
     const origin='https://127.0.0.1:'+tls.address().port
-    api=service(db,{origin,token,basePath})
+    const direct=process.env.TIMELOG_ACCESS==='private-network'
+    api=service(db,{origin,basePath,...(direct?{access:'private-network'}:{token})})
     api.server.listen(0,'127.0.0.1')
     await once(api.server,'listening')
     tls.on('request',(req,res)=>api.server.emit('request',req,res))
     tls.on('upgrade',(req,socket,head)=>api.server.emit('upgrade',req,socket,head))
     const keyFile=join(dir,'test-key')
-    writeFileSync(keyFile,token,{mode:0o600})
+    if(!direct) writeFileSync(keyFile,token,{mode:0o600})
     const run=require('node:util').promisify(require('node:child_process').execFile)
     const check=await run(process.execPath,['server/smoke.mjs'],{
       env:{...process.env,PORT:String(api.server.address().port),APP_ORIGIN:origin,TIMELOG_TOKEN_FILE:keyFile,BASE_PATH:basePath},timeout:12000})
@@ -44,11 +45,17 @@ const {join}=require('node:path')
       page.on('pageerror',err=>problems.push(err.message))
       page.on('request',req=>{if(!req.url().startsWith(origin+basePath.slice(0,-1)))problems.push(req.url())})
       await page.goto(origin+basePath.slice(0,-1))
-      await page.fill('#login input',token)
-      await page.click('#auth button')
+      if(!direct){
+        await page.fill('#login input',token)
+        await page.click('#auth button')
+      }
       await page.waitForSelector('#sync.live')
       const cookie=(await page.context().cookies())[0]
-      assert(cookie.secure && cookie.httpOnly && cookie.path===basePath)
+      if(direct){
+        assert.equal(cookie,undefined)
+        assert.equal(await page.isVisible('#login'),false)
+        assert.equal(await page.isVisible('#logout'),false)
+      } else assert(cookie.secure && cookie.httpOnly && cookie.path===basePath)
       assert.equal((await page.context().cookies(origin+'/timelog/')).length,0)
       assert.equal(await page.evaluate(async()=> (await navigator.serviceWorker.ready).scope),origin+basePath)
       const manifest=await page.evaluate(async()=> (await fetch('./manifest.webmanifest')).json())
@@ -63,11 +70,17 @@ const {join}=require('node:path')
     await b.tap('#stop')
     await a.locator('#running').filter({hasText:'尚未计时'}).waitFor()
     await b.waitForSelector('#sync.live')
-    await b.click('#logout')
-    await b.waitForSelector('#login[open]')
+    if(!direct) {
+      await b.click('#logout')
+      await b.waitForSelector('#login[open]')
+    } else {
+      await b.reload()
+      await b.waitForSelector('#sync.live')
+      assert.equal(await b.isVisible('#login'),false)
+    }
     assert.equal((await b.context().cookies()).length,0)
     assert.deepEqual(problems,[])
-    console.log('PASS secure subpath / PWA scope / scoped session / two-device WSS / mini / logout')
+    console.log('PASS secure subpath / PWA scope / two-device WSS / mini',direct?'no login':'scoped session + logout')
   } finally {
     await browser?.close()
     tls?.close()

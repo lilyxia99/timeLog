@@ -4,11 +4,11 @@
 
 单用户、单服务实例。所有 HTTP 写请求使用 application/json，最大 65536 字节。时间戳是 UTC 毫秒，日界线由浏览器所在时区决定。日期型待办暂用当地零点表示，旅行跨时区尚需决策。所有 ID 用小写 UUID 字符串。现有 iOS 分类 ID 与服务器的初始 ID 不相同，不得依名称自动合并历史记录。
 
-- GET /api/v1/state 返回 {snapshot, private}。snapshot 包含 store、version、categories、entries、todos。
+- GET /api/v1/state 返回 {snapshot, private}。snapshot 包含 store、version、categories、entries、todos、goals、allocations、summaries。
 - GET /api/v1/state?store=UUID&since=版本 返回 {patches, private}，按版本顺序覆盖同 ID 记录并删除 deleted 中的 ID。跨库、未来版本、超过 100 条补丁则返回完整 snapshot。
 - WebSocket /api/v1/events 在连接成功及提交后发送 {version}。重连必须补拉。连接仅传版本号，不传计时秒数。
 - POST /api/v1/commands 每次提交一个命令，返回 {version, patch}。相同 operationId 与相同请求重试会返回首次补丁以及 repeated=true，不得以旧补丁覆盖更新版本。版本或目标不符返回 409。400 表示数据有误，401 需要登录，403 来源被拒。失败需保留原始操作，禁止自动把旧停止命令改成新 ID。
-- 部署模式使用精确的 HTTPS 来源和保留前缀的代理。浏览器 POST /api/v1/login 提交 {token} 并获取 HttpOnly 会话，POST /api/v1/logout 提交 {} 注销。非浏览器可用 Bearer 密钥。模拟器联调客户端只使用回环开发模式的 X-TimeLog-Client 请求头，不接收真实密钥。
+- 部署模式使用精确的 HTTPS 来源和保留前缀的代理。默认 Compose 仅用于受信任的私网，TIMELOG_ACCESS=private-network 时直接访问，private 为 false，无需登录。保留的独立密钥模式中，浏览器 POST /api/v1/login 提交 {token} 并获取 HttpOnly 会话，POST /api/v1/logout 提交 {} 注销。非浏览器可用 Bearer 密钥。模拟器联调客户端只使用回环开发模式的 X-TimeLog-Client 请求头，不接收真实密钥。
 
 ## 请求样例
 
@@ -35,10 +35,13 @@
 | note | id、notes |
 | add / edit | id、category、startTs、endTs、notes。此版拒绝重叠 |
 | category | id、name、colorHex |
-| todo | id、date、text |
+| todo / retodo | id、date、text、可选 category。retodo 可将计划移回普通待办，replan 可将普通待办排入时间轴，均保留完成状态 |
+| goal | id、category、text、kind、amount。指定日用 mask 表示周一至周日的位掩码，完成次数使用 period 指定 day / week / month |
+| allocate | id、category、startMin、endMin，按每日 0 到 1440 分钟、不重叠的半开区间分配 |
+| summary | id、date、kind（morning 或 evening）、notes |
 | plan / replan | id、category、startTs、endTs、text。创建或编辑带时段的待办，date 取开始时间。可安排未来时段，计划之间不能重叠，编辑保留完成状态。计划不计入实际用时 |
 | check | id、done |
-| delete | id，仅限已结束记录或待办 |
+| delete | id，仅限已结束记录、待办、目标、时间分配或早晚总结 |
 
 ## 回归入口
 

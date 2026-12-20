@@ -6,15 +6,21 @@ import { Invalid, Conflict } from '../web/model.mjs'
 
 const assets = new Map(Object.entries({
   'index.html':'text/html', 'style.css':'text/css', 'app.mjs':'text/javascript',
-  'timeline.mjs':'text/javascript', 'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
+  'timeline.mjs':'text/javascript','stats.mjs':'text/javascript','views.css':'text/css',
+  'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
   'manifest.webmanifest':'application/manifest+json', 'sw.js':'text/javascript'
 }).map(([file,type]) => ['/'+file,[type,readFileSync(new URL('../web/'+file,import.meta.url))]]))
 
-export function service(store, {origin,token,basePath='/'} = {}) {
+export function service(store, {origin,token,basePath='/',access} = {}) {
   if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath)) throw Error('Invalid BASE_PATH')
-  if (origin || token) {
-    if (!origin?.startsWith('https://') || new URL(origin).origin !== origin || !token || !/^[a-f0-9]{64}$/.test(token) || new Set(token).size < 8)
-      throw Error('Set HTTPS APP_ORIGIN without a path and TIMELOG_TOKEN (32 random bytes encoded as lowercase hex)')
+  if (origin || token || access) {
+    if (!origin?.startsWith('https://') || new URL(origin).origin !== origin)
+      throw Error('Set HTTPS APP_ORIGIN without a path')
+    if (access==='private-network') {
+      if (token!=null) throw Error('Choose only one access mode')
+    } else if (access || !token || !/^[a-f0-9]{64}$/.test(token) || new Set(token).size < 8) {
+      throw Error('Set a valid TIMELOG_TOKEN or explicitly enable private-network access')
+    }
   }
   const events = new WebSocketServer({noServer:true, maxPayload:1024})
   const sessions = new Map()
@@ -31,7 +37,7 @@ export function service(store, {origin,token,basePath='/'} = {}) {
     (!req.headers['sec-fetch-site'] || ['none','same-origin'].includes(req.headers['sec-fetch-site']))
   const native = req => !req.headers.origin && (token
     ? req.headers.authorization?.startsWith('Bearer ') && equal(req.headers.authorization.slice(7))
-    : req.headers['x-timelog-client'] === 'native')
+    : !origin && req.headers['x-timelog-client'] === 'native')
   const auth = req => !token || native(req) || sessions.get(session(req)) > Date.now()
   const server = createServer(async (req,res) => {
     const wsOrigin = expected().replace(/^http/,'ws')
@@ -91,7 +97,7 @@ export function service(store, {origin,token,basePath='/'} = {}) {
         return send(200,{ok:true})
       }
       if (!auth(req)) return send(401,{error:'请登录'})
-      if (path === '/api/v1/logout') {
+      if (path === '/api/v1/logout' && token) {
         sessions.delete(session(req))
         res.setHeader('Set-Cookie',cookie('',0))
         for (const client of events.clients) if (!client.authorized()) client.close()
@@ -113,7 +119,7 @@ export function service(store, {origin,token,basePath='/'} = {}) {
   })
   server.on('upgrade',(req,socket,head) => {
     if (!allowed(req) || !auth(req) || req.url !== eventPath ||
-       (req.headers.origin !== expected() && !native(req) && token)) {
+       (req.headers.origin !== expected() && !native(req) && origin)) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
       return
     }

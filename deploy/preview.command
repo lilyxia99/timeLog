@@ -12,7 +12,7 @@ fi
 if [ ! -d server/node_modules/ws ]; then
     (cd server && npm ci --ignore-scripts --no-audit --no-fund)
 fi
-unset APP_ORIGIN TIMELOG_TOKEN NODE_ENV
+unset APP_ORIGIN TIMELOG_TOKEN TIMELOG_TOKEN_FILE TIMELOG_ACCESS NODE_ENV
 export PORT=4317
 export DATA_DIR="/private/tmp/timelog-local-$(id -u)-dev"
 echo 'TimeLog 本机测试库。临时记录可能在重启后清除。按 Control-C 停止服务。'
