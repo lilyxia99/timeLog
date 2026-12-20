@@ -201,7 +201,7 @@
 				<key>COPY_PHASE_STRIP</key>
 				<string>NO</string>
 				<key>CURRENT_PROJECT_VERSION</key>
-				<string>5</string>
+				<string>6</string>
 				<key>DEBUG_INFORMATION_FORMAT</key>
 				<string>dwarf</string>
 				<key>DEVELOPMENT_TEAM</key>
@@ -451,7 +451,7 @@
 				<key>COPY_PHASE_STRIP</key>
 				<string>NO</string>
 				<key>CURRENT_PROJECT_VERSION</key>
-				<string>5</string>
+				<string>6</string>
 				<key>DEBUG_INFORMATION_FORMAT</key>
 				<string>dwarf-with-dsym</string>
 				<key>DEVELOPMENT_TEAM</key>

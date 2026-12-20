@@ -6,6 +6,8 @@ struct Entry: TimelineEntry {
     var date = Date()
     var data = LinkServer.cache
     var error = LinkServer.prefs.string(forKey:"error")
+    var mediumPage = LinkServer.prefs.integer(forKey:"medium")
+    var largePage = LinkServer.prefs.integer(forKey:"large")
 }
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry() }
@@ -33,28 +35,30 @@ struct Dashboard: View {
     var body: some View {
         VStack(alignment:.leading,spacing:6) {
             if let data = entry.data {
-                HStack {
+                let large = family == .systemLarge
+                let limit = large ? 24 : 12
+                let count = max(1,(data.categories.count+limit-1)/limit)
+                let index = (large ? entry.largePage : entry.mediumPage) % count
+                HStack(spacing:7) {
                     if view == "home", let t = data.running {
                         Circle().fill(data.color(t.category)).frame(width:9)
-                        Text(t.name).bold().lineLimit(1)
-                        Text(t.start,style:.timer).monospacedDigit()
+                        Text(t.name).bold().lineLimit(1).minimumScaleFactor(0.65).layoutPriority(1)
+                        Text(t.start,style:.timer).monospacedDigit().frame(width:75,alignment:.leading)
+                        Spacer(minLength:0)
                         Button(intent:TimerAction("stop",t.id)){Image(systemName:"stop.fill")}.accessibilityLabel("停止")
                     } else { Text(title).bold(); Spacer() }
+                    if view == "home" && count > 1 {
+                        Button(intent:TimerAction(large ? "page-large":"page-medium",String((index+1)%count))){
+                            Text("\(index+1)/\(count) ›").font(.caption.bold())
+                        }.accessibilityLabel("下一页分类")
+                    }
                     Button(intent:TimerAction("refresh")){ Image(systemName:"arrow.clockwise") }.accessibilityLabel("刷新")
                 }.font(.subheadline).buttonStyle(.plain)
                 if let message = entry.error { Text(message).font(.caption2).foregroundStyle(.orange) }
                 if view == "home" {
-                    let columns = family == .systemLarge ? 3 : 5
-                    LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:4),count:columns),spacing:4) {
-                        ForEach(data.categories.prefix(family == .systemLarge ? 18 : 10)) { cat in
-                            Button(intent:TimerAction(cat.id,data.running?.id ?? "")) {
-                                Text(cat.name).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.65)
-                                    .frame(maxWidth:.infinity,minHeight:family == .systemLarge ? 33:27)
-                                    .foregroundStyle(.white).background(cat.color.overlay(.black.opacity(0.28))).clipShape(RoundedRectangle(cornerRadius:6))
-                                    .overlay(RoundedRectangle(cornerRadius:6).stroke(.primary.opacity(data.running?.category == cat.id ? 1:0),lineWidth:2))
-                            }.buttonStyle(.plain)
-                        }
-                    }
+                    Palette(categories:Array(data.categories.dropFirst(index*limit).prefix(limit)),
+                            timerID:data.running?.id ?? "",selected:data.running?.category)
+                        .invalidatableContent()
                 } else if view == "overlay" {
                     HStack { Text("计划").frame(maxWidth:.infinity); Text("实际").frame(maxWidth:.infinity) }.font(.caption)
                     HStack(spacing:4) {
@@ -115,41 +119,13 @@ struct LockClock: Widget {
             HStack {
                 VStack(alignment:.leading) {
                     if let timer = entry.data?.running {
-                        Text(timer.name).font(.caption).lineLimit(1)
+                        Text(timer.name).font(.caption).lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(entry.data?.color(timer.category) ?? .primary)
                         Text(timer.start,style:.timer).monospacedDigit().bold()
                     } else { Text("尚未计时") }
                 }
                 Button(intent:TimerAction("refresh")) { Image(systemName:"arrow.clockwise") }
             }.containerBackground(.clear,for:.widget).widgetURL(LinkServer.route("home"))
         }.configurationDisplayName("锁屏计时").supportedFamilies([.accessoryRectangular])
-    }
-}
-struct LiveClock: Widget {
-    var body: some WidgetConfiguration {
-        ActivityConfiguration(for:ClockAttributes.self) { context in
-            HStack {
-                Image(systemName:"timer").foregroundStyle(.mint)
-                Text(context.state.name).bold()
-                Text(context.state.start,style:.timer).monospacedDigit()
-                if context.isStale { Image(systemName:"clock.badge.exclamationmark") }
-                Button(intent:TimerAction("refresh")) { Image(systemName:"arrow.clockwise") }
-                Button(intent:TimerAction("stop",context.state.id)) { Image(systemName:"stop.fill") }
-            }.padding().widgetURL(LinkServer.route("home"))
-        } dynamicIsland: { context in
-            DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Text(context.state.name).bold() }
-                DynamicIslandExpandedRegion(.trailing) { Text(context.state.start,style:.timer).monospacedDigit().frame(width:100) }
-                DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Button(intent:TimerAction("refresh")) { Label("刷新",systemImage:"arrow.clockwise") }
-                        Button(intent:TimerAction("stop",context.state.id)) { Label("停止",systemImage:"stop.fill") }
-                    }
-                }
-            } compactLeading: { Text(String(context.state.name.prefix(2))).foregroundStyle(.mint) }
-              compactTrailing: { Text(context.state.start,style:.timer).monospacedDigit().frame(width:66).font(.caption) }
-              minimal: { Image(systemName:"timer") }
-              .widgetURL(LinkServer.route("home"))
-        }
     }
 }
 @main struct Widgets: WidgetBundle {
@@ -159,5 +135,120 @@ struct LiveClock: Widget {
         GoalsWidget()
         LockClock()
         LiveClock()
+    }
+}
+
+struct Palette: View {
+    let categories: [Category]
+    let timerID: String
+    let selected: String?
+    var loading: String? = nil
+    var body: some View {
+        let rows = (categories.count+3)/4
+        VStack(spacing:3) {
+            ForEach(0..<rows,id:\.self) { row in
+                HStack(spacing:4) {
+                    ForEach(Array(categories.dropFirst(row*4).prefix(4))) { c in
+                        Button(intent:TimerAction(c.id,timerID)) {
+                            HStack(spacing:2) {
+                                if loading == c.id {
+                                    Image(systemName:"ellipsis").symbolEffect(.pulse,value:loading)
+                                } else if c.id == selected { Image(systemName:"checkmark").font(.system(size:9,weight:.bold)) }
+                                Text(c.name).lineLimit(1).minimumScaleFactor(0.62)
+                            }
+                            .font(.system(size:12,weight:.semibold))
+                            .padding(.horizontal,2)
+                            .frame(maxWidth:.infinity,maxHeight:.infinity)
+                            .foregroundStyle(c.ink).background(c.color,in:RoundedRectangle(cornerRadius:6))
+                        }.buttonStyle(.plain).accessibilityLabel(c.name)
+                        .disabled(loading != nil || selected == c.id)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private typealias ClockState = ClockAttributes.ContentState
+private extension ClockAttributes.ContentState {
+    var tint: Color { active?.color ?? .mint }
+    var pending: String? {
+        guard let loading else { return nil }
+        if loading == "refresh" { return "刷新中" }
+        if loading == "stop" { return "停止中" }
+        return "切换至 " + (choices?.first { $0.id == loading }?.name ?? "新分类")
+    }
+}
+
+private struct LiveLabel: View {
+    let state: ClockState
+    var compact = false
+    var body: some View {
+        HStack(spacing:3) {
+            if state.loading != nil {
+                Image(systemName:"ellipsis").symbolEffect(.pulse,value:state.loading)
+            }
+            Text(state.failed == true ? "请刷新" : (compact ? state.name : state.pending ?? state.name))
+                .lineLimit(compact ? 1 : 2).minimumScaleFactor(0.56)
+        }
+        .font(.system(size:compact ? 13:15,weight:.bold))
+        .padding(.horizontal,compact ? 4:7).padding(.vertical,3)
+        .foregroundStyle(state.active?.ink ?? .black)
+        .background(state.tint,in:RoundedRectangle(cornerRadius:7))
+        .animation(.easeInOut(duration:0.35),value:state.loading)
+        .accessibilityLabel(state.pending ?? state.name)
+    }
+}
+
+private struct LiveControls: View {
+    let state: ClockState
+    let stale: Bool
+    var body: some View {
+        VStack(spacing:5) {
+            HStack(spacing:8) {
+                LiveLabel(state:state).layoutPriority(1)
+                Text(state.start,style:.timer).monospacedDigit().bold().frame(width:88)
+                Spacer(minLength:0)
+                if (state.pages ?? 1)>1 {
+                    Button(intent:TimerAction("page-live",state.id)) {
+                        Text("\((state.page ?? 0)+1)/\(state.pages ?? 1) ›").font(.caption)
+                    }
+                }
+                Button(intent:TimerAction("refresh")) {
+                    Image(systemName:stale ? "exclamationmark.arrow.circlepath":"arrow.clockwise").frame(width:26,height:28)
+                }.accessibilityLabel("刷新")
+                Button(intent:TimerAction("stop",state.id)) {
+                    Image(systemName:"stop.circle.fill").font(.title3).frame(width:26,height:28)
+                }.accessibilityLabel("停止计时")
+            }.buttonStyle(.plain).disabled(state.loading != nil)
+            if let cats = state.choices, !cats.isEmpty {
+                Palette(categories:cats,timerID:state.id,selected:state.active?.id,loading:state.loading)
+                    .frame(height:CGFloat((cats.count+3)/4)*28)
+            }
+        }
+    }
+}
+struct LiveClock: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for:ClockAttributes.self) { context in
+            LiveControls(state:context.state,stale:context.isStale)
+                .padding(.horizontal,14).padding(.vertical,10)
+                .activityBackgroundTint(context.state.tint.opacity(0.18))
+                .widgetURL(LinkServer.route("home"))
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.bottom) {
+                    LiveControls(state:context.state,stale:context.isStale)
+                }
+            } compactLeading: {
+                LiveLabel(state:context.state,compact:true).frame(maxWidth:64)
+            } compactTrailing: {
+                Text(context.state.start,style:.timer).monospacedDigit().frame(width:63).font(.caption)
+            } minimal: {
+                Image(systemName:"timer").foregroundStyle(context.state.tint)
+            }
+            .keylineTint(context.state.tint)
+            .widgetURL(LinkServer.route("home"))
+        }
     }
 }

@@ -98,10 +98,15 @@ const {randomUUID}=require('node:crypto')
       await page.tap('#chooseDialog .heading button')
       await page.tap('nav [data-tab=tasks]')
       await fit('overlay')
+      assert.ok(await page.isVisible('.timer.tracking'))
     }
     await page.setViewportSize({width:375,height:667})
     await page.tap('nav [data-tab=day]')
     await page.tap('[data-mode=list]')
+    assert.equal(await page.locator('.summary,.groups:visible').count(),0)
+    assert.ok(await page.isVisible('.timer.tracking'))
+    assert.ok((await page.locator('.history').boundingBox()).width>340)
+    await shot('ledger375')
     for(const tab of ['day','stats']){
       await page.tap('nav [data-tab='+tab+']')
       assert.ok(await page.evaluate(()=>{

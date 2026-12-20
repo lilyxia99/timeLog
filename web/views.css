@@ -496,3 +496,18 @@ body[data-tab=home] .columns{min-width:0}
 #setupLink{display:block;text-align:center;color:var(--surface,#fff);background:var(--brand);border-radius:9px;margin-top:12px;padding:12px}
 #shortcuts details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 #shortcuts summary{font-size:14px;color:var(--brand);cursor:pointer}
+
+/* Reuse the live clock and its actions without the home dashboard. */
+body.slim-clock aside{display:block;position:static;flex:none}
+body.slim-clock aside:not(:has(.tracking)),body.slim-clock:not(.mini) .groups,.slim-clock #started{display:none}
+body.slim-clock[data-view=list] .columns{display:block;width:100%;max-width:880px;margin-inline:auto}
+body.slim-clock:not(.fit) aside{margin-bottom:12px}
+body.slim-clock:not(.mini) .timer.tracking{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;border-radius:11px}
+.slim-clock .timer .heading{min-width:0}
+.slim-clock .timer #running{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:14px}
+.slim-clock #running svg{vertical-align:middle;margin-right:6px;width:16px}
+body.slim-clock:not(.mini) #elapsed{font-size:17px;margin:0 auto 0 0;flex:none;font-weight:600}
+body.slim-clock:not(.mini) .timer :is(#stop,#runningNote){min-height:30px;margin:0;padding:0 9px;border-radius:7px;flex:none;font-size:13px}
+@media(max-width:540px){
+  .slim-clock .timer :is(#stop,#runningNote) span,.slim-clock #running svg{display:none}
+}

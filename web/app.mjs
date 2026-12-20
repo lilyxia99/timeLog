@@ -218,6 +218,7 @@ function draw() {
   const now=Date.now()
   const isHome=tab==='home'
   const timeline=!mini && tab==='day'
+  document.body.classList.toggle('slim-clock',!mini && ((timeline && mode==='list') || (tab==='tasks' && selected.tasks==='overlay')))
   document.body.dataset.tab=tab
   $('#editHome').hidden=!isHome
   $('.timer').hidden=isHome && !home.has('timer')
@@ -310,7 +311,7 @@ function dayView(now) {
   const rows=slices(state.entries,day,now)
   const live=rows.some(e=>!e.endTs) && day===dayStart(now)
   const show=key=>!isHome || home.has(key)
-  const summary=show('summary')?summaryView(rows,now,live):''
+  const summary=isHome && show('summary')?summaryView(rows,now,live):''
   const tasks=isHome && home.has('tasks')?taskList(now):''
   const charts=isHome && home.has('stats')?distributionView(state,day,now,options):''
   const calendar=isHome?homeCalendarView(now):''

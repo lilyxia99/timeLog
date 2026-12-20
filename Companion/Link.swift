@@ -3,8 +3,14 @@ import AppIntents
 import ActivityKit
 import WidgetKit
 
-struct Category: Codable, Identifiable {
+struct Category: Codable, Identifiable, Hashable {
     let id, name, colorHex: String
+    var ink: Color {
+        let n = Int(colorHex.dropFirst(),radix:16) ?? 0
+        let channels = [16,8,0].map { Double(n >> $0 & 255)/255 }
+        let linear = channels.map { $0 <= 0.04045 ? $0/12.92 : pow(($0+0.055)/1.055,2.4) }
+        return linear[0]*0.2126 + linear[1]*0.7152 + linear[2]*0.0722 > 0.179 ? .black : .white
+    }
     var color: Color {
         let n = Int(colorHex.dropFirst(), radix: 16) ?? 0
         return Color(red: Double(n >> 16)/255, green: Double(n >> 8 & 255)/255, blue: Double(n & 255)/255)
@@ -39,6 +45,20 @@ struct ClockAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         let id, name: String
         let start: Date
+        var active: Category?
+        var choices: [Category]?
+        var page: Int?
+        var pages: Int?
+        var loading: String?
+        var failed: Bool?
+        mutating func show(_ categories:[Category],page index:Int) {
+            let size = 12
+            let count = max(1,(categories.count+size-1)/size)
+            let offset = max(0,index) % count
+            choices = Array(categories.dropFirst(offset*size).prefix(size))
+            page = offset
+            pages = count
+        }
     }
 }
 
@@ -81,7 +101,10 @@ enum LinkServer {
             for activity in existing { await activity.end(nil,dismissalPolicy:.immediate) }
             return
         }
-        let state = ClockAttributes.ContentState(id:timer.id,name:timer.name,start:timer.start)
+        var state = ClockAttributes.ContentState(id:timer.id,name:timer.name,start:timer.start)
+        state.active = data.categories.first { $0.id == timer.category }
+        let index = data.categories.firstIndex { $0.id == timer.category } ?? 0
+        state.show(data.categories,page:index/12)
         let content = ActivityContent(state:state,staleDate:Date().addingTimeInterval(1800))
         if let current = existing.first {
             await current.update(content)
@@ -110,7 +133,23 @@ struct TimerAction: LiveActivityIntent {
         self.target = target
     }
     func perform() async throws -> some IntentResult {
+        if category.hasPrefix("page-") {
+            let key = String(category.dropFirst(5))
+            if key == "live" {
+                for activity in Activity<ClockAttributes>.activities {
+                    var state = activity.content.state
+                    guard state.id == target, let data = LinkServer.cache else { continue }
+                    state.show(data.categories,page:(state.page ?? 0)+1)
+                    await activity.update(ActivityContent(state:state,staleDate:activity.content.staleDate))
+                }
+            } else if let index = Int(target), ["medium","large"].contains(key) {
+                LinkServer.prefs.set(index,forKey:key)
+                WidgetCenter.shared.reloadTimelines(ofKind:"Link.home")
+            }
+            return .result()
+        }
         defer { WidgetCenter.shared.reloadAllTimelines() }
+        await feedback(failed:false)
         do {
             if category != "refresh" {
                 guard let url = URL(string:LinkServer.address+"api/v1/shortcut"),url.scheme=="https" else { throw URLError(.badURL) }
@@ -129,9 +168,20 @@ struct TimerAction: LiveActivityIntent {
             }
             _ = try await LinkServer.refresh(start:true)
         } catch {
+            await feedback(failed:true)
             LinkServer.prefs.set("未确认更改，请刷新",forKey:"error")
             throw error
         }
         return .result()
+    }
+
+    private func feedback(failed:Bool) async {
+        for activity in Activity<ClockAttributes>.activities {
+            var state = activity.content.state
+            guard category == "refresh" || state.id == target else { continue }
+            state.loading = failed ? nil : category
+            state.failed = failed
+            await activity.update(ActivityContent(state:state,staleDate:activity.content.staleDate))
+        }
     }
 }
