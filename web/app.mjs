@@ -79,7 +79,16 @@ function selectView(view){
 const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,limit:40,metric:'heatmap'}
 let taskScope='1'
 let customDays=5,visibleDays=31
-const notion=notionSettings()
+const notion=notionSettings(()=>state.categories)
+$('#shortcutURL').textContent=new URL('api/v1/shortcut',import.meta.url).href
+$('#copyAPI').onclick=async e=>{
+  const copy=e.currentTarget
+  try{
+    await navigator.clipboard.writeText($('#shortcutURL').textContent)
+    copy.textContent='已复制'
+  }catch{copy.textContent='请长按地址复制'}
+  setTimeout(()=>{copy.textContent='复制接口地址'},2000)
+}
 const controls=gridControls($('#panel'),{read:()=>state,send,message})
 let mode=localStorage.getItem(preference)
 $('#precision').innerHTML=snapOptions
@@ -153,6 +162,13 @@ function tick() {
 }
 function draw() {
   if(!state) return
+  if(controls.busy()){
+    // Preserve the captured pointer across WebSocket updates.
+    if(!draw.deferred){
+      draw.deferred=setTimeout(()=>{draw.deferred=null;draw()},120)
+    }
+    return
+  }
   const now=Date.now()
   const isHome=tab==='home'
   const timeline=!mini && tab==='day'
@@ -391,6 +407,22 @@ function editEntry(row,slot,planned=false) {
   edit(title,fields,f=>({type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
     startTs:parse(f.start,row?.startTs),endTs:parse(f.end,row?.endTs),category:f.category,
     ...(planned?{text:f.text}:{notes:f.notes})}),row?.startTs?row.id:null)
+  if(!planned && row?.endTs){
+    const pages=document.createElement('div')
+    $('#fields').append(pages)
+    request('notion?entry='+encodeURIComponent(row.id)).then(({links})=>{
+      for(const link of links){
+        if(!/^https:\/\/www\.notion\.so\/[0-9a-f]{32}$/i.test(link.url)) continue
+        const a=document.createElement('a')
+        a.href=link.url
+        a.target='_blank'
+        a.rel='noopener noreferrer'
+        a.className='notion-page'
+        a.textContent='在 Notion 打开 · '+link.name+' ↗'
+        pages.append(a)
+      }
+    }).catch(()=>{}) // Keep local editing available offline.
+  }
   if(planned && row?.startTs) {
     const convert=document.createElement('button')
     convert.type='button'

@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {Invalid,uuid} from '../web/model.mjs'
 
 const iso=t=>new Date(t).toISOString()
-const types={id:['rich_text'],title:['title'],start:['date'],end:['date'],category:['rich_text','select'],minutes:['number'],notes:['rich_text']}
+export const types={id:['rich_text'],title:['title'],start:['date'],end:['date'],category:['rich_text','select'],minutes:['number'],notes:['rich_text']}
 const fieldError='请检查 Notion 数据源和字段映射'
 function problem(message,retry=0){
   return Object.assign(new Error(message),{safe:message,retry})
@@ -19,9 +19,8 @@ function validateRow(row){
   return {id:row.id.toLowerCase(),startTs:row.startTs,endTs:row.endTs,category:row.category,notes:row.notes}
 }
 
-// All destinations and property names come from a server-only configuration.
-// The browser cannot choose a URL, a page to update or a new target database.
-function destination({dataSourceId:source,token,fields:f},http,spacing){
+// Only validated source IDs and page IDs can be used as path components.
+export function destination({dataSourceId:source,token,fields:f},http,spacing){
   let schema,last=0
   async function call(path,body,method=body?'POST':'GET',valid){
     const wait=last+spacing-Date.now()
@@ -43,11 +42,13 @@ function destination({dataSourceId:source,token,fields:f},http,spacing){
   }
   async function verify(){
     schema=null
-    const {properties}=await call('data_sources/'+source)
+    const data=await call('data_sources/'+source)
+    const {properties}=data
     for(const [key,name] of Object.entries(f)){
       if(!Object.hasOwn(types,key) || !types[key].includes(properties?.[name]?.type)) throw problem(fieldError)
     }
     schema=properties
+    return data
   }
   async function send(key,row,valid){
     if(!schema) await verify()
@@ -76,9 +77,13 @@ function destination({dataSourceId:source,token,fields:f},http,spacing){
     if(page){
       if(!uuid(page.id)) throw problem(fieldError)
       await call('pages/'+page.id,{properties},'PATCH',valid)
-    }else await call('pages',{parent:{type:'data_source_id',data_source_id:source},properties},'POST',valid)
+      return page.id
+    }
+    const created=await call('pages',{parent:{type:'data_source_id',data_source_id:source},properties},'POST',valid)
+    if(!uuid(created?.id)) throw problem('未获取到 Notion 页面编号')
+    return created.id
   }
-  return {verify,send}
+  return {verify,send,call}
 }
 
 export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,auto=true}={}){
@@ -87,10 +92,16 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     Object.values(f).some(v=>typeof v!=='string'||!v.trim()) || new Set(Object.values(f)).size!==Object.keys(f).length)
     throw new Invalid(fieldError)
   const remote=destination(config,http,spacing)
-  const scope=createHash('sha256').update(JSON.stringify([source,read().store,f])).digest('hex')
+  const identity=[source,read().store,f]
+  const filter=config.categories
+  if(filter) identity.push(filter)
+  const accepts=id=>!filter || filter.includes(id)
+  const scope=createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   db.exec(`CREATE TABLE IF NOT EXISTS notion_settings(scope TEXT PRIMARY KEY,enabled INTEGER DEFAULT 0,lastSuccess INTEGER);
     CREATE TABLE IF NOT EXISTS notion_jobs(scope TEXT,key TEXT,revision TEXT,payload TEXT,status TEXT,attempts INTEGER,due INTEGER,error TEXT,PRIMARY KEY(scope,key));
-    CREATE INDEX IF NOT EXISTS notion_due ON notion_jobs(scope,status,due)`)
+    CREATE INDEX IF NOT EXISTS notion_due ON notion_jobs(scope,status,due);
+    CREATE INDEX IF NOT EXISTS notion_recent ON notion_jobs(scope,coalesce(json_extract(payload,'$.endTs'),0) DESC)
+      WHERE status='pending'`)
   db.prepare('INSERT OR IGNORE INTO notion_settings(scope) VALUES(?)').run(scope)
   const settings=db.prepare('SELECT * FROM notion_settings WHERE scope=?')
   const enabled=()=>!!settings.get(scope).enabled
@@ -98,9 +109,17 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     ON CONFLICT(scope,key) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,status='pending',attempts=0,due=0,error=NULL`)
   const exists=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=?')
   const drop=db.prepare('DELETE FROM notion_jobs WHERE scope=? AND key=?')
-  const next=db.prepare("SELECT * FROM notion_jobs WHERE scope=? AND status='pending' ORDER BY due,rowid LIMIT 1")
+  // Reuse the JSON payload column so older releases can still open this database.
+  const next=db.prepare(`SELECT *,coalesce(json_extract(payload,'$.endTs'),0) AS ended FROM notion_jobs
+    WHERE scope=? AND status='pending' AND due<=? ORDER BY ended DESC,rowid LIMIT 1`)
+  const earliest=db.prepare("SELECT min(due) AS due FROM notion_jobs WHERE scope=? AND status='pending'")
+  const page=db.prepare("SELECT json_extract(payload,'$.pageId') AS id FROM notion_jobs WHERE scope=? AND key=?")
+  function queue(row){
+    const key='web:'+row.id
+    put.run(scope,key,randomUUID(),JSON.stringify({startTs:row.startTs,endTs:row.endTs,pageId:page.get(scope,key)?.id}))
+  }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
-  const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=NULL,error=NULL WHERE scope=? AND key=? AND revision=?")
+  const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
   const fail=db.prepare('UPDATE notion_jobs SET status=?,attempts=attempts+1,due=?,error=? WHERE scope=? AND key=? AND revision=?')
   let busy=false,stopped=false,timer,blockedUntil=0,verified=false
   function capture(patch){
@@ -108,48 +127,58 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     for(const id of patch.deleted??[]) drop.run(scope,'web:'+id)
     for(const row of patch.entries??[]){
       const key='web:'+row.id
-      if(!row.endTs || row.endTs<=row.startTs) drop.run(scope,key)
-      else if(on || exists.get(scope,key)) put.run(scope,key,randomUUID(),null)
+      if(!accepts(row.category) || !row.endTs || row.endTs<=row.startTs) drop.run(scope,key)
+      else if(on || exists.get(scope,key)) queue(row)
     }
     for(const cat of patch.categories??[]){
       for(const row of read().entries) if(row.category===cat.id && row.endTs && exists.get(scope,'web:'+row.id))
-        put.run(scope,'web:'+row.id,randomUUID(),null)
+        queue(row)
     }
   }
-  function status(){
+  function status(today=0){
+    const daily={pending:0,done:0,failed:0}
+    for(const r of db.prepare(`SELECT status,count(*) AS n FROM notion_jobs WHERE scope=?
+        AND json_extract(payload,'$.endTs')>? GROUP BY status`).all(scope,today)) daily[r.status]=r.n
     const counts={pending:0,done:0,failed:0}
     for(const r of db.prepare('SELECT status,count(*) AS n FROM notion_jobs WHERE scope=? GROUP BY status').all(scope))
       counts[r.status]=r.n
     const error=db.prepare('SELECT error FROM notion_jobs WHERE scope=? AND error IS NOT NULL ORDER BY due DESC LIMIT 1').get(scope)?.error
-    return {configured:true,enabled:enabled(),verified,busy,...counts,error,lastSuccess:settings.get(scope).lastSuccess,
-      fields:Object.keys(f),available:read().entries.filter(r=>r.endTs>r.startTs).length}
+    return {configured:true,enabled:enabled(),verified,busy,daily,...counts,error,lastSuccess:settings.get(scope).lastSuccess,
+      fields:Object.keys(f),available:read().entries.filter(r=>accepts(r.category)&&r.endTs>r.startTs).length}
+  }
+  function peek(){
+    if(stopped || busy || !enabled()) return
+    const now=Date.now()
+    const job=next.get(scope,now)
+    const due=job?.due??earliest.get(scope).due
+    if(due!=null) return {due:Math.max(due,blockedUntil),ended:job?.ended??0}
   }
   function wake(){
     if(!auto || stopped || busy || !enabled()) return
     clearTimeout(timer)
-    const job=next.get(scope)
+    const job=peek()
     if(!job) return
     timer=setTimeout(()=>run().catch(()=>{}),Math.min(2147483647,Math.max(10,Math.max(job.due,blockedUntil)-Date.now())))
     timer.unref()
   }
   async function run(){
     if(stopped || busy || !enabled() || Date.now()<blockedUntil) return
-    const job=next.get(scope)
+    const job=next.get(scope,Date.now())
     if(!job || job.due>Date.now()) return
     const args=[scope,job.key,job.revision]
     const valid=()=>!stopped && enabled() && !!current.get(...args)
     busy=true
     try{
       let row
-      if(job.payload) row=JSON.parse(job.payload)
+      if(job.key.startsWith('ios:')) row=JSON.parse(job.payload)
       else {
         const state=read(),entry=state.entries.find(r=>'web:'+r.id===job.key)
-        if(!entry?.endTs){drop.run(scope,job.key);return}
+        if(!entry?.endTs || !accepts(entry.category)){drop.run(scope,job.key);return}
         row={...entry,category:state.categories.find(c=>c.id===entry.category).name}
       }
-      await remote.send(job.key,row,valid)
+      const pageId=await remote.send(job.key,row,valid)
       if(valid()) transaction(()=>{
-        finish.run(...args)
+        finish.run(JSON.stringify({pageId,startTs:row.startTs,endTs:row.endTs}),...args)
         db.prepare('UPDATE notion_settings SET lastSuccess=? WHERE scope=?').run(Date.now(),scope)
       })
     }catch(e){
@@ -176,11 +205,12 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       if(!enabled()) throw new Invalid('请先开启 Notion 同步')
       transaction(()=>{
         if(action==='backfill'){
-          for(const r of read().entries) if(r.endTs>r.startTs && !exists.get(scope,'web:'+r.id))
-            put.run(scope,'web:'+r.id,randomUUID(),null)
+          for(const r of read().entries) if(accepts(r.category) && r.endTs>r.startTs && !exists.get(scope,'web:'+r.id))
+            queue(r)
         }else if(action==='legacy' && Array.isArray(body.rows)){
           for(const item of body.rows){
             const row=validateRow(item),key='ios:'+row.id
+            if(filter && !read().categories.some(c=>accepts(c.id)&&c.name===row.category)) continue
             if(!exists.get(scope,key)) put.run(scope,key,randomUUID(),JSON.stringify(row))
           }
         }else if(action==='retry'){
@@ -192,5 +222,9 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     return status()
   }
   wake()
-  return {capture,status,control,wake,run,close(){stopped=true;clearTimeout(timer)}}
+  return {capture,status,control,wake,run,peek,
+    pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),
+    verifiedMapping(){verified=true},
+    pageId:id=>page.get(scope,'web:'+id)?.id,
+    close(){stopped=true;clearTimeout(timer)}}
 }

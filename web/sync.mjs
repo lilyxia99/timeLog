@@ -7,7 +7,7 @@ eventsURL.protocol = base.protocol==='https:' ? 'wss:' : 'ws:'
 
 export async function request(path, body) {
   const response = await fetch(new URL('api/v1/'+path,base), {
-    signal:AbortSignal.timeout(8000),
+    signal:AbortSignal.timeout(path==='notion'?180000:8000),
     ...(body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   })
   const result = await response.json()

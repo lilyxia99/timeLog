@@ -1,4 +1,5 @@
 import {request} from './sync.mjs'
+import {esc,colors} from './timeline.mjs'
 import {uuid} from './model.mjs'
 
 // BackupExporter uses ISO 8601 dates. Never upload the backup file itself.
@@ -17,20 +18,28 @@ export function legacyRows(payload){
   return {rows,skipped:payload.entries.length-rows.length}
 }
 
-export function notionSettings(){
+export function notionSettings(categories){
   const $=s=>document.querySelector(s)
   const toggle=$('#notionEnabled'),file=$('#iosFile'),submit=$('#iosSend')
-  let status,active=false,pending=false,timer,selected=[]
+  let status,active=false,pending=false,queuedAction,timer,selected=[]
+  const editor=routeEditor($,categories,()=>status,display)
   function display(data){
     status=data
+    editor.load(data)
     $('#notionActions').hidden=!data.configured
     if(!data.configured){
       $('#notionState').textContent='未配置 · 同步已关闭'
-      $('#notionInfo').textContent='在服务器连接已有 Notion 时间记录库，并映射时间、标题和唯一编号后即可开启。当前不会上传任何记录。'
+      $('#notionInfo').textContent='选择已有数据库和对应字段后即可开启。当前不会上传任何记录。'
       return
     }
     const last=data.lastSuccess?' · 上次成功 '+new Date(data.lastSuccess).toLocaleString('zh-CN'):''
     $('#notionState').textContent=(data.enabled?'已开启':'已关闭')+' · 待同步 '+data.pending+' · 已同步 '+data.done+' · 失败 '+data.failed+last
+    if(data.enabled && data.daily){
+      const {done,pending,failed}=data.daily
+      const progress=pending?'今日待同步 '+pending:failed?'今日失败 '+failed:done?'今日已同步 '+done:'今日暂无已同步记录'
+      const other=data.pending-pending
+      $('#notionState').textContent=progress+(other?' · 其他日期待同步 '+other:'')+' ｜ '+$('#notionState').textContent
+    }
     toggle.checked=data.enabled
     toggle.disabled=!data.enabled && !data.verified
     $('#notionHistory').hidden=!data.enabled
@@ -41,12 +50,12 @@ export function notionSettings(){
     $('#notionError').textContent=data.error??''
   }
   async function update(action){
-    if(pending) return
+    if(pending){if(action) queuedAction=action;return}
     pending=true
     clearTimeout(timer)
     $('#notionError').textContent=''
-    $('#notion').setAttribute('aria-busy','true')
-    $('#notionActions').inert=true
+    if(action) $('#notionActions').inert=true
+    $('#notionRefresh').textContent='刷新中…'
     try{
       if(action==='legacy'){
         // Keep each request below the server's 64 KiB limit, including UTF-8 notes.
@@ -70,9 +79,13 @@ export function notionSettings(){
       $('#notionError').textContent=e.message
     }finally{
       pending=false
-      $('#notion').removeAttribute('aria-busy')
+      $('#notionRefresh').textContent='刷新状态'
       $('#notionActions').inert=false
-      if(active && status?.enabled && status.pending && !document.hidden) timer=setTimeout(()=>update(),6000)
+      if(queuedAction){
+        const next=queuedAction
+        queuedAction=null
+        update(next)
+      }else if(active && status?.enabled && status.pending && !document.hidden) timer=setTimeout(()=>update(),2000)
     }
   }
   $('#notionRefresh').onclick=()=>update()
@@ -104,6 +117,136 @@ export function notionSettings(){
     if(value===active) return
     active=value
     if(value) update()
-    else clearTimeout(timer)
+    else {clearTimeout(timer);$('#notionKey').value=''}
   }}
+}
+
+function routeEditor($,categories,status,display){
+  const panel=$('#notionConfig'),key=$('#notionKey'),result=$('#sourceResult')
+  const list=$('#sourceList'),cards=$('#routes')
+  const labels={title:'标题',id:'唯一编号',start:'开始时间',end:'结束时间',category:'分类',minutes:'分钟',notes:'备注'}
+  let routes=[],cursor,dirty=false
+  function load(data,force=false){
+    panel.hidden=!data.editable
+    if(!data.editable) return
+    $('#saveSources').disabled=data.enabled
+    $('#disconnectNotion').hidden=!data.removable
+    $('#disconnectNotion').disabled=data.enabled
+    key.placeholder=data.hasToken?'密钥已保存，留空沿用':'输入 API Key'
+    if(!force && (dirty||JSON.stringify(routes)===JSON.stringify(data.routes))) return
+    routes=structuredClone(data.routes)
+    dirty=false
+    render()
+  }
+  function render(){
+    cards.replaceChildren()
+    for(const r of routes){
+      const card=document.createElement('div')
+      card.className='source-card'
+      card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
+        <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
+        <div class="route-choices" ${r.categories===null?'hidden':''}></div>`
+      card.querySelector('button').onclick=()=>{routes=routes.filter(item=>item!==r);dirty=true;render()}
+      card.querySelector('input').onchange=e=>{r.categories=e.target.checked?null:[];dirty=true;render()}
+      if(r.categories) for(const c of categories()){
+        const b=document.createElement('button')
+        b.textContent=c.name
+        b.style.cssText=colors(c)
+        b.setAttribute('aria-pressed',r.categories.includes(c.id))
+        b.onclick=()=>{
+          dirty=true
+          r.categories=r.categories.includes(c.id)?r.categories.filter(id=>id!==c.id):[...r.categories,c.id]
+          b.setAttribute('aria-pressed',r.categories.includes(c.id))
+        }
+        card.querySelector('.route-choices').append(b)
+      }
+      const reload=document.createElement('button')
+      reload.className='link'
+      reload.textContent=r.options?'刷新字段':'读取可用字段'
+      reload.onclick=()=>work(()=>schema(r))
+      card.append(reload)
+      for(const [field,label] of Object.entries(labels)){
+        const wrapper=document.createElement('label')
+        const required=['title','start','id'].includes(field)
+        wrapper.textContent=label+(required?' *':'')
+        const select=document.createElement('select')
+        select.dataset.field=field
+        select.add(new Option(required?'请选择':field==='end'?'写入日期范围':'不同步',''))
+        for(const name of r.options?.[field]??(r.fields[field]?[r.fields[field]]:[]))
+          select.add(new Option(name,name))
+        select.value=r.fields[field]??''
+        select.disabled=!r.options
+        select.onchange=()=>{dirty=true;r.fields[field]=select.value}
+        wrapper.append(select)
+        card.append(wrapper)
+      }
+      cards.append(card)
+    }
+  }
+  async function work(fn){
+    panel.inert=true
+    result.textContent='正在连接 Notion…'
+    try{result.textContent=await fn()}
+    catch(e){result.textContent=e.message}
+    finally{panel.inert=false}
+  }
+  function call(action,params){
+    return request('notion',{action,token:key.value.trim()||undefined,...params})
+  }
+  async function schema(r){
+    const {options}=await call('schema',{dataSourceId:r.dataSourceId})
+    r.options=options
+    dirty=true
+    for(const field of Object.keys(labels)){
+      if(!options[field].includes(r.fields[field])) delete r.fields[field]
+    }
+    r.fields.title??=options.title[0]
+    if(options.start.length===1) r.fields.start??=options.start[0]
+    r.fields.id??=options.id.find(name=>/^timelog[ _-]?id$/i.test(name))
+    if(!routes.includes(r)) routes.push(r)
+    render()
+    return options.id.length?'已读取字段，请核对带 * 的必填项。':'请在 Notion 添加一个文本列用于保存 TimeLog ID，再刷新字段。'
+  }
+  function find(more){
+    work(async()=>{
+      const data=await call('discover',{query:$('#notionQuery').value,cursor:more?cursor:undefined})
+      if(!more) list.replaceChildren()
+      for(const source of data.sources) list.add(new Option(source.name+' · '+source.dataSourceId.slice(-6),source.dataSourceId))
+      cursor=data.cursor
+      $('#nextSource').hidden=!cursor
+      $('#sourcePicker').hidden=!list.length
+      return list.length?'已找到 '+list.length+' 个数据源，选择后点添加。':'未找到数据源，请检查集成授权或粘贴数据库链接。'
+    })
+  }
+  $('#findSource').onclick=()=>find(false)
+  $('#nextSource').onclick=()=>find(true)
+  $('#addSource').onclick=()=>work(async()=>{
+    if(routes.some(r=>r.dataSourceId===list.value)) throw Error('已添加此数据源')
+    return schema({name:list.selectedOptions[0].text,dataSourceId:list.value,fields:{},categories:[]})
+  })
+  function reset(){
+    key.value=''
+    $('#notionQuery').value=''
+    $('#sourcePicker').hidden=$('#nextSource').hidden=true
+    list.replaceChildren()
+    load(status(),true)
+    result.textContent=''
+  }
+  $('#resetSources').onclick=reset
+  $('#disconnectNotion').onclick=()=>{
+    if(!confirm('清除网页保存的密钥和映射？历史页面和已暂停的同步队列会保留。')) return
+    work(async()=>{
+      display(await request('notion',{action:'disconnect'}))
+      reset()
+      return '已清除网页保存的连接。'
+    })
+  }
+  $('#saveSources').onclick=()=>work(async()=>{
+    const data=await call('save',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+      routes:routes.map(({dataSourceId,fields,categories})=>({dataSourceId,fields,categories}))})
+    display(data)
+    reset()
+    return routes.length?'已保存，字段验证通过。开启自动同步后开始发送新记录。':'密钥已保存，尚未选择数据库。'
+  })
+  return {load}
 }

@@ -1,0 +1,199 @@
+import {readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
+import {setTimeout as delay} from 'node:timers/promises'
+import {Invalid,uuid} from '../web/model.mjs'
+import {destination,notionSync,types} from './notion.mjs'
+
+function sourceId(value){
+  if(uuid(value)) return value.toLowerCase()
+  if(typeof value==='string' && /^[a-f0-9]{32}$/i.test(value))
+    return value.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5').toLowerCase()
+  throw new Invalid('数据源编号无效')
+}
+
+function route(input,categories){
+  const dataSourceId=sourceId(input?.dataSourceId)
+  const fields={}
+  for(const key of Object.keys(types)){
+    const name=input.fields?.[key]
+    if(name!=null && typeof name==='string' && name.trim()) fields[key]=name
+  }
+  if(!fields.id || !fields.title || !fields.start || new Set(Object.values(fields)).size!==Object.keys(fields).length)
+    throw new Invalid('请分别选择编号、标题和日期，每列只能使用一次')
+  const ids=input.categories
+  if(ids!==null && (!Array.isArray(ids)||!ids.length||ids.some(id=>!categories.some(c=>c.id===id))))
+    throw new Invalid('请为每个库选择时间分类')
+  return {dataSourceId,fields,categories:ids===null?null:[...new Set(ids)].sort()}
+}
+
+// All workers share one request budget, even during discovery and verification.
+function paced(http,spacing){
+  let next=0,tail=Promise.resolve()
+  return (...args)=>{
+    const work=tail.then(async()=>{
+      if(next>Date.now()) await delay(next-Date.now())
+      next=Date.now()+spacing
+      const response=await http(...args)
+      const retry=Number(response.headers.get('Retry-After'))
+      if(response.status===429 && Number.isFinite(retry)) next=Math.max(next,Date.now()+retry*1000)
+      return response
+    })
+    tail=work.catch(()=>{})
+    return work
+  }
+}
+function title(source){
+  return source.title?.map(t=>t.plain_text).join('') || source.name || source.id
+}
+function midnight(zone){
+  const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:zone})
+  let hi=Date.now(),lo=hi-27*3600000
+  const today=fmt.format(hi)
+  while(hi-lo>1){
+    const mid=Math.floor((hi+lo)/2)
+    if(fmt.format(mid)===today) hi=mid
+    else lo=mid
+  }
+  return hi
+}
+
+export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch,spacing=400,auto=true},legacy){
+  const request=paced(http,spacing)
+  let config={routes:[]}
+  if(existsSync(path)){
+    try{config=JSON.parse(readFileSync(path,'utf8'))}
+    catch{throw Error('Cannot read private Notion settings')}
+  }else if(legacy){
+    config={routes:[{name:'服务器数据源',dataSourceId:legacy.dataSourceId,fields:legacy.fields,categories:null}]}
+  }
+  const credential=()=>config.token||legacy?.token
+  const client=(token,dataSourceId,fields)=>destination({token,dataSourceId,fields},request,0)
+  let workers=[],timer,working=false,changing=false,closed=false
+  function initialize(){
+    workers=config.routes.map(r=>notionSync(db,{...r,token:credential()},read,transaction,{auto:false,http:request,spacing:0}))
+  }
+  function pick(){
+    const now=Date.now()
+    const jobs=workers.map(worker=>({worker,...worker.peek()})).filter(j=>j.due!=null)
+    const ready=jobs.filter(j=>j.due<=now)
+    return ready.length?ready.sort((a,b)=>b.ended-a.ended)[0]:jobs.sort((a,b)=>a.due-b.due)[0]
+  }
+  function wake(){
+    if(!auto||working||changing||closed) return
+    clearTimeout(timer)
+    const job=pick()
+    if(job) timer=setTimeout(()=>run().catch(()=>{}),Math.min(2147483647,Math.max(15,job.due-Date.now()))).unref()
+  }
+  async function run(){
+    if(working||changing||closed) return
+    working=true
+    try{await pick()?.worker.run()}finally{working=false;wake()}
+  }
+  function status(){
+    const base={editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
+    if(!workers.length) return base
+    const today=midnight(config.timeZone)
+    const all=workers.map(w=>w.status(today))
+    const totals={daily:{},fields:[...new Set(all.flatMap(s=>s.fields))]}
+    for(const k of ['pending','failed','done']){
+      totals[k]=all.reduce((n,s)=>n+s[k],0)
+      totals.daily[k]=all.reduce((n,s)=>n+s.daily[k],0)
+    }
+    const available=read().entries.filter(e=>e.endTs>e.startTs && config.routes.some(r=>!r.categories||r.categories.includes(e.category))).length
+    return {...base,...totals,available,enabled:all.every(s=>s.enabled),verified:all.every(s=>s.verified),
+      lastSuccess:Math.max(...all.map(s=>s.lastSuccess)),error:all.find(s=>s.error)?.error}
+  }
+  function links(id){
+    if(!uuid(id)) throw new Invalid('无效记录')
+    return workers.flatMap((w,i)=>{
+      const page=w.pageId(id)
+      return uuid(page)?[{name:config.routes[i].name,url:'https://www.notion.so/'+page.replaceAll('-','')}]:[]
+    })
+  }
+  async function configure(body){
+    const token=body.token||credential()
+    if(typeof token!=='string'||!/^\S{1,512}$/.test(token)) throw new Invalid('请输入 Notion 集成密钥')
+    const {call}=client(token)
+    if(body.action==='discover'){
+      const query=typeof body.query==='string'?body.query.trim():''
+      const match=query.split(/[?#]/)[0].match(/([a-f0-9]{32}|[a-f0-9-]{36})\/?$/i)
+      let results,cursor
+      if(match){
+        const id=sourceId(match[1])
+        try{results=(await call('databases/'+id)).data_sources}
+        catch(e){
+          if(e.retry) throw e
+          results=[await call('data_sources/'+id)]
+        }
+      }else{
+        const data=await call('search',{filter:{property:'object',value:'data_source'},
+          query:query||undefined,start_cursor:body.cursor||undefined,page_size:50})
+        results=data.results
+        cursor=data.next_cursor
+      }
+      return {sources:results.map(s=>({dataSourceId:sourceId(s.id),name:title(s)})),cursor}
+    }
+    if(body.action==='schema'){
+      const source=await call('data_sources/'+sourceId(body.dataSourceId))
+      const options={}
+      for(const [key,allowed] of Object.entries(types))
+        options[key]=Object.keys(source.properties).filter(p=>allowed.includes(source.properties[p].type))
+      return {name:title(source),options}
+    }
+    if(!Array.isArray(body.routes)||body.routes.length>12) throw new Invalid('最多配置 12 个数据源')
+    const routes=body.routes.map(r=>route(r,read().categories))
+    if(new Set(routes.map(r=>r.dataSourceId)).size!==routes.length) throw new Invalid('同一数据源请合并选择分类')
+    try{new Intl.DateTimeFormat('en',{timeZone:body.timeZone})}catch{throw new Invalid('时区无效')}
+    for(const r of routes){
+      const schema=await client(token,r.dataSourceId,r.fields).verify()
+      r.name=title(schema)||r.dataSourceId
+    }
+    if(closed) throw new Invalid('服务正在关闭')
+    const updated={token:body.token||config.token,timeZone:body.timeZone,routes}
+    const tmp=path+'.'+randomUUID()
+    // A newly saved mapping never starts exporting until explicitly enabled.
+    const fresh=routes.map(r=>notionSync(db,{...r,token},read,transaction,{auto:false,http:request,spacing:0}))
+    try{
+      writeFileSync(tmp,JSON.stringify(updated),{mode:0o600,flag:'wx'})
+      transaction(()=>{for(const w of fresh) w.pause()})
+      renameSync(tmp,path)
+    }finally{if(existsSync(tmp)) unlinkSync(tmp)}
+    for(const w of workers) w.close()
+    config=updated
+    workers=fresh
+    for(const w of workers) w.verifiedMapping()
+    return status()
+  }
+  async function control(body){
+    if(changing) throw new Invalid('正在更新配置，请稍后再试')
+    const action=body?.action
+    if(['save','disconnect'].includes(action) && (working||workers.some(w=>w.status().enabled))) throw new Invalid('请先关闭自动同步并等待当前请求结束')
+    changing=true
+    try{
+      if(action==='disconnect'){
+        if(!config.token) throw new Invalid('服务器托管的密钥请在服务器移除')
+        const empty=JSON.stringify({routes:[]})
+        // Keep a tombstone when an environment mapping exists to avoid reactivation.
+        if(legacy){
+          const tmp=path+'.'+randomUUID()
+          writeFileSync(tmp,empty,{mode:0o600,flag:'wx'})
+          renameSync(tmp,path)
+        }else unlinkSync(path)
+        for(const w of workers) w.close()
+        workers=[]
+        config={routes:[]}
+        return status()
+      }
+      if(['discover','schema','save'].includes(action)) return await configure(body)
+      if(!workers.length) throw new Invalid('请先设置 Notion 数据源')
+      if(action==='enable' && !status().verified) throw new Invalid('请先检查连接与字段')
+      for(const w of workers) await w.control(body)
+      return status()
+    }catch(e){throw e instanceof Invalid?e:new Invalid(e.safe??'请求失败，请检查 Notion 连接及服务器配置')}
+    finally{changing=false;wake()}
+  }
+  initialize()
+  wake()
+  return {control,status,links,run,wake,capture(patch){for(const w of workers) w.capture(patch)},
+    close(){closed=true;clearTimeout(timer);for(const w of workers) w.close()}}
+}

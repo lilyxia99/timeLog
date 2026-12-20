@@ -11,11 +11,11 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/app/server" "$stage/app/web" "$stage/app/contracts/v1" "$stage/deploy"
 # Keep original repository, build outputs, SQLite files and secrets out of the release.
-cp server/notion.mjs server/notion.test.mjs server/http.mjs server/main.mjs server/store.mjs server/store.test.mjs server/backup.mjs \
+cp server/notion-settings.mjs server/notion.mjs server/notion.test.mjs server/http.mjs server/main.mjs server/store.mjs server/store.test.mjs server/backup.mjs \
    server/backup.test.mjs server/smoke.mjs server/package.json server/package-lock.json "$stage/app/server/"
 cp web/notion-ui.mjs web/app.mjs web/gestures.mjs web/timeline.mjs web/stats.mjs web/views.css web/model.mjs web/sync.mjs web/icon.svg web/index.html \
    web/manifest.webmanifest web/style.css web/sw.js "$stage/app/web/"
-sed "s/cacheName=prefix+'v7'/cacheName=prefix+'$version'/" web/sw.js > "$stage/app/web/sw.js"
+sed "s/cacheName=prefix+'v8'/cacheName=prefix+'$version'/" web/sw.js > "$stage/app/web/sw.js"
 cp contracts/v1/README.md "$stage/app/contracts/v1/"
 cp deploy/Dockerfile deploy/Dockerfile.dockerignore "$stage/app/"
 cp deploy/compose.notion.yaml deploy/compose.yaml deploy/Caddyfile.snippet deploy/README.md "$stage/deploy/"

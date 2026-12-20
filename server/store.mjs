@@ -1,3 +1,4 @@
+import { notionSettings } from './notion-settings.mjs'
 import { notionSync } from './notion.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
@@ -60,7 +61,7 @@ export function openStore(path,config,notionOptions) {
   for (const row of db.prepare('SELECT kind,value FROM records ORDER BY rowid').all()) {
     state[row.kind].push(JSON.parse(row.value))
   }
-  const notion=config?notionSync(db,config,()=>state,transaction,notionOptions):null
+  const notion=notionOptions?.settingsPath?notionSettings(db,()=>state,transaction,notionOptions,config):config?notionSync(db,config,()=>state,transaction,notionOptions):null
   return {
     notion,
     close(){notion?.close();db.close()},

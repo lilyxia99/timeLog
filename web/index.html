@@ -70,6 +70,23 @@
 <div class="heading"><h2>Notion 时间记录</h2><button class="link" id="notionRefresh">刷新状态</button></div>
 <p id="notionState" role="status">正在检查配置…</p>
 <p id="notionInfo" class="hint"></p>
+<div id="notionConfig" hidden>
+<details id="connectNotion">
+<summary>连接与数据库设置</summary>
+<p class="hint">仅在受信任的私人网络中使用。密钥保存在服务器，所有能访问本站的人都能管理同步。请仅授权需要的数据库。</p>
+<label for="notionKey">Notion 集成密钥</label>
+<input id="notionKey" type="password" autocomplete="new-password" placeholder="输入 API Key" spellcheck="false">
+<label for="notionQuery">查找数据库</label>
+<div class="searchSource"><input id="notionQuery" placeholder="名称、库链接或数据源 ID"><button id="findSource" class="link">查找</button></div>
+<div class="searchSource" id="sourcePicker" hidden><select aria-label="Notion 数据源" id="sourceList"></select><button class="link" id="addSource">添加</button></div>
+<button id="nextSource" hidden class="link">加载更多</button>
+<div id="routes"></div>
+<p class="hint">每个库需要专用文本列保存 TimeLog ID。可把同一分类发往多个库。修改前请先关闭自动同步，保存并验证后手动开启。</p>
+<div class="row"><button id="saveSources" class="primary">保存并验证</button><button id="resetSources" class="link">取消修改</button></div>
+<button class="link" id="disconnectNotion" hidden>清除已保存的连接</button>
+<p role="status" id="sourceResult"></p>
+</details>
+</div>
 <div id="notionActions" hidden>
 <label>自动同步已结束的时间块<input type="checkbox" id="notionEnabled"></label>
 <div class="row">
@@ -77,7 +94,7 @@
 <button class="link" data-notion="retry" hidden>重试失败项</button>
 </div>
 <div id="notionHistory" hidden>
-<button class="link" data-notion="backfill">补传网页历史记录</button>
+<button class="link" data-notion="backfill">立即增量同步 · 今天优先</button>
 <details><summary>从旧 App 的 JSON 补传</summary>
 <p class="hint">先在旧 App 导出 JSON。选择文件后只在本机预览，确认后仅把已结束的时间块加入 Notion 队列，不改动网页时间轴。</p>
 <input id="iosFile" type="file" accept=".json,application/json">
@@ -87,6 +104,15 @@
 </div>
 </div>
 <p role="alert" id="notionError"></p>
+</section>
+<section id="shortcuts">
+<div class="heading"><h2>iOS 快捷指令</h2><button class="link" id="copyAPI">复制接口地址</button></div>
+<code id="shortcutURL"></code>
+<p class="hint">在「获取 URL 内容」中使用 GET 查看当前计时和分类，或用 POST 发送 JSON。添加请求头 X-TimeLog-Client，值为 shortcut。密钥模式还需 Authorization 请求头。</p>
+<code>{"action":"start","category":"创作"}</code>
+<code>{"action":"note","notes":"整理思路"}</code>
+<code>{"action":"stop"}</code>
+<p class="hint">把指令添加到桌面「快捷指令」小组件即可点按。请在手机能访问的服务器上复制地址。</p>
 </section>
 </div>
 <div class="columns">

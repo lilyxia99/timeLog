@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {openStore} from './store.mjs'
@@ -138,4 +138,62 @@ test('a lost create response is reconciled by ID before retry and revision chang
   assert.equal(remote.pages.length,1)
   assert.equal(remote.pages[0].properties.备注.rich_text[0].text.content,'最新备注')
   assert.equal(db.notion.status().done,1)
+})
+
+test('editable routes keep credentials private, send today first across databases and persist links',async t=>{
+  const temp=mkdtempSync(join(tmpdir(),'timelog-routes-'))
+  const settingsPath=join(temp,'notion.private.json'),path=join(temp,'db')
+  const sources=[randomUUID(),randomUUID()]
+  const remote=mock()
+  const options={settingsPath,spacing:0,auto:false,http:async(url,opts)=>{
+    assert.ok(url.startsWith('https://api.notion.com/v1/'))
+    assert.equal(opts.headers.Authorization,'Bearer '+config.token)
+    if(url.includes('/databases/')) return Response.json({data_sources:sources.map((id,i)=>({id,name:'库'+i}))})
+    if(opts.method==='GET') return Response.json({properties,id:url.split('/').at(-1),name:'记录'})
+    return remote.http(url,opts)
+  }}
+  let db=openStore(path,null,options)
+  t.after(()=>{db.close();rmSync(temp,{recursive:true,force:true})})
+  const action=(action,args)=>db.notion.control({action,...args})
+  const {categories}=db.read().snapshot
+  const {token,fields}=config
+  const routes=sources.map((dataSourceId,i)=>({dataSourceId,fields,categories:[categories[i].id]}))
+  await assert.rejects(action('schema',{token,dataSourceId:'../users'}))
+  const query='https://www.notion.so/db-'+randomUUID().replaceAll('-','')+'?v=test'
+  assert.equal((await action('discover',{token,query})).sources.length,2)
+  await assert.rejects(action('save',{token,routes:[routes[0],routes[0]]}))
+  await assert.rejects(action('save',{token,routes:[{...routes[0],categories:[]}]}))
+  const saved=await action('save',{token,routes,timeZone:'UTC'})
+  assert.equal(saved.enabled,false)
+  assert.equal(JSON.stringify(saved).includes(token),false)
+  assert.equal(statSync(settingsPath).mode&0o777,0o600)
+  const now=Date.now()
+  writer(db)({type:'add',startTs:1000,endTs:2000})
+  const id=randomUUID()
+  writer(db)({type:'add',id,category:categories[1].id,startTs:now-1000,endTs:now})
+  writer(db)({type:'add',category:categories[2].id,startTs:3000,endTs:4000})
+  await action('enable')
+  await assert.rejects(action('save',{token,routes}))
+  assert.equal((await action('backfill')).pending,2)
+  await db.notion.run()
+  assert.equal(remote.calls.at(-1).body.parent.data_source_id,sources[1])
+  assert.equal(db.notion.status().daily.done,1)
+  assert.equal(db.notion.status().pending,1)
+  assert.equal(db.notion.links(id)[0].url,'https://www.notion.so/'+remote.pages[0].id.replaceAll('-',''))
+  db.close()
+  db=openStore(path,null,options)
+  assert.equal(db.notion.links(id).length,1)
+  await db.notion.run()
+  assert.equal(remote.calls.at(-1).body.parent.data_source_id,sources[0])
+  assert.equal((await action('backfill')).pending,0)
+  assert.equal(db.notion.status().done,2)
+  writer(db)({type:'note',id,notes:'新备注'})
+  await db.notion.run()
+  assert.equal(remote.calls.at(-1).method,'PATCH')
+  await action('disable')
+  assert.equal((await action('save',{routes})).enabled,false)
+  assert.equal(remote.pages.length,2)
+  await action('disconnect')
+  assert.equal(db.notion.status().hasToken,false)
+  assert.throws(()=>statSync(settingsPath))
 })

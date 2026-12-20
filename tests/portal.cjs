@@ -70,6 +70,26 @@ const {join}=require('node:path')
     await b.tap('#stop')
     await a.locator('#running').filter({hasText:'尚未计时'}).waitFor()
     await b.waitForSelector('#sync.live')
+    const url=origin+basePath+'api/v1/shortcut'
+    const client=await require('playwright').request.newContext({ignoreHTTPSErrors:true})
+    const headers={'X-TimeLog-Client':'shortcut'}
+    if(!direct){
+      assert.equal((await client.get(url,{headers})).status(),401)
+      headers.Authorization='Bearer '+token
+    }
+    const post=data=>client.post(url,{headers,data})
+    const start=await post({action:'start',category:'睡觉'})
+    assert.equal(start.status(),200)
+    const id=(await start.json()).running.id
+    await a.locator('#running').filter({hasText:'睡觉'}).waitFor()
+    assert.equal((await (await post({action:'start',category:'睡觉'})).json()).running.id,id)
+    assert.equal((await (await post({action:'note',notes:'测试'})).json()).running.notes,'测试')
+    assert.equal((await post({action:'stop',target:'wrong'})).status(),409)
+    assert.equal((await post({action:'stop',target:id})).status(),200)
+    assert.equal((await (await client.get(url,{headers})).json()).running,null)
+    assert.equal((await client.post(url,{headers:{...headers,Origin:'https://invalid.invalid'},data:{action:'stop'}})).status(),403)
+    if(direct) assert.equal((await client.post(origin+basePath+'api/v1/notion',{headers,data:{action:'enable'}})).status(),403)
+    await client.dispose()
     if(!direct) {
       await b.click('#logout')
       await b.waitForSelector('#login[open]')

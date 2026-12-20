@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomUUID, randomBytes, timingSafeEqual } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 import { Invalid, Conflict } from '../web/model.mjs'
 
@@ -39,6 +39,27 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
     ? req.headers.authorization?.startsWith('Bearer ') && equal(req.headers.authorization.slice(7))
     : !origin && req.headers['x-timelog-client'] === 'native')
   const auth = req => !token || native(req) || sessions.get(session(req)) > Date.now()
+  const shortcutDevice=randomUUID()
+  function shortcut(body){
+    const {store:id,version,entries,categories}=store.read().snapshot
+    const current=entries.find(e=>e.endTs===null)
+    if(!body) return {version,categories,running:current?{...current,name:categories.find(c=>c.id===current.category)?.name}:null}
+    const op={store:id,version,deviceId:shortcutDevice,operationId:randomUUID(),type:body.action,
+      target:current?.id??null,at:Date.now()}
+    if(Object.hasOwn(body,'target') && body.target!==op.target) throw new Conflict('计时已经改变')
+    if(body.action==='start'){
+      const found=categories.filter(c=>c.id===body.category||c.name===body.category)
+      if(found.length!==1) throw new Invalid('请提供分类名称或唯一编号')
+      if(current?.category===found[0].id) return {repeated:true}
+      Object.assign(op,{id:randomUUID(),category:found[0].id,notes:body.notes??''})
+    }else if(body.action==='stop'){
+      if(!current) return {repeated:true}
+    }else if(body.action==='note'){
+      if(!current) throw new Invalid('当前没有计时')
+      Object.assign(op,{id:current.id,notes:body.notes})
+    }else throw new Invalid('支持 start、stop 和 note')
+    return store.write(op)
+  }
   const server = createServer(async (req,res) => {
     const wsOrigin = expected().replace(/^http/,'ws')
     res.setHeader('Cache-Control','no-store')
@@ -73,6 +94,9 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
           return res.end(asset[1])
         }
         if (!auth(req)) return send(401,{error:'请登录'})
+        if (path === '/api/v1/shortcut') return send(200,shortcut())
+        if (path === '/api/v1/notion' && url.searchParams.has('entry'))
+          return send(200,{links:store.notion?.links?.(url.searchParams.get('entry'))??[]})
         if (path === '/api/v1/notion') return send(200,store.notion?.status()??{configured:false})
         if (path === '/api/v1/state') {
           const since = Number(url.searchParams.get('since') ?? -1)
@@ -80,7 +104,9 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
         }
       }
       if (req.method !== 'POST') return send(404,{error:'未知路径'})
-      if ((!native(req) && req.headers.origin !== expected()) || req.headers['content-type']?.split(';')[0] !== 'application/json')
+      const isShortcut=path==='/api/v1/shortcut'
+      const shortcutClient=isShortcut && !token && !req.headers.origin && req.headers['x-timelog-client']==='shortcut'
+      if ((!shortcutClient && !native(req) && req.headers.origin !== expected()) || req.headers['content-type']?.split(';')[0] !== 'application/json')
         return send(403,{error:'请求来源或格式有误'})
       const chunks = []
       let size = 0
@@ -108,9 +134,10 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
         if(!store.notion) throw new Invalid('服务器尚未配置 Notion')
         return send(200,await store.notion.control(body))
       }
-      if (path !== '/api/v1/commands') return send(404,{error:'未知路径'})
-      const result = store.write(body)
-      send(200,result)
+      if (isShortcut && !body?.action) throw new Invalid('请提供 action')
+      if (!isShortcut && path !== '/api/v1/commands') return send(404,{error:'未知路径'})
+      const result = isShortcut?shortcut(body):store.write(body)
+      send(200,isShortcut?shortcut():result)
       if (!result.repeated) for (const client of events.clients) {
         if (client.authorized()) client.send(JSON.stringify({version:result.version}))
       }

@@ -451,3 +451,29 @@ body[data-tab=home] .columns{min-width:0}
 #notion details{margin-top:8px;border-top:1px solid var(--line);padding-top:12px}
 #notion summary{cursor:pointer;color:var(--brand);font-size:14px}
 #iosFile{width:100%;margin:10px 0;font-size:13px}
+
+.daily:not([data-tool=done]) .lane .tile{touch-action:none;-webkit-user-drag:none}
+.range-preview{position:fixed;z-index:90;pointer-events:none;max-width:calc(100vw - 8px);border-radius:8px;padding:6px 10px;background:#075744;color:white;border:1px solid #a0f9dc;box-shadow:0 2px 9px #0003;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.range-preview.warning{background:#763b13;border-color:#ffca90}
+
+
+#notion,#shortcuts,#routes{min-width:0;overflow-wrap:anywhere}
+#shortcuts code,.source-card{display:block;margin:10px 0 0;background:var(--soft,#f1f6f4);padding:10px;border-radius:9px;font-size:13px}
+#notionConfig input:not([type=checkbox]){width:100%;min-width:0;background:transparent;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:16px}
+#notionConfig label{font-size:14px;margin:10px 0 5px}
+#notionConfig select{flex:1;min-width:0;width:100%;max-width:70%}
+#notionConfig .searchSource select{max-width:100%}
+.searchSource{display:flex;align-items:center;gap:10px;margin-top:6px}
+.searchSource button{flex:none}
+.source-card .row strong{max-width:74%}
+.route-choices{display:flex;gap:6px;flex-wrap:wrap}
+.route-choices button{padding:4px 9px;border:1px solid var(--line);min-height:32px;font-size:13px;max-width:100%}
+.route-choices button[aria-pressed=true]{color:var(--ink);background:var(--fill);border-color:transparent}
+.route-choices button[aria-pressed=true]::before{content:"✓"}
+#notionConfig input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
+#sourceResult,.notion-page{display:block;margin-top:8px;color:var(--brand);font-size:14px}
+#notionConfig .primary{background:var(--brand);color:var(--paper,#fff)}
+#notionConfig .row{margin-top:6px}
+
+[data-theme=dark] #notionConfig select{background:var(--surface)}
+[data-theme=dark] #notionConfig .primary{color:#102821}

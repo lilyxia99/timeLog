@@ -54,4 +54,20 @@
 
 ## 可选 Notion 出站队列
 
-GET /api/v1/notion 返回配置状态、开关、排队数、失败数、完成数和上次成功时间，不返回凭据。未配置时返回 {"configured":false}。POST /api/v1/notion 复用现有访问控制和来源校验。action 可为 check、enable、disable、backfill、retry、legacy。check 仅检查映射字段，enable 需先检查。legacy 的 rows 包含旧 iOS 记录的 id、category 名、startTs、endTs 和 notes，客户端按 64 KiB 以下分批提交。队列与网页记录共用 SQLite 事务，投递在提交后进行。同步状态独立于业务版本号。
+GET /api/v1/notion 返回配置状态、开关、排队数、失败数、完成数和上次成功时间，不返回凭据。未配置时 configured 为 false。POST /api/v1/notion 复用现有访问控制和来源校验。action 可为 discover、schema、save、disconnect、check、enable、disable、backfill、retry、legacy。check 仅检查映射字段，enable 需先检查。legacy 的 rows 包含旧 iOS 记录的 id、category 名、startTs、endTs 和 notes，客户端按 64 KiB 以下分批提交。队列与网页记录共用 SQLite 事务，投递在提交后进行。同步状态独立于业务版本号。
+
+网页可通过 discover 的 query 和 cursor 搜索数据源或解析链接，通过 schema 的 dataSourceId 读取可映射的字段。save 传入 timeZone 和 routes 数组，每项包含 dataSourceId、fields 和 categories。categories 为分类 UUID 数组，或 null 表示所有分类。fields 包含 id、title、start，可选 end、category、minutes、notes。这三类操作可传 token，省略时复用服务器密钥。仅 save 持久化设置。disconnect 清除本机网页保存的连接。更改前须暂停发送。GET /api/v1/notion?entry=<UUID> 返回 links，包含可用页面的 name 和 url。状态中的 daily 按本地当天统计，计数单位为投递到一个数据源的一条记录。
+
+## iOS 快捷指令和小组件
+
+以设置页复制的地址为准，保留站点的 /timelog-next/ 前缀。GET api/v1/shortcut 返回 version、categories、running。running 为 null 或包含 id、category、name、startTs、notes 的活动记录。
+
+在「快捷指令」添加「获取 URL 内容」，选 POST 和 JSON 请求体，设置 X-TimeLog-Client 请求头为 shortcut。密钥模式额外使用 Authorization 请求头，值为 Bearer 加空格和 TimeLog 访问密钥。不要使用 Notion 令牌。私网模式依赖服务器的访问边界，标记请求头不提供身份认证。
+
+```json
+{"action":"start","category":"创作"}
+```
+
+- start 也支持分类 UUID 和可选 notes。已在计时相同分类时保持原记录，切换分类自动结束上一条。
+- stop 结束当前计时，note 用 notes 替换当前备注。三个操作均可传 target 作为当前计时 ID 的前置条件，计时已变化会返回 409。
+- 响应与 GET 相同。由服务器取当前时间并广播版本。把指令加入系统快捷指令小组件即可点按。自制 WidgetKit 可通过 App Intent 使用 URLSession 调用同一接口，交互后刷新时间线。接口需要联网，正式 iOS App 的本地库与灵动岛没有自动切换到此接口。

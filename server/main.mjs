@@ -17,7 +17,7 @@ if(process.env.NOTION_CONFIG_FILE){
     notion.token=readFileSync(process.env.NOTION_TOKEN_FILE,'utf8').trim()
   } catch {throw Error('Check the Notion configuration and token files')}
 }
-const store = openStore(join(dir,'timelog.sqlite'),notion)
+const store = openStore(join(dir,'timelog.sqlite'),notion,{settingsPath:join(dir,'notion.private.json')})
 const api = service(store,{origin,token,basePath,access})
 api.listen(Number(PORT))
 api.server.on('listening',() => console.log((origin || 'http://127.0.0.1:'+api.server.address().port)+basePath))
