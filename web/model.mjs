@@ -23,6 +23,10 @@ export function changes(state, op) {
   const {entries, categories, todos, goals=[], allocations=[], summaries=[]} = state
   const current = entries.find(e => e.endTs === null)
   const target = entries.find(e => e.id === op.id)
+  function taskNotes(previous){
+    const notes=text(op.notes??previous?.notes??'')
+    return notes?{notes}:{}
+  }
   const category = () => {
     requireValue(categories.some(c => c.id === op.category), '找不到分类')
     return op.category
@@ -113,7 +117,7 @@ export function changes(state, op) {
         '与已有计划重叠，请调整时间')
       const title = text(op.text,300).trim()
       requireValue(title, '请填写计划名称')
-      return {todos:[{id:op.id,date:startTs,startTs,endTs,category:category(),text:title,done:previous?.done ?? false}]}
+      return {todos:[{id:op.id,date:startTs,startTs,endTs,category:category(),text:title,...taskNotes(previous),done:previous?.done ?? false}]}
     }
     case 'summary': {
       const {date,kind}=op
@@ -151,7 +155,7 @@ export function changes(state, op) {
       const previous=todos.find(t=>t.id===op.id)
       if(op.type==='todo') fresh()
       else requireValue(previous,'找不到原待办')
-      return {todos:[{id:op.id, date:time(op.date), text:title, done:previous?.done??false,
+      return {todos:[{id:op.id, date:time(op.date), text:title, ...taskNotes(previous), done:previous?.done??false,
         ...(op.category?{category:category()}:{})}]}
     }
     case 'check': {

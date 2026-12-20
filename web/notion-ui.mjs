@@ -124,7 +124,7 @@ export function notionSettings(categories){
 function routeEditor($,categories,status,display){
   const panel=$('#notionConfig'),key=$('#notionKey'),result=$('#sourceResult')
   const list=$('#sourceList'),cards=$('#routes')
-  const labels={title:'标题',id:'唯一编号',start:'开始时间',end:'结束时间',category:'分类',minutes:'分钟',notes:'备注'}
+  const labels={title:'标题',id:'唯一编号（文本）',start:'开始时间',end:'结束时间',category:'分类',minutes:'分钟',notes:'备注'}
   let routes=[],cursor,dirty=false
   function load(data,force=false){
     panel.hidden=!data.editable
@@ -164,14 +164,39 @@ function routeEditor($,categories,status,display){
       reload.className='link'
       reload.textContent=r.options?'刷新字段':'读取可用字段'
       reload.onclick=()=>work(()=>schema(r))
-      card.append(reload)
+      const hint=document.createElement('p')
+      hint.className='hint'
+      hint.textContent='请在 Notion 新建「文本」列 TimeLog ID，用来识别同一条记录。编号由系统填写，请勿选择数字、自动编号或备注列。'
+      card.append(reload,hint)
+      const modes={range:'同一列 · 写入整个范围',split:'两列 · 分别写入',start:'仅写开始时间',end:'仅写结束时间'}
+      const mode=r.dateMode??(r.fields.end?'split':'range')
       for(const [field,label] of Object.entries(labels)){
+        if(field==='start'){
+          const choice=document.createElement('label')
+          choice.textContent='时间写入方式'
+          const picker=document.createElement('select')
+          picker.dataset.dateMode=''
+          for(const [id,name] of Object.entries(modes)) picker.add(new Option(name,id))
+          picker.value=mode
+          picker.onchange=()=>{dirty=true;r.dateMode=picker.value;render()}
+          choice.append(picker)
+          const help=document.createElement('p')
+          help.className='hint'
+          help.textContent={
+            range:'选择一个日期属性，同时更新它的开始和结束时间。',
+            split:'选择两个不同的日期属性，每列写入一个时间点。',
+            start:'只更新开始，保留已有结束。新记录只写开始时间。',
+            end:'保留已有开始，更新结束。空日期会先把结束时间作为单个时间点写入。'
+          }[mode]
+          card.append(choice,help)
+        }
+        if(field==='end' && mode!=='split') continue
         const wrapper=document.createElement('label')
-        const required=['title','start','id'].includes(field)
-        wrapper.textContent=label+(required?' *':'')
+        const required=['title','start','id','end'].includes(field)
+        wrapper.textContent=(field==='start' && mode!=='split'?'日期属性':label)+(required?' *':'')
         const select=document.createElement('select')
         select.dataset.field=field
-        select.add(new Option(required?'请选择':field==='end'?'写入日期范围':'不同步',''))
+        select.add(new Option(required?'请选择':'不同步',''))
         for(const name of r.options?.[field]??(r.fields[field]?[r.fields[field]]:[]))
           select.add(new Option(name,name))
         select.value=r.fields[field]??''
@@ -243,7 +268,7 @@ function routeEditor($,categories,status,display){
   }
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-      routes:routes.map(({dataSourceId,fields,categories})=>({dataSourceId,fields,categories}))})
+      routes:routes.map(({dataSourceId,fields,categories,dateMode})=>({dataSourceId,fields,categories,dateMode}))})
     display(data)
     reset()
     return routes.length?'已保存，字段验证通过。开启自动同步后开始发送新记录。':'密钥已保存，尚未选择数据库。'

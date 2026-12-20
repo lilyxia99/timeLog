@@ -20,7 +20,7 @@ function validateRow(row){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode},http,spacing){
   let schema,last=0
   async function call(path,body,method=body?'POST':'GET',valid){
     const wait=last+spacing-Date.now()
@@ -55,15 +55,25 @@ export function destination({dataSourceId:source,token,fields:f},http,spacing){
     if(!valid()) return
     // An unlinked record at this start time may predate TimeLog IDs.
     // Never adopt it by title, category, or time alone.
-    const start=iso(row.startTs)
+    const start=iso(row.startTs),end=iso(row.endTs)
+    const lookup=dateMode==='end'?end:start
     const result=await call('data_sources/'+source+'/query',{page_size:10,filter:{or:[
-      {property:f.id,rich_text:{equals:key}},{property:f.start,date:{equals:start}}
+      {property:f.id,rich_text:{equals:key}},{property:f.start,date:{equals:lookup}}
     ]}})
     const matches=result.results.filter(p=>p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')===key)
     if(result.has_more || matches.length>1 || (!matches.length && result.results.length))
       throw problem('已有同时间或重复 ID 的页面，已跳过以避免覆盖',-1)
+    const existing=matches[0]?.properties?.[f.start]?.date
     const dates={start}
-    if(!f.end) dates.end=iso(row.endTs)
+    if(dateMode==='start'){
+      if(existing?.end) dates.end=existing.end
+    }else if(dateMode==='end'){
+      // Notion requires a start even for a single timestamp.
+      dates.start=existing?.start??end
+      if(existing?.start && (existing.end || Date.parse(existing.start)!==row.endTs)) dates.end=end
+    }else if(!f.end) dates.end=end
+    if(dates.end && Date.parse(dates.start)>Date.parse(dates.end))
+      throw problem('保留另一端后时间倒置，请检查 Notion 日期范围',-1)
     const properties={
       [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.category)},[f.start]:{date:dates}
     }
@@ -95,6 +105,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const identity=[source,read().store,f]
   const filter=config.categories
   if(filter) identity.push(filter)
+  if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
   const accepts=id=>!filter || filter.includes(id)
   const scope=createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   db.exec(`CREATE TABLE IF NOT EXISTS notion_settings(scope TEXT PRIMARY KEY,enabled INTEGER DEFAULT 0,lastSuccess INTEGER);

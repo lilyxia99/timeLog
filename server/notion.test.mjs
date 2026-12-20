@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {mkdtempSync,rmSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {destination} from './notion.mjs'
 import {openStore} from './store.mjs'
 import {legacyRows} from '../web/notion-ui.mjs'
 
@@ -196,4 +197,23 @@ test('editable routes keep credentials private, send today first across database
   await action('disconnect')
   assert.equal(db.notion.status().hasToken,false)
   assert.throws(()=>statSync(settingsPath))
+})
+
+test('Notion date mapping preserves the other endpoint and rejects inverted ranges',async()=>{
+  const row={startTs:Date.UTC(2026,1,5,10),endTs:Date.UTC(2026,1,5,11),notes:'',category:'写作'}
+  const start=new Date(row.startTs).toISOString(),end=new Date(row.endTs).toISOString()
+  const before=new Date(row.startTs-3600000).toISOString(),after=new Date(row.endTs+3600000).toISOString()
+  for(const [dateMode,expected] of [['range',{start,end}],['start',{start,end:after}],['end',{start:before,end}]]){
+    const remote=mock(),client=destination({...config,dateMode},remote.http,0)
+    await client.send('fixture',row,()=>true)
+    const date=()=>remote.pages[0].properties.时间.date
+    assert.deepEqual(date(),dateMode==='range'?{start,end}:{start:dateMode==='start'?start:end})
+    Object.assign(date(),{start:before,end:after})
+    await client.send('fixture',row,()=>true)
+    assert.deepEqual(date(),expected)
+    if(dateMode==='end'){
+      date().start=after
+      await assert.rejects(client.send('fixture',row,()=>true),/时间倒置/)
+    }
+  }
 })

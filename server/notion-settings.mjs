@@ -18,12 +18,16 @@ function route(input,categories){
     const name=input.fields?.[key]
     if(name!=null && typeof name==='string' && name.trim()) fields[key]=name
   }
+  const mode=input.dateMode??(fields.end && fields.end!==fields.start?'split':'range')
+  if(!['range','split','start','end'].includes(mode) || (mode==='split' && !fields.end))
+    throw new Invalid('请选择时间写入方式和对应日期列')
+  if(mode!=='split') delete fields.end
   if(!fields.id || !fields.title || !fields.start || new Set(Object.values(fields)).size!==Object.keys(fields).length)
     throw new Invalid('请分别选择编号、标题和日期，每列只能使用一次')
   const ids=input.categories
   if(ids!==null && (!Array.isArray(ids)||!ids.length||ids.some(id=>!categories.some(c=>c.id===id))))
     throw new Invalid('请为每个库选择时间分类')
-  return {dataSourceId,fields,categories:ids===null?null:[...new Set(ids)].sort()}
+  return {dataSourceId,fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
 }
 
 // All workers share one request budget, even during discovery and verification.

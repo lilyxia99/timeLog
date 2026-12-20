@@ -181,7 +181,7 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 
 /* The timer, category keys and chart swatches retain their category colors. */
 :root[data-theme=dark]{color-scheme:dark;background:#0f1515;color:#ecf3ef;--brand:#76dfbb;--muted:#acbcb6;--line:#35403e;--surface:#192220;--soft:#242f2c;--selected:#26463e}
-[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#newCategory,#picker,.datebar button,#theme,#precision,#startup,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
+[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#picker,.datebar button,#theme,#precision,#startup,#settings select,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
 @media(min-width:761px){[data-theme=dark] .groups{background:var(--surface)}}
 [data-theme=dark] .mini .groups{background:var(--surface)}
 [data-theme=dark] .timer{background:var(--fill,#103f36);color:var(--ink,white)}
@@ -206,7 +206,7 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 /* Preferences and shared category picker */
 #settings{grid-column:1/-1;display:grid;gap:14px;margin:24px auto;width:min(100%,620px)}
 #settings label{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
-#settings select{min-width:114px;min-height:38px;font-size:15px}
+#settings select{max-width:63%;min-width:100px;min-height:38px;font-size:15px}
 #syncState{font-size:14px;margin-top:8px;color:var(--brand)}
 #swatches,.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
 #swatches{grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}
@@ -362,7 +362,6 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 /* Home and shared daily summary */
 [data-theme=dark] .primary{color:#102e25}
 [data-theme=dark] .primary:hover{background:#97eacb}
-[data-theme=dark] body:not(.mini) #newCategory{background:var(--soft);color:var(--brand)}
 #editHome{justify-self:end;white-space:nowrap}
 body[data-tab=home] .columns:has(> [hidden]){grid-template-columns:minmax(0,1fr);max-width:720px;width:100%;justify-self:center}
 body[data-tab=home] .summary{padding-top:14px}
@@ -453,8 +452,8 @@ body[data-tab=home] .columns{min-width:0}
 #iosFile{width:100%;margin:10px 0;font-size:13px}
 
 .daily:not([data-tool=done]) .lane .tile{touch-action:none;-webkit-user-drag:none}
-.range-preview{position:fixed;z-index:90;pointer-events:none;max-width:calc(100vw - 8px);border-radius:8px;padding:6px 10px;background:#075744;color:white;border:1px solid #a0f9dc;box-shadow:0 2px 9px #0003;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
-.range-preview.warning{background:#763b13;border-color:#ffca90}
+.range-preview{position:fixed;z-index:90;pointer-events:none;max-width:calc(100vw - 8px);border-radius:8px;padding:6px 10px;background:#075744cc;color:white;border:1px solid #a0f9dc;box-shadow:0 2px 9px #0003;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+.range-preview.warning{background:#763b13cc;border-color:#ffca90}
 
 
 #notion,#shortcuts,#routes{min-width:0;overflow-wrap:anywhere}
@@ -518,3 +517,10 @@ nav button{touch-action:manipulation}
   .workbench .daily.compare{margin-inline-start:max(18px,env(safe-area-inset-left,0px))}
   html:has(.workbench),body:has(.workbench){overscroll-behavior-x:none}
 }
+
+.time-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.time-pair label{grid-template-columns:minmax(0,1fr);gap:4px;margin-top:10px}
+.time-pair input{display:block;min-height:34px;padding:4px;font-size:14px;max-width:100%}
+.time-pair input[type=date]{border-radius:8px 8px 0 0}
+.time-pair input[type=time]{border-top:0;border-radius:0 0 8px 8px}
+.todo .task-note{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

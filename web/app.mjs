@@ -59,7 +59,34 @@ let homeCalendar
 let home,hiddenSummary
 const views={tasks:{overlay:'计划与变化',todo:'一个个来'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
-const startupViews={home:'首页',grid:'日方块',week:'周视图',list:'流水账',...views.tasks,...views.stats,settings:'设置'}
+const sections={home:homeCalendars,day:{grid:'日方块',week:'周视图',list:'流水账'},...views}
+const sectionLabels={home:'首页方块',day:'时间轴',tasks:'待办',stats:'统计'}
+function tabDefaults(){
+  $('#tabDefaults').replaceChildren(...Object.entries(sections).map(([key,choices])=>{
+    const label=document.createElement('label'),select=document.createElement('select')
+    label.textContent=sectionLabels[key]
+    select.dataset.defaultView=key
+    select.add(new Option('上次打开的视图','last'))
+    for(const [id,name] of Object.entries(choices)) select.add(new Option(name,id))
+    const pref=prefKey('default:'+key),value=localStorage.getItem(pref)
+    select.value=Object.hasOwn(choices,value)?value:'last'
+    select.onchange=()=>localStorage.setItem(pref,select.value)
+    label.append(select)
+    return label
+  }))
+}
+function enterTab(key){
+  tab=key
+  const choices=sections[key]
+  if(!choices) return
+  const fixed=localStorage.getItem(prefKey('default:'+key))
+  const last=localStorage.getItem(key==='home'?prefKey('calendar'):key==='day'?preference:prefKey('last:'+key))
+  const view=[fixed,last,...Object.keys(choices)].find(id=>Object.hasOwn(choices,id) && (key!=='home'||home.has(id)))
+  if(key==='home') homeCalendar=view
+  else if(key==='day') mode=view
+  else selected[key]=view
+}
+const startupViews={last:'上次打开的视图',day:'时间轴（按标签设置）',tasks:'待办（按标签设置）',stats:'统计（按标签设置）',home:'首页',grid:'日方块',week:'周视图',list:'流水账',...views.tasks,...views.stats,settings:'设置'}
 const tabs=[...document.querySelectorAll('nav [data-tab]')]
 function arrange(order){
   const sorted=[...new Set([...order,...tabs.map(b=>b.dataset.tab)])]
@@ -96,7 +123,7 @@ function selectView(view){
   }else if(['grid','week','list'].includes(view)){
     mode=view
     tab='day'
-  }else tab=view
+  }else enterTab(view)
   for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',b.dataset.tab===tab)
 }
 const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,limit:40,metric:'heatmap'}
@@ -156,14 +183,16 @@ function render(data,status) {
   state=data
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
-    homeCalendar=localStorage.getItem(prefKey('calendar'))
+    tabDefaults()
     const initial=localStorage.getItem(prefKey('startup'))
     startup.value=Object.hasOwn(startupViews,initial)?initial:'home'
     arrange(loadSet('tabs'))
     $('#firstDay').value=localStorage.getItem(prefKey('weekStart'))??'1'
     setWeekStart($('#firstDay').value)
     const target=new URL(location.href).searchParams.get('view')
-    if(!mini) selectView(Object.hasOwn(startupViews,target)?target:startup.value)
+    const open=Object.hasOwn(startupViews,target)?target:startup.value
+    const last=localStorage.getItem(prefKey('lastPage'))
+    if(!mini) selectView(open==='last'?(last!=='last' && Object.hasOwn(startupViews,last)?last:'home'):open)
     hiddenSummary=loadSet('summary',['free'])
     options.hidden=loadSet('stats:'+options.scope)
   }
@@ -220,6 +249,10 @@ function draw() {
   const timeline=!mini && tab==='day'
   document.body.classList.toggle('slim-clock',!mini && ((timeline && mode==='list') || (tab==='tasks' && selected.tasks==='overlay')))
   document.body.dataset.tab=tab
+  if(!mini){
+    const last=timeline?mode:selected[tab]??tab
+    if(localStorage.getItem(prefKey('lastPage'))!==last) localStorage.setItem(prefKey('lastPage'),last)
+  }
   $('#editHome').hidden=!isHome
   $('.timer').hidden=isHome && !home.has('timer')
   $('.groups').hidden=isHome && !home.has('groups')
@@ -272,6 +305,11 @@ function draw() {
   $('#prev').setAttribute('aria-label',weekly?'上一周':'前一天')
   $('#next').setAttribute('aria-label',weekly?'下一周':'后一天')
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',b.dataset.mode===mode)
+  if(timeline || views[tab]){
+    const key=timeline?preference:prefKey('last:'+tab)
+    const value=timeline?mode:selected[tab]
+    if(localStorage.getItem(key)!==value) localStorage.setItem(key,value)
+  }
   document.body.dataset.view=timeline?mode:selected[tab]??'other'
   $('#day').value=stamp(day,true).split('T')[0]
   const panel=$('#panel')
@@ -378,7 +416,7 @@ function taskList(now) {
     const cat=category(t.category)
     return `<div class="todo">
       <label><input type="checkbox" data-todo="${t.id}" aria-label="完成 ${esc(t.text)}" ${t.done?'checked':''}>
-      <span>${esc(t.text)}<small>${all||multi?date+' · ':''}${when}${cat?' · '+esc(cat.name):''}</small></span></label>
+      <span>${esc(t.text)}${t.notes?`<small class="task-note">${esc(t.notes)}</small>`:''}<small>${all||multi?date+' · ':''}${when}${cat?' · '+esc(cat.name):''}</small></span></label>
       ${t.startTs?'':`<button class="link" data-plan="${t.id}">安排</button>`}
       <button class="link" data-${t.startTs?'plan':'memo'}="${t.id}">编辑</button>
       <button data-remove="${t.id}" aria-label="删除待办">${icon('close')}</button></div>`
@@ -401,11 +439,14 @@ function taskList(now) {
     ${agenda||group('未完成',pending)+group('已完成',completed)}
     ${tab==='tasks'&&!todos.length&&!agenda?'<p class="hint">添加待办后，点「安排」就能放进计划方块。</p>':''}</section>`
 }
+function noteField(row){
+  return `<label>备注<textarea name="notes" maxlength="10000" rows="3">${esc(row?.notes??'')}</textarea></label>`
+}
 function editTask(row,date=day) {
   edit(row?'编辑待办':'添加待办',`<label>内容<input required name="text" maxlength="300" value="${esc(row?.text??'')}"></label>
     <label>日期<input type="date" name="date" required value="${ymd(row?.date??date)}"></label>
-    ${categorySelect(state.categories,row?.category,true)}`,
-    f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,category:f.category,date:new Date(f.date+'T00:00').getTime()}),row?.id)
+    ${categorySelect(state.categories,row?.category,true)}${noteField(row)}`,
+    f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,date:new Date(f.date+'T00:00').getTime()}),row?.id)
 }
 
 const dialog=$('#dialog')
@@ -449,7 +490,13 @@ function edit(title,html,handler,remove) {
   }
   $('#remove').onclick=()=>{if(confirm('确定删除这条记录？')) commit({type:'delete',id:remove})}
   $('#form').onsubmit=e=>{e.preventDefault();commit(handler(Object.fromEntries(new FormData(e.target))))}
+  const note=$('#fields textarea[name=notes]')
+  if(note && (title==='编辑时间块' || !$('#fields input:not([type=hidden])'))) note.autofocus=true
   dialog.showModal()
+  if(note?.autofocus){
+    note.focus()
+    note.setSelectionRange(note.value.length,note.value.length)
+  }
 }
 function editEntry(row,slot,planned=false) {
   const notes=`<label>备注<textarea name="notes" maxlength="10000" rows="5">${esc(row?.notes??'')}</textarea></label>`
@@ -457,14 +504,20 @@ function editEntry(row,slot,planned=false) {
   const now=Date.now()
   const end=slot?.end ?? row?.endTs ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
   const start=slot?.start??row?.startTs??end-1800000
+  function endpoint(key,label,value){
+    const [date,time]=stamp(value,true).split('T')
+    return `<div><label>${label}<input required type="date" name="${key}Date" value="${date}"></label>
+      <input required aria-label="${label}时间" type="time" name="${key}" step="1" value="${time}"></div>`
+  }
   const fields=`${categorySelect(state.categories,row?.category)}
-    <label>开始<input required type="datetime-local" name="start" step="1" value="${stamp(start,true)}"></label>
-    <label>结束<input required type="datetime-local" name="end" step="1" value="${stamp(end,true)}"></label>`+(planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>`:notes)
+    <div class="time-pair">${endpoint('start','开始',start)}${endpoint('end','结束',end)}</div>
+    ${planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>`:''}
+    ${noteField(row)}`
   const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
   const title=planned?(row?(row.startTs?'编辑计划':'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
   edit(title,fields,f=>({type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
-    startTs:parse(f.start,row?.startTs),endTs:parse(f.end,row?.endTs),category:f.category,
-    ...(planned?{text:f.text}:{notes:f.notes})}),row?.startTs?row.id:null)
+    startTs:parse(f.startDate+'T'+f.start,row?.startTs),endTs:parse(f.endDate+'T'+f.end,row?.endTs),category:f.category,
+    notes:f.notes,...(planned?{text:f.text}:{})}),row?.startTs?row.id:null)
   if(!planned && row?.endTs){
     const pages=document.createElement('div')
     $('#fields').append(pages)
@@ -510,7 +563,7 @@ function editCategory(row){
     <label>颜色<input name="colorHex" type="color" value="${row?.colorHex??'#127960'}"></label>`,
     f=>({type:row?'editCategory':'category',id:row?.id??crypto.randomUUID(),...f}))
 }
-$('#addCategory').onclick=$('#newCategory').onclick=()=>editCategory()
+$('#addCategory').onclick=()=>editCategory()
 $('#swatches').onclick=e=>{
   const b=e.target.closest('[data-category-edit]')
   if(b) editCategory(category(b.dataset.categoryEdit))
@@ -519,7 +572,6 @@ function setMode(next) {
   window.scrollTo(0,0)
   mode=next
   if(mode==='list') document.body.classList.remove('focus-grid')
-  localStorage.setItem(preference,mode)
   draw()
 }
 $('#modes').onclick=e=>{
@@ -696,7 +748,7 @@ for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   b.setAttribute('aria-pressed',true)
   document.body.classList.remove('focus-grid')
   window.scrollTo(0,0)
-  tab=b.dataset.tab
+  enterTab(b.dataset.tab)
   draw()
 }
 $('#conflict button').onclick=()=>client.resolve().catch(message)

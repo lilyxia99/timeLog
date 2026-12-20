@@ -17,6 +17,8 @@ struct Connection: View {
     @State var connected = LinkServer.address
     @State var favorite = LinkServer.prefs.string(forKey:"favorite") ?? ""
     @State var pendingFavorite: String?
+    @State private var pendingView: String?
+    @State private var launchError: String?
 
     func refresh() async {
         guard !busy else { return }
@@ -86,6 +88,12 @@ struct Connection: View {
                 }
             }.navigationTitle("TimeLog Link").tint(.teal)
         }
+        .onChange(of:phase) { _, value in
+            if value == .active, let view = pendingView { openView(view) }
+        }
+        .alert("无法打开网页", isPresented:Binding(get:{ launchError != nil },set:{ if !$0 { launchError = nil } })) {
+            Button("好") { launchError = nil }
+        } message: { Text(launchError ?? "") }
         .onOpenURL { url in
             if url.scheme == "timeloglink", url.host == "setup",
                let site = URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name == "site"})?.value,
@@ -97,7 +105,7 @@ struct Connection: View {
                 status = "请核对网址，再点连接并刷新"
                 return
             }
-            if let view = url.host, ["home","overlay","goals"].contains(view) { openView(view) }
+            if url.scheme == "timeloglink", let view = url.host, ["home","overlay","goals"].contains(view) { openView(view) }
         }
         .task(id:phase == .active ? connected : "") {
             guard phase == .active, !connected.isEmpty,
@@ -131,7 +139,16 @@ struct Connection: View {
         }
     }
     func openView(_ view:String) {
-        if !LinkServer.address.isEmpty, let url = LinkServer.web(view) { open(url) }
+        // Widget deep links may arrive before this scene becomes active.
+        guard phase == .active else { pendingView = view; return }
+        pendingView = nil
+        guard let url = LinkServer.web(view) else {
+            launchError = "请先填写 TimeLog 网页地址，点连接并刷新。"
+            return
+        }
+        open(url) { accepted in
+            if !accepted { launchError = "请检查网页地址和浏览器设置后重试。" }
+        }
     }
 }
 

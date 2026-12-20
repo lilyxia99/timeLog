@@ -203,28 +203,37 @@ private struct LiveLabel: View {
 private struct LiveControls: View {
     let state: ClockState
     let stale: Bool
+    var island = false
     var body: some View {
         VStack(spacing:5) {
-            HStack(spacing:8) {
-                LiveLabel(state:state).layoutPriority(1)
-                Text(state.start,style:.timer).monospacedDigit().bold().frame(width:88)
-                Spacer(minLength:0)
-                if (state.pages ?? 1)>1 {
-                    Button(intent:TimerAction("page-live",state.id)) {
-                        Text("\((state.page ?? 0)+1)/\(state.pages ?? 1) ›").font(.caption)
-                    }
-                }
-                Button(intent:TimerAction("refresh")) {
-                    Image(systemName:stale ? "exclamationmark.arrow.circlepath":"arrow.clockwise").frame(width:26,height:28)
-                }.accessibilityLabel("刷新")
-                Button(intent:TimerAction("stop",state.id)) {
-                    Image(systemName:"stop.circle.fill").font(.title3).frame(width:26,height:28)
-                }.accessibilityLabel("停止计时")
-            }.buttonStyle(.plain).disabled(state.loading != nil)
-            if let cats = state.choices, !cats.isEmpty {
-                Palette(categories:cats,timerID:state.id,selected:state.active?.id,loading:state.loading)
-                    .frame(height:CGFloat((cats.count+3)/4)*28)
+            HStack {
+                if !island { LiveLabel(state:state) }
+                actions
             }
+            palette
+        }
+    }
+    var actions: some View {
+        HStack(spacing:8) {
+            if !island { Text(state.start,style:.timer).monospacedDigit().bold().frame(width:88) }
+            Spacer(minLength:0)
+            if (state.pages ?? 1)>1 {
+                Button(intent:TimerAction("page-live",state.id)) {
+                    Text("\((state.page ?? 0)+1)/\(state.pages ?? 1) ›").font(.caption)
+                }
+            }
+            Button(intent:TimerAction("refresh")) {
+                Image(systemName:stale ? "exclamationmark.arrow.circlepath":"arrow.clockwise").frame(width:26,height:28)
+            }.accessibilityLabel("刷新")
+            Button(intent:TimerAction("stop",state.id)) {
+                Image(systemName:"stop.circle.fill").font(.title3).frame(width:26,height:28)
+            }.accessibilityLabel("停止计时")
+        }.buttonStyle(.plain).disabled(state.loading != nil)
+    }
+    @ViewBuilder var palette: some View {
+        if let cats = state.choices, !cats.isEmpty {
+            Palette(categories:cats,timerID:state.id,selected:state.active?.id,loading:state.loading)
+                .frame(height:CGFloat((cats.count+3)/4)*28)
         }
     }
 }
@@ -237,8 +246,14 @@ struct LiveClock: Widget {
                 .widgetURL(LinkServer.route("home"))
         } dynamicIsland: { context in
             DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    LiveLabel(state:context.state).frame(maxWidth:105)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.start,style:.timer).monospacedDigit().bold().frame(width:92)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    LiveControls(state:context.state,stale:context.isStale)
+                    LiveControls(state:context.state,stale:context.isStale,island:true)
                 }
             } compactLeading: {
                 LiveLabel(state:context.state,compact:true).frame(maxWidth:64)

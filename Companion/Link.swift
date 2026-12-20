@@ -70,7 +70,12 @@ enum LinkServer {
         return try? JSONDecoder().decode(Snapshot.self, from: data)
     }
     static func web(_ view: String) -> URL? {
-        URL(string: address + "?view=" + view)
+        guard var site = URLComponents(string:address), site.scheme == "https",
+              site.host != nil, site.user == nil, site.password == nil else { return nil }
+        if !site.path.hasSuffix("/") { site.path += "/" }
+        site.queryItems = [URLQueryItem(name:"view",value:view)]
+        site.fragment = nil
+        return site.url
     }
     static func route(_ view: String) -> URL? { URL(string: "timeloglink://"+view) }
 
