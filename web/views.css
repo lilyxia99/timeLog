@@ -511,3 +511,10 @@ body.slim-clock:not(.mini) .timer :is(#stop,#runningNote){min-height:30px;margin
 @media(max-width:540px){
   .slim-clock .timer :is(#stop,#runningNote) span,.slim-clock #running svg{display:none}
 }
+
+nav button{touch-action:manipulation}
+@media (pointer:coarse),(max-width:920px){
+  /* The plan column has no hour labels on the left to buffer edge swipes. */
+  .workbench .daily.compare{margin-inline-start:max(18px,env(safe-area-inset-left,0px))}
+  html:has(.workbench),body:has(.workbench){overscroll-behavior-x:none}
+}

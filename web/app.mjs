@@ -681,6 +681,17 @@ $('#prev').onclick=()=>{day=tab==='day'&&mode==='week'?jumpWeek(-7):shiftDay(day
 $('#next').onclick=()=>{day=tab==='day'&&mode==='week'?jumpWeek(7):shiftDay(day,1);draw()}
 $('#day').onchange=e=>{if(e.target.value){day=new Date(e.target.value+'T00:00').getTime();draw()}}
 for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
+  if(tab===b.dataset.tab){
+    const selector={day:'#modes [data-mode]',home:'.homeCalendar [data-calendar]',tasks:'#views [data-view]',stats:'#views [data-view]'}[tab]
+    const options=selector?[...document.querySelectorAll(selector)]:[]
+    const index=options.findIndex(option=>option.getAttribute('aria-pressed')==='true')
+    if(index>=0 && options.length>1){
+      controls.cancel()
+      options[(index+1)%options.length].click()
+      if(tab==='home') $('.homeCalendar')?.scrollIntoView({block:'nearest'})
+      return
+    }
+  }
   $('nav [aria-pressed=true]').setAttribute('aria-pressed',false)
   b.setAttribute('aria-pressed',true)
   document.body.classList.remove('focus-grid')

@@ -197,6 +197,10 @@ export function gridControls(panel,{read,send,message}) {
     drag=d
     ;(tile??lane).setPointerCapture(e.pointerId)
   })
+  // Keep a captured grid drag local even when the finger crosses the viewport edge.
+  panel.addEventListener('touchmove',e=>{
+    if(drag && e.touches.length===1 && e.cancelable) e.preventDefault()
+  },{passive:false})
   panel.addEventListener('dragstart',e=>{if(e.target.closest('.daily')) e.preventDefault()})
   panel.addEventListener('pointermove',e=>{
     if(!drag || e.pointerId!==drag.pointer) return

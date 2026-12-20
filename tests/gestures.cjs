@@ -54,6 +54,10 @@ const assert=require('node:assert/strict')
       }
     }
     const palette=page.locator('[data-paint]')
+    await drag('plan',9,2,10,-6,true)
+    await page.waitForSelector('.marked')
+    assert.match(await page.innerText('.range-preview'),/09:00.*10:00/)
+    await page.tap('[data-clear]')
     await drag('plan',11,45,9,15,true)
     await page.waitForSelector('.marked')
     assert.match(await page.textContent('#selection'),/09:15.*11:45/)

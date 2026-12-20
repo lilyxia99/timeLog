@@ -82,6 +82,7 @@ const {randomUUID}=require('node:crypto')
       assert.ok(layout.gap<=12,name+' bottom gap '+layout.gap)
       assert.equal(await page.locator('.summary,.history,.tasks:visible').count(),0)
       assert.equal(await page.locator('.hour').count()>=23,true)
+      if(view==='overlay') assert.ok((await page.locator('.lane[data-type=plan]').first().boundingBox()).x>=30)
       if(view!=='week'){
         assert.equal(await page.locator('[data-paint]:visible').count(),10)
         assert.equal(await page.locator('.tool-tabs button:visible').count(),view==='overlay'?3:2)
@@ -107,6 +108,15 @@ const {randomUUID}=require('node:crypto')
     assert.ok(await page.isVisible('.timer.tracking'))
     assert.ok((await page.locator('.history').boundingBox()).width>340)
     await shot('ledger375')
+    const cycle=async(tab,key,ids)=>{
+      for(const id of ids){
+        await page.tap('nav [data-tab='+tab+']')
+        assert.equal(await page.getAttribute('button[data-'+key+'='+id+']','aria-pressed'),'true')
+      }
+    }
+    await cycle('day','mode',['grid','week','list'])
+    await cycle('tasks','view',['overlay','todo','overlay'])
+    await cycle('stats','view',['pie','waterfall','goals','pie'])
     for(const tab of ['day','stats']){
       await page.tap('nav [data-tab='+tab+']')
       assert.ok(await page.evaluate(()=>{
