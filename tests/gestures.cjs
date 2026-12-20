@@ -22,6 +22,7 @@ const assert=require('node:assert/strict')
       assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),name)
       if(process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})
     }
+    await page.tap('[data-tab=settings]')
     await page.selectOption('#theme','dark')
     await page.reload()
     await page.waitForSelector('#sync.live',{state:'attached'})

@@ -1,5 +1,5 @@
 import {dayStart, shiftDay, slices} from './model.mjs'
-import {calendarView, colors, duration, esc, ink, stamp, sum, taskStrip, weekDays} from './timeline.mjs'
+import {calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays} from './timeline.mjs'
 import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
 import {gridControls} from './gestures.mjs'
@@ -7,7 +7,7 @@ import {gridControls} from './gestures.mjs'
 const $ = selector=>document.querySelector(selector)
 const paths={
   grid:'M3 4h18v16H3zM3 10h18M3 15h18M10 4v6M15 10v5M8 15v5',
-  compare:'M3 4h7v16H3zM14 4h7v16h-7zM3 11h7M14 15h7',
+  settings:'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h9m4 0h3M16 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   week:'M3 4h18v16H3zM9 4v16M15 4v16',
   list:'M4 6h1M9 6h11M4 12h1M9 12h11M4 18h1M9 18h11',
   expand:'M4 9V4h5M15 4h5v5M4 15v5h5M15 20h5v-5',
@@ -24,6 +24,8 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.datase
 const dot = category=>`<i class="dot" style="background:${category.colorHex}"></i>`
 const mini=location.pathname.endsWith('/mini')
 document.body.classList.toggle('mini',mini)
+const compact=matchMedia('(max-width:920px),(max-height:500px)')
+compact.onchange=()=>draw()
 const appearance=$('#theme')
 const systemDark=matchMedia('(prefers-color-scheme: dark)')
 function setTheme(){
@@ -44,7 +46,16 @@ let taskScope='1'
 let customDays=5,visibleDays=31
 const controls=gridControls($('#panel'),{read:()=>state,send,move:editEntry,message})
 let mode=localStorage.getItem(preference)
-if(!['grid','list','week','compare'].includes(mode)) mode='grid'
+$('#precision').innerHTML=snapOptions
+$('#precision').onchange=e=>controls.setStep(e.target.value)
+$('#resync').onclick=async e=>{
+  const button=e.currentTarget
+  button.disabled=true
+  button.textContent='同步中…'
+  try {await client.sync()}
+  finally {button.disabled=false;button.textContent='立即同步'}
+}
+if(!['grid','list','week'].includes(mode)) mode='grid'
 const category=id=>state.categories.find(c=>c.id===id)
 function message(e) {
   $('#toast').textContent=e.message
@@ -60,6 +71,7 @@ function render(data,status) {
   $('#logout').hidden=!status.private
   $('#sync').className=status.connected && !status.queued && !status.conflict?'live':''
   $('#sync').textContent=status.conflict?'同步冲突':status.queued?`待同步 ${status.queued}`:status.connected?'已同步':'等待连接'
+  $('#syncState').textContent=tab==='settings'?$('#sync').textContent:''
   $('#conflict').hidden=!status.conflict
   $('#conflict span').textContent=status.conflict || ''
   // Acknowledging a local write must not replace the grid under the next touch.
@@ -70,6 +82,7 @@ function render(data,status) {
   timer.style.setProperty('--fill',active?.colorHex??'#103f36')
   timer.style.setProperty('--ink',active?ink(active.colorHex):'#ffffff')
   $('#running').innerHTML=icon('clock')+(active?esc(active.name):'尚未计时')
+  $('#choose').textContent=running?'切换分类':'开始计时'
   $('#started').textContent=running?stamp(running.startTs)+' 开始':''
   $('#stop').hidden=$('#runningNote').hidden=!running
   $('#action').textContent=running?'切换分类':'选择分类开始计时'
@@ -95,6 +108,10 @@ function draw() {
   const now=Date.now()
   const timeline=!mini && tab==='day'
   const weekly=timeline && mode==='week'
+  const blocks=(timeline && mode!=='list') || (tab==='tasks' && selected.tasks==='overlay')
+  const fit=blocks && (compact.matches || document.body.classList.contains('focus-grid'))
+  document.body.classList.toggle('block-view',blocks)
+  document.body.classList.toggle('fit',fit)
   const dateLabel=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})
   const dates=weekDays(day)
   const shortDate=d=>stamp(d,true).slice(5,10).replace('-','/')
@@ -102,7 +119,20 @@ function draw() {
     `<span class="long-range">${dateLabel(dates[0])} – ${dateLabel(dates[6])}</span><span class="short-range">${shortDate(dates[0])} – ${shortDate(dates[6])}</span>`:
     dateLabel(day)+' <small>'+new Date(day).toLocaleDateString('zh-CN',{weekday:'long'})+'</small>'
   $('#modes').hidden=!timeline
-  $('#views').hidden=mini || timeline
+  const settings=tab==='settings'
+  $('#views').hidden=mini || timeline || settings
+  $('#settings').hidden=!settings
+  $('.columns').hidden=$('.datebar').hidden=settings
+  if(settings){
+    document.body.dataset.view='settings'
+    $('#panel').replaceChildren()
+    controls.cancel()
+    $('#precision').value=controls.getStep()
+    $('#syncState').textContent=$('#sync').textContent
+    $('#swatches').innerHTML=state.categories.map(c=>`<span style="${colors(c)}">${esc(c.name)}</span>`).join('')
+    return
+  }
+  $('#syncState').textContent=''
   if(!mini && !timeline){
     $('#views').setAttribute('aria-label',tab==='tasks'?'待办视图':'统计视图')
     $('#views').innerHTML=switches('view',views[tab],selected[tab])
@@ -120,7 +150,7 @@ function draw() {
   if(mini) panel.innerHTML=taskList(now)
   else if(tab==='tasks') {
     const overlay=selected.tasks==='overlay'
-    panel.innerHTML=(overlay?calendarView(state,day,now,'compare',icon,true).html:'')+taskList(now)
+    panel.innerHTML=(overlay?calendarView(state,day,now,'compare',icon,true).html:'')+(fit?'':taskList(now))
   } else if(tab==='stats') {
     const renderStats={pie:distributionView,waterfall:waterfallView,goals:goalsView}
     // Keep the search field (including IME composition and selection) live during sync.
@@ -130,7 +160,7 @@ function draw() {
       $('.waterfall time').textContent=ymd(day)
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
     for(const id of expanded) panel.querySelector(`[data-expand-note="${id}"]`)?.setAttribute('aria-expanded',true)
-  } else panel.innerHTML=dayView(now,weekly)
+  } else panel.innerHTML=dayView(now)
   controls.refresh()
   if(order>=0 && !dialog.open) {
     const next=panel.querySelectorAll('button,input')[order]
@@ -139,15 +169,14 @@ function draw() {
     }
   }
 }
-function dayView(now,weekly) {
+function dayView(now) {
+  if(mode!=='list') return calendarView(state,day,now,mode,icon).html
   const rows=slices(state.entries,day,now)
-  const calendar=mode!=='list'?calendarView(state,day,now,mode,icon):null
-  const range=calendar?.rows??rows
-  const total=sum(range)
-  const live=calendar?.live??(rows.some(e=>!e.endTs)&&day===dayStart(now))
-  const totals=state.categories.map(c=>({...c,ms:sum(range.filter(e=>e.category===c.id))}))
+  const total=sum(rows)
+  const live=rows.some(e=>!e.endTs) && day===dayStart(now)
+  const totals=state.categories.map(c=>({...c,ms:sum(rows.filter(e=>e.category===c.id))}))
     .filter(c=>c.ms>0).sort((a,b)=>b.ms-a.ms)
-  const summary=`<section class="summary"><div class="heading"><h2>${weekly?'全周已记录时间':'已记录时间'}</h2><span>${new Set(range.map(e=>e.id)).size} 条记录</span></div>
+  const summary=`<section class="summary"><div class="heading"><h2>已记录时间</h2><span>${new Set(rows.map(e=>e.id)).size} 条记录</span></div>
     <strong ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</strong>
     <div class="strip">${totals.map(c=>`<div style="background:${c.colorHex};width:${c.ms/total*100}%"></div>`).join('')}</div>
     <div class="legend">${totals.map(c=>`<span>${dot(c)}${esc(c.name)} <b ${live&&running?.category===c.id?'data-since="'+(now-c.ms)+'"':''}>${duration(c.ms)}</b></span>`).join('')}</div></section>`
@@ -159,7 +188,7 @@ function dayView(now,weekly) {
         <span class="block" style="border-color:${c.colorHex}"><b>${esc(c.name)}</b><small>${esc(e.notes||'添加备注')}</small></span>
         <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}</section>`
-  return (calendar?.html??'')+summary+(weekly?'':history+taskList(now))
+  return summary+history
 }
 function taskList(now) {
   const list=tab==='tasks' && selected.tasks==='todo'
@@ -205,6 +234,28 @@ function editTask(row,date=day) {
 }
 
 const dialog=$('#dialog')
+dialog.addEventListener('click',e=>{
+  const picker=dialog.querySelector('.category-picker[open]')
+  if(!picker) return
+  const option=e.target.closest('[data-option]')
+  if(option){
+    const summary=picker.querySelector('summary')
+    $('#fields [name=category]').value=option.dataset.option
+    summary.style.cssText=option.style.cssText
+    summary.querySelector('span').textContent=option.textContent
+    for(const b of picker.querySelectorAll('button')) b.setAttribute('aria-pressed',b===option)
+    picker.open=false
+    summary.focus({preventScroll:true})
+  }else if(!picker.contains(e.target)) picker.open=false
+})
+dialog.addEventListener('cancel',e=>{
+  const picker=dialog.querySelector('.category-picker[open]')
+  if(picker){
+    e.preventDefault()
+    picker.open=false
+    picker.querySelector('summary').focus()
+  }
+})
 function edit(title,html,handler,remove) {
   const version=state.version
   $('#form h2').textContent=title
@@ -231,7 +282,7 @@ function editEntry(row,slot,planned=false) {
   const now=Date.now()
   const end=slot?.end ?? row?.endTs ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
   const start=slot?.start??row?.startTs??end-1800000
-  const fields=`<label>分类<select name="category">${state.categories.map(c=>`<option value="${c.id}" ${row?.category===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  const fields=`${categorySelect(state.categories,row?.category)}
     <label>开始<input required type="datetime-local" name="start" step="1" value="${stamp(start,true)}"></label>
     <label>结束<input required type="datetime-local" name="end" step="1" value="${stamp(end,true)}"></label>`+(planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>`:notes)
   const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
@@ -249,15 +300,23 @@ function editEntry(row,slot,planned=false) {
   }
 }
 function send(op) { client.send(op,state.version).catch(e=>{message(e);draw()}) }
-$('#categories').onclick=e=>{
+const chooser=$('#chooseDialog')
+$('#choose').onclick=()=>{
+  chooser.querySelector('.choices').innerHTML=$('#categories').innerHTML
+  chooser.showModal()
+}
+chooser.querySelector('.heading button').onclick=()=>chooser.close()
+$('#categories').onclick=chooser.querySelector('.choices').onclick=e=>{
+  if(chooser.open) chooser.close()
   const id=e.target.closest('[data-cat]')?.dataset.cat
   if(id) send({type:'start',id:crypto.randomUUID(),category:id,at:Date.now(),target:running?.id??null})
 }
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
 $('#runningNote').onclick=()=>editEntry(running)
 $('#cancel').onclick=()=>dialog.close()
-$('#newCategory').onclick=()=>edit('新建分类','<label>名称<input required maxlength="24" name="name"></label><label>颜色<input name="colorHex" type="color" value="#127960"></label>',f=>({type:'category',id:crypto.randomUUID(),...f}))
+$('#addCategory').onclick=$('#newCategory').onclick=()=>edit('新建分类','<label>名称<input required maxlength="24" name="name"></label><label>颜色<input name="colorHex" type="color" value="#127960"></label>',f=>({type:'category',id:crypto.randomUUID(),...f}))
 function setMode(next) {
+  window.scrollTo(0,0)
   mode=next
   if(mode==='list') document.body.classList.remove('focus-grid')
   localStorage.setItem(preference,mode)
@@ -271,6 +330,7 @@ $('#views').onclick=e=>{
   const b=e.target.closest('[data-view]')
   if(!b) return
   document.body.classList.remove('focus-grid')
+  window.scrollTo(0,0)
   selected[tab]=b.dataset.view
   draw()
 }
@@ -392,6 +452,8 @@ $('#day').onchange=e=>{if(e.target.value){day=new Date(e.target.value+'T00:00').
 for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   $('nav [aria-pressed=true]').setAttribute('aria-pressed',false)
   b.setAttribute('aria-pressed',true)
+  document.body.classList.remove('focus-grid')
+  window.scrollTo(0,0)
   tab=b.dataset.tab
   document.body.dataset.tab=tab
   draw()
@@ -405,7 +467,7 @@ $('#auth').onsubmit=async e=>{
   catch(e){$('#auth p').textContent=e.message}
 }
 try {
-  client=await connect(render,()=>{$('main').hidden=true;dialog.close();$('#login').showModal()},message)
+  client=await connect(render,()=>{$('main').hidden=true;dialog.close();chooser.close();$('#login').showModal()},message)
   setInterval(()=>{if(state)tick()},1000)
   setInterval(()=>{
     if(!state || document.hidden || mini || dialog.open || controls.busy() || document.activeElement?.id==='daysCount') return

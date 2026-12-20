@@ -156,12 +156,12 @@ export function gridControls(panel,{read,send,move,message}) {
   for(const type of ['pointercancel','lostpointercapture']){
     panel.addEventListener(type,e=>{if(drag?.pointer===e.pointerId) cancel()})
   }
-  panel.addEventListener('change',e=>{
-    if(e.target.id!=='snap') return
-    step=Number(e.target.value)
+  function setStep(value){
+    step=Number(value)
     localStorage.setItem('timelog.snap',step)
     cancel()
-  })
+  }
+  panel.addEventListener('change',e=>{if(e.target.id==='snap') setStep(e.target.value)})
   function click(e) {
     const b=e.target.closest('button')
     if(ignore!=null && e.detail && e.target.closest('.daily')){
@@ -204,5 +204,5 @@ export function gridControls(panel,{read,send,move,message}) {
     if(selection){cancel();return true}
     return false
   }
-  return {refresh,click,cancel,busy:()=>!!drag,selected:()=>!!selection}
+  return {refresh,click,cancel,setStep,getStep:()=>step,busy:()=>!!drag,selected:()=>!!selection}
 }

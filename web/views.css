@@ -109,9 +109,8 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 }
 
 /* Direct manipulation on the time grid */
-.appearance select,#snap,.days-input input{width:auto;border:1px solid var(--line);background:white;border-radius:8px;font-size:13px;padding:6px 8px;min-height:34px;color:inherit}
+#settings select,#snap,.days-input input{width:auto;border:1px solid var(--line);background:white;border-radius:8px;font-size:13px;padding:6px 8px;min-height:34px;color:inherit}
 .calendar .heading .row button{white-space:nowrap}
-.appearance{margin-left:-26px}
 #expand{gap:5px;font-size:13px}
 #expand svg{width:15px}
 .weekline{display:grid;grid-template-columns:var(--axis,24px) minmax(0,1fr) var(--axis,24px);align-items:center;gap:3px}
@@ -147,8 +146,6 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 .days-input{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;font-size:13px}
 .days-input input{width:85px;text-align:center;font-size:16px}
 @media(max-width:760px){
-  .appearance{margin-left:4px}
-  .appearance select{font-size:12px;padding-inline:4px}
   .workbench{gap:5px}
   .tools{gap:4px}
   .palette{gap:3px}
@@ -175,17 +172,16 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
   .calendar .heading{gap:2px}
   .daystrip button{font-size:11px}
   .calendar .row{gap:0}
-  .appearance select{max-width:77px}
 }
 .focus-grid .calendar:not(.seven){--unit:clamp(13px,calc((100svh - 316px)/24),45px)}
-.focus-grid[data-view=compare] .calendar,.focus-grid[data-view=overlay] .calendar{--unit:clamp(12px,calc((100svh - 334px)/24),45px)}
+.focus-grid[data-view=overlay] .calendar{--unit:clamp(12px,calc((100svh - 334px)/24),45px)}
 @media(min-width:921px){
   .focus-grid .calendar:not(.seven){--unit:clamp(15px,calc((100svh - 286px)/24),45px)}
 }
 
 /* The timer, category keys and chart swatches retain their category colors. */
 :root[data-theme=dark]{color-scheme:dark;background:#0f1515;color:#ecf3ef;--brand:#76dfbb;--muted:#acbcb6;--line:#35403e;--surface:#192220;--soft:#242f2c;--selected:#26463e}
-[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#newCategory,#picker,.datebar button,#theme,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
+[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#newCategory,#picker,.datebar button,#theme,#precision,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
 @media(min-width:761px){[data-theme=dark] .groups{background:var(--surface)}}
 [data-theme=dark] .mini .groups{background:var(--surface)}
 [data-theme=dark] .timer{background:var(--fill,#103f36);color:var(--ink,white)}
@@ -202,7 +198,163 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 [data-theme=dark] :is(.lane.current,.lane:hover,.weekcol.selected){background-color:#1c3731}
 [data-theme=dark] .heatmap button:not(.met){background:color-mix(in srgb,var(--fill) 16%,var(--surface))}
 [data-theme=dark] .heatmap button.inactive{background:var(--soft)}
-[data-theme=dark] button:not(.tile,[data-cat],[data-paint],#stop,.met,.primary):hover{background-color:var(--selected)}
+[data-theme=dark] button:not(.tile,[data-cat],[data-paint],[data-option],#stop,.met,.primary):hover{background-color:var(--selected)}
 [data-theme=dark] #categories button:disabled{outline-color:#6d8278}
 [data-theme=dark] #toast{background:#daeee5;color:#152b22}
 [data-theme=dark] #remove,[data-theme=dark] form p{color:#ff9f9f}
+
+/* Preferences and shared category picker */
+#settings{grid-column:1/-1;display:grid;gap:14px;margin:24px auto;width:min(100%,620px)}
+#settings label{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+#settings select{min-width:114px;min-height:38px;font-size:15px}
+#syncState{font-size:14px;margin-top:8px;color:var(--brand)}
+#swatches,.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+#swatches{grid-template-columns:repeat(auto-fit,minmax(95px,1fr))}
+.category-field{margin-top:16px;font-size:14px}
+.category-picker{margin-top:7px}
+.category-picker summary,#swatches span,.choices button{
+  background:var(--fill,var(--soft,#edf2f0));color:var(--ink,inherit);border-radius:8px;
+  font-weight:600;overflow-wrap:anywhere;min-width:0;padding:9px;text-align:center
+}
+.category-picker summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px;font-size:16px;text-align:left;padding-inline:12px}
+.category-picker summary::-webkit-details-marker{display:none}
+.category-picker summary:after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
+.category-picker[open] summary:after{transform:rotate(225deg);margin-block:4px 0}
+.choices button:is([aria-pressed=true],:hover,:focus-visible,:disabled){box-shadow:inset 0 0 0 2px currentColor}
+.choices [aria-pressed=true]:after{content:"✓"}
+.choices button svg{display:none}
+#choose{display:none}
+@media(max-width:920px),(max-height:500px){
+  body:not(.mini) header{padding-top:env(safe-area-inset-top)}
+  body:not(.mini) .wrap{width:auto;margin-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+  body:not(.mini) .bar{padding:0;height:44px;gap:4px;flex-wrap:nowrap}
+  body:not(.mini) .logo{display:none}
+  nav{flex:1;order:0;gap:0;height:100%;min-width:0}
+  nav button{min-width:0;flex:1;gap:5px;font-size:14px;white-space:nowrap;padding-inline:0}
+  body:not(.mini) #sync{font-size:0;gap:0}
+  #logout{font-size:12px;padding:3px}
+  .datebar{margin:9px 0}
+  #settings{margin-block:14px;gap:10px}
+  #settings section{padding:14px 16px;border-radius:12px}
+  #settings h1{font-size:21px}
+  #settings h2{font-size:16px}
+  #swatches{grid-template-columns:repeat(auto-fit,minmax(82px,1fr));font-size:13px}
+  #swatches span{padding:7px 3px}
+  #modes button,#views button{min-height:31px;font-size:13px;padding-block:0}
+  body.block-view{height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+  .block-view header{flex:none}
+  .block-view main.wrap,body.block-view .columns,body.block-view #panel,.block-view .calendar{
+    display:flex;flex:1;min-height:0;flex-direction:column;align-items:stretch;gap:5px
+  }
+  .block-view main.wrap{margin-block:5px}
+  .block-view .columns{padding:0}
+  body.block-view:is([data-tab=tasks],[data-tab=stats]) #panel{width:100%;margin:0;max-width:none;align-items:stretch}
+  body.block-view:not(.mini) .groups{display:none}
+  .block-view :is(.datebar,#modes,#views){margin:0;flex:none}
+  .block-view .datebar{justify-content:space-between}
+  .block-view .datebar h1{font-size:18px}
+  .block-view h1 small{display:inline;font-size:12px}
+  .block-view #picker,.block-view .datebar button{min-height:32px;height:32px;padding:0 8px}
+  .block-view #picker{min-width:32px}
+  .block-view :is(#modes,#views){padding:3px}
+  .block-view #modes button{flex:1}
+  .block-view aside{flex:none}
+  .block-view[data-view=grid] aside:has(.timer:not(.tracking)){display:none}
+  body.block-view:not(.mini) .timer{
+    display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:10px
+  }
+  .block-view #started,.block-view .timer:not(.tracking) #elapsed{display:none}
+  .block-view .timer .heading{min-width:0}
+  .block-view .timer #running{font-size:13px;gap:5px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .block-view #running svg{width:15px;vertical-align:middle;margin-right:5px}
+  body.block-view:not(.mini) #elapsed{font-size:17px;font-weight:600;margin:0 auto 0 2px;flex:none}
+  body.block-view:not(.mini) .timer :is(#choose,#stop,#runningNote){min-height:30px;padding:0 8px;gap:3px;margin:0;flex:none;font-size:12px;border-radius:7px}
+  .block-view[data-view=week] #choose{display:flex;border:1px solid currentColor}
+  body.block-view .timer:not(.tracking) #choose{margin-left:auto}
+  .block-view .calendar{padding:6px 8px 7px;border-radius:12px;gap:3px}
+  .block-view .calendar .heading{min-height:28px}
+  .block-view .calendar .heading :is(button,select){min-height:28px;padding-block:2px}
+  .block-view .calendar h2{font-size:14px}
+  .block-view .daystrip{margin:0}
+  .block-view .daystrip button{padding:3px 0;gap:0;font-size:11px}
+  .block-view .daystrip b{font-size:14px}
+  .block-view .actionline{margin:0;min-height:21px}
+  .block-view .actionline button{min-height:21px}
+  .block-view .chartfoot{margin:2px 0 0;font-size:11px}
+}
+@media(min-width:921px) and (min-height:501px){
+  .focus-grid main.wrap{display:flex;flex-direction:column;align-items:stretch;height:calc(100dvh - 73px)}
+  .focus-grid :is(#views,#modes){align-self:center}
+  .focus-grid .columns,.focus-grid #panel,.focus-grid .calendar{display:flex;flex:1;min-height:0;flex-direction:column;align-items:stretch}
+  body.focus-grid[data-view=overlay] #panel{margin:0}
+  .focus-grid .tools{height:auto;min-height:0}
+  .focus-grid .palette{display:grid;grid-auto-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+  .focus-grid .palette button{min-height:0}
+}
+/* Divide remaining space by the actual number of hours, including DST days. */
+.fit .weekly,.fit .workbench{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);height:auto}
+.fit .weekly{margin-block:5px}
+.fit .weekly :is(.weekcol,.hours){grid-template-rows:repeat(var(--count),minmax(0,1fr))}
+.fit .daily{grid-template-rows:15px repeat(var(--count),minmax(0,1fr))}
+.fit .daily.compare{grid-template-rows:16px 15px repeat(var(--count),minmax(0,1fr))}
+.fit .lane{height:auto;align-self:stretch}
+.fit .ticks{height:100%}
+.fit .hour{font-size:clamp(9px,1.4dvh,11px)}
+@media(max-width:920px),(max-height:500px){
+  .block-view .tools{height:auto;min-height:0;gap:5px}
+  .block-view .palette{display:grid;grid-auto-rows:minmax(0,1fr);gap:3px;overflow:visible;min-height:0;grid-template-columns:minmax(0,1fr)}
+  .block-view .palette button{min-height:0;min-width:0}
+  .block-view .tool-tabs{gap:3px}
+  .block-view .tool-tabs button{min-height:clamp(23px,4.2dvh,38px)}
+  .block-view .workbench:has(.palette button:nth-child(14)){grid-template-columns:minmax(0,1fr) clamp(110px,30%,185px)}
+  .block-view .palette:has(button:nth-child(14)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px){
+  .block-view .timer :is(#stop,#runningNote) span,.block-view #running svg{display:none}
+  .block-view .datebar h1{font-size:16px}
+  .block-view .calendar{padding-inline:5px}
+  .block-view .lane .tile{font-size:clamp(9px,1.45dvh,11px)}
+  .block-view #choose{font-size:11px}
+  .block-view .daystrip small{font-size:9px}
+  .block-view .workbench{grid-template-columns:minmax(0,1fr) clamp(56px,16vw,74px)}
+}
+@media(max-width:390px){
+  .block-view h1 small,nav:has(~ #logout:not([hidden])) svg{display:none}
+  nav button{gap:3px;font-size:13px}
+  nav svg{width:15px}
+  .block-view .actionline,.block-view .actionline button{font-size:10px}
+  .block-view .datebar h1{font-size:15px}
+  .block-view .calendar .heading h2{font-size:13px}
+}
+@media(max-height:670px){
+  .block-view .chartfoot{display:none}
+  .block-view .weekline [data-shift]{min-height:32px}
+  .block-view .daystrip button{min-height:32px}
+  .block-view .daystrip small{display:none}
+  .block-view .calendar,.block-view .columns,.block-view main.wrap{gap:2px}
+  .block-view .lane .tile{line-height:1}
+}
+@media(max-height:500px){
+  body.block-view:not(.mini) .bar{height:32px}
+  .block-view nav button{min-height:30px;padding-block:0}
+  .block-view .datebar,.block-view .calendar .heading h2,.block-view .actionline:not(:has(button:not([hidden]))) {display:none}
+  .block-view main.wrap{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);margin-block:2px;gap:2px}
+  .block-view :is(#modes,#views){grid-column:1;grid-row:1;padding:1px}
+  .block-view .columns{grid-row:2;position:relative}
+  .block-view .calendar .heading{position:absolute;right:0;top:-32px}
+  .block-view .calendar{padding-block:2px}
+  .block-view .daystrip button{flex-direction:row;gap:5px;min-height:23px}
+  .block-view .weekline [data-shift]{min-height:23px;font-size:18px}
+  .block-view .daily{grid-template-rows:repeat(var(--count),minmax(0,1fr))}
+  .block-view .daily.compare{grid-template-rows:13px repeat(var(--count),minmax(0,1fr))}
+  .block-view .daily>.ticks,.block-view .daily>span:has(+.ticks){display:none}
+  .block-view .hour,.block-view .lane .tile{font-size:8px}
+  .block-view .workbench,.block-view .workbench:has(.palette button:nth-child(14)){grid-template-columns:minmax(0,1fr) 26%}
+  .block-view .palette{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .block-view .tool-tabs{grid-auto-flow:column;grid-auto-columns:1fr}
+  .block-view .tool-tabs svg{display:none}
+  .block-view .actionline{min-height:16px}
+  .block-view .actionline button{min-height:16px;padding-block:0}
+  .block-view #modes svg{display:none}
+  .block-view #conflict{position:absolute;z-index:6;inset:36px 0 auto}
+}

@@ -10,7 +10,7 @@ button:hover{background:#eef3f0}
 button:focus-visible,a:focus-visible,#picker:focus-within{outline:3px solid #65bea8}
 button:disabled{cursor:default}
 svg,.dot{flex:none}
-header{background:white;border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:10;background:white;border-bottom:1px solid var(--line)}
 .wrap{width:min(1100px,92%);margin:auto}
 .bar{height:72px;gap:44px}
 .logo{font-size:22px;font-weight:700;letter-spacing:-.8px}
@@ -86,7 +86,7 @@ form .row{justify-content:space-between}
 .primary{background:var(--brand);color:white;padding:0 28px;margin-left:auto}
 .primary:hover{background:#105345}
 form p,#remove{color:#b62d29;margin-block:12px}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#213630;color:white;padding:14px;border-radius:10px}
+#toast{position:fixed;z-index:11;bottom:22px;left:50%;transform:translateX(-50%);background:#213630;color:white;padding:14px;border-radius:10px}
 #conflict{background:#fff0d4;padding:15px;margin:12px 0;border-radius:10px;color:#7b4408}
 #conflict button{text-decoration:underline}
 .mini nav,.mini .datebar{display:none}
@@ -260,7 +260,7 @@ body[data-view=week] .columns{grid-template-columns:minmax(300px,32%) minmax(0,1
   body:not(.mini) #categories{grid-template-columns:repeat(4,minmax(0,1fr))}
   body:not(.mini) #elapsed{font-size:27px}
 }
-.focus-grid header,.focus-grid aside,.focus-grid #panel>section:not(.calendar){display:none}
+.focus-grid .datebar,.focus-grid aside,.focus-grid #panel>section:not(.calendar){display:none}
 .focus-grid .columns,.focus-grid[data-view=week] .columns{display:block;padding-bottom:0}
 .focus-grid .wrap{max-width:1100px}
 .focus-grid .calendar{--unit:clamp(14px,calc((100svh - 292px)/24),45px)}

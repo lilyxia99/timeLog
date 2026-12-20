@@ -214,8 +214,18 @@ export function goalsView(state,day,now,options) {
 }
 
 export function categorySelect(categories,selected,optional=false) {
-  return `<label>分类<select name="category">${optional?'<option value="">无分类</option>':''}${categories.map(c=>
-    `<option value="${c.id}" ${selected===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`
+  // Native option backgrounds are ignored by some mobile pickers.
+  const items=optional?[{id:'',name:'无分类'},...categories]:categories
+  const current=items.find(c=>c.id===selected)??items[0]
+  const style=c=>c.colorHex?colors(c):''
+  return `<div class="category-field">分类
+    <input type="hidden" name="category" value="${current.id}">
+    <details class="category-picker">
+      <summary style="${style(current)}"><span>${esc(current.name)}</span></summary>
+      <div class="choices" role="group" aria-label="分类">
+        ${items.map(c=>`<button type="button" data-option="${c.id}" style="${style(c)}" aria-pressed="${current===c}">${esc(c.name)}</button>`).join('')}
+      </div>
+    </details></div>`
 }
 export function editGoal(edit,state,id) {
   const goal=state.goals?.find(g=>g.id===id)

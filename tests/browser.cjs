@@ -22,7 +22,7 @@ const {once} = require('node:events')
       return page
     }
     const a=await open(1440), b=await open(390)
-    const cat=(page,name)=>page.locator('#categories button').filter({hasText:name})
+    const cat=(page,name)=>page.locator(page.viewportSize().width<=920?'.palette button':'#categories button').filter({hasText:name})
     const active=(page,name)=>page.locator('#running').filter({hasText:name}).waitFor()
     if(process.env.SHOTS) await a.screenshot({path:process.env.SHOTS+'/initial.png'})
     await cat(a,'创作').click()
@@ -32,14 +32,23 @@ const {once} = require('node:events')
     await a.click('#runningNote')
     await a.fill('textarea','联调备注 <hello>')
     await a.click('#save')
+    await b.tap('[data-mode=list]')
     await b.locator('.history').getByText('联调备注 <hello>').waitFor()
     await b.tap('#stop')
     await active(a,'尚未计时')
+    for(const page of [a,b]){
+      await page.click('[data-tab=tasks]')
+      await page.click('#views [data-view=todo]')
+    }
     await a.click('#newTask')
     await a.fill('input[name=text]','今日计划')
     await a.click('#save')
     await b.locator('[data-todo]').check()
     await a.waitForSelector('[data-todo]:checked')
+    for(const page of [a,b]){
+      await page.click('[data-tab=day]')
+      await page.click('[data-mode=grid]')
+    }
     await cat(a,'研读学习').click()
     await active(b,'研读学习')
     for(const width of [320,375,390,768,1024,1440]){

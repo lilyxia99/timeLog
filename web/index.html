@@ -18,9 +18,9 @@
 <button data-tab="day" aria-pressed="true"><i data-icon="clock"></i>时间轴</button>
 <button data-tab="tasks"><i data-icon="tasks"></i>待办</button>
 <button data-tab="stats"><i data-icon="stats"></i>统计</button>
+<button data-tab="settings"><i data-icon="settings"></i>设置</button>
 </nav>
 <span id="sync" role="status">正在连接</span>
-<label class="appearance"><select id="theme" aria-label="外观模式"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
 <button id="logout" hidden>退出</button>
 </div></header>
 <main class="wrap" hidden>
@@ -36,18 +36,36 @@
 </div>
 <div id="modes" role="group" aria-label="时间预览模式">
 <button data-mode="grid" title="今日方块"><i data-icon="grid"></i>日方块</button>
-<button data-mode="compare"><i data-icon="compare"></i>计划与变化</button>
 <button data-mode="week" title="不周山"><i data-icon="week"></i>周视图</button>
 <button data-mode="list"><i data-icon="list"></i>流水账</button>
 </div>
 <div id="views" role="group" hidden></div>
+<div id="settings" hidden>
+<h1>设置</h1>
+<section>
+<h2>本机偏好</h2>
+<label>外观模式<select id="theme" aria-label="外观模式"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+<label>拖选精度<select id="precision"></select></label>
+<p class="hint">外观和拖选精度保存在当前浏览器中。</p>
+</section>
+<section>
+<div class="heading"><h2>时间分类</h2><button class="link" id="addCategory"><i data-icon="plus"></i>添加分类</button></div>
+<div id="swatches"></div>
+</section>
+<section>
+<div class="heading"><h2>数据同步</h2><button class="link" id="resync">立即同步</button></div>
+<div id="syncState" role="status"></div>
+<p class="hint">时间记录、待办和分类会自动同步到服务器。离线时的修改会在重新连接后同步。</p>
+</section>
+</div>
 <div class="columns">
 <aside>
 <section class="timer">
 <div class="heading"><h2 id="running"></h2><span id="started"></span></div>
 <div id="elapsed">00:00:00</div>
-<button id="stop" type="button"><i data-icon="stop"></i>停止计时</button>
-<button id="runningNote"><i data-icon="note"></i>编辑备注</button>
+<button id="choose" type="button">切换分类</button>
+<button id="stop" aria-label="停止计时" type="button"><i data-icon="stop"></i><span>停止计时</span></button>
+<button id="runningNote" aria-label="编辑备注"><i data-icon="note"></i><span>编辑备注</span></button>
 </section>
 <section class="groups">
 <div class="heading"><h2 id="action">选择分类开始计时</h2><button id="newCategory" aria-label="添加分类"><i data-icon="plus"></i></button></div>
@@ -57,6 +75,7 @@
 <article id="panel"></article>
 </div>
 </main>
+<dialog id="chooseDialog"><div class="heading"><h2>选择分类计时</h2><button aria-label="关闭"><i data-icon="close"></i></button></div><div class="choices"></div></dialog>
 <dialog id="dialog"><form id="form"><div class="heading"><h2></h2><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button></div>
 <div id="fields"></div><p role="alert" id="formError"></p>
 <div class="row"><button type="button" id="remove">删除</button><button class="primary" id="save">保存</button></div>

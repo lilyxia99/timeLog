@@ -95,7 +95,7 @@ function daily(data,plans,cats,now,compare) {
   const expected=compare?track({...data,rows:plans},cats,now,true):[]
   const titles=compare?`<b>计划</b><span></span><b>实际</b>${ticks}`:''
   const rows=data.slots.map((s,i)=>`${expected[i]??''}<span class="hour">${hourName(s.key)}</span>${actual[i]}`).join('')
-  return `<div class="daily ${compare?'compare':''}">${titles}<span></span>${ticks}${rows}</div>`
+  return `<div class="daily ${compare?'compare':''}" style="--count:${data.slots.length}">${titles}<span></span>${ticks}${rows}</div>`
 }
 function weekly(days,cats,day,now) {
   const keys=[...new Set(days.flatMap(d=>d.slots.map(s=>s.key)))].sort((a,b)=>a-b)
@@ -139,6 +139,7 @@ function tools(categories,compare,icon) {
       `<button data-tool="${id}">${icon({record:'grid',edit:'note',done:'check'}[id])}${name}</button>`).join('')}</div>
   </div>`
 }
+export const snapOptions=[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟</option>`).join('')
 export function calendarView(state,day,now,mode,icon,tasks=false) {
   const week=mode==='week', compare=mode==='compare'
   const days=weekDays(day).map(date=>({date,slots:hourSlots(date),rows:slices(state.entries,date,now)}))
@@ -154,7 +155,7 @@ export function calendarView(state,day,now,mode,icon,tasks=false) {
     <div class="heading"><h2>${week?'不周山':compare?'计划与变化':day===dayStart(now)?'今日方块':'每日方块'}</h2>
     <div class="row">
       ${tasks?`<button class="link quick-task" data-quick-task>${icon('plus')}待办</button>`:''}
-      ${week?'':`<select id="snap" aria-label="拖选精度">${[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟</option>`).join('')}</select>`}
+      ${week?'':`<select id="snap" aria-label="拖选精度">${snapOptions}</select>`}
       <button id="expand" aria-pressed="${focus}">${icon(focus?'shrink':'expand')}${focus?'退出全屏':'全屏'}</button>
     </div></div>
     ${strip(days,day,now,tasks?state.todos:null)}

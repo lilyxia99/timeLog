@@ -136,6 +136,7 @@ export async function connect(render, login, error) {
   document.addEventListener('visibilitychange',()=>document.hidden ? socket?.close() : sync())
   sync()
   return {
+    sync,
     async send(fields,version) {
       await locked(async data=>{
         if (data.conflict) throw Error('请先处理同步冲突')
