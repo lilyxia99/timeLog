@@ -47,6 +47,35 @@ export function changes(state, op) {
     case 'note':
       requireValue(target, '记录不存在')
       return {entries:[{...target, notes:text(op.notes)}]}
+    case 'paint':
+    case 'paintPlan': {
+      const plan=op.type==='paintPlan', key=plan?'todos':'entries'
+      const start=time(op.startTs), end=time(op.endTs)
+      requireValue(start<end && end-start<=26*3600000,'选区时间无效')
+      const row={id:fresh(),category:category(),startTs:start,endTs:end}
+      if(plan) Object.assign(row,{date:start,text:categories.find(c=>c.id===row.category).name,done:false})
+      else row.notes=''
+      const affected=state[key].filter(r=>r.startTs && r.startTs<end && (r.endTs===null || r.endTs>start))
+      const updated=[row],deleted=[],inserted=[row.id]
+      for(const old of affected){
+        const left=old.startTs<start, right=old.endTs===null || old.endTs>end
+        // Preserve the active timer's ID on its continuing right-hand segment.
+        if(left && right){
+          requireValue(uuid(op.splitId) && op.splitId!==op.id &&
+            !collections.some(k=>state[k]?.some(r=>r.id===op.splitId)), '拆分编号无效')
+          inserted.push(op.splitId)
+        }
+        if(left) updated.push({...old,id:right && !old.endTs?op.splitId:old.id,endTs:start})
+        if(right) updated.push({...old,id:left && old.endTs?op.splitId:old.id,startTs:end,...(plan?{date:end}:{})})
+        if(!left && !right) deleted.push(old.id)
+      }
+      return {[key]:updated,deleted,undo:{[key]:affected,deleted:inserted,operationId:op.operationId}}
+    }
+    case 'undoPaint': {
+      if(!state.undo || op.target!==state.undo.operationId) throw new Conflict('记录已更新，无法撤销')
+      const {operationId,...inverse}=state.undo
+      return inverse
+    }
     case 'add':
     case 'edit': {
       if (op.type === 'edit') requireValue(target?.endTs, '请选择已结束的记录')
@@ -127,6 +156,8 @@ export function changes(state, op) {
 }
 export function apply(state, patch) {
   const result = {...state, version:patch.version}
+  if(patch.undo) result.undo=patch.undo
+  else delete result.undo
   const removed = new Set(patch.deleted)
   for (const key of collections) {
     const rows = new Map((state[key]??[]).map(row => [row.id, row]))

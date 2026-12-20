@@ -107,3 +107,102 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
   .tasks .row{gap:2px}
   .tasks .link{padding-inline:4px}
 }
+
+/* Direct manipulation on the time grid */
+.appearance select,#snap,.days-input input{width:auto;border:1px solid var(--line);background:white;border-radius:8px;font-size:13px;padding:6px 8px;min-height:34px;color:inherit}
+.calendar .heading .row button{white-space:nowrap}
+.appearance{margin-left:-26px}
+#expand{gap:5px;font-size:13px}
+#expand svg{width:15px}
+.weekline{display:grid;grid-template-columns:var(--axis,24px) minmax(0,1fr) var(--axis,24px);align-items:center;gap:3px}
+.weekline>[data-shift]{font-size:26px;color:var(--brand);padding:0;min-height:46px}
+.seven .daystrip{margin-left:0}
+.seven .weekly{margin-right:calc(var(--axis) + 3px)}
+.workbench{display:grid;grid-template-columns:minmax(0,1fr) clamp(64px,12%,100px);gap:8px}
+.daily{min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.daily:not([data-tool=done]) .lane{touch-action:none}
+.daily[data-tool=edit] .tile{cursor:grab}
+.daily[data-tool=done] .lane{cursor:default}
+.daily[data-tool=done] [data-entry]{cursor:default}
+.lane .tile.done{opacity:.48;text-decoration:line-through}
+.lane.marked:after{content:"";position:absolute;pointer-events:none;z-index:4;left:var(--from);width:var(--span);inset-block:0;background:#2086ff47;box-shadow:inset 0 0 0 1.5px #1283ff;border-radius:3px}
+.tools{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:7px;height:0;min-height:100%}
+.palette{display:flex;flex-direction:column;gap:4px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.palette button,.tool-tabs button{font-size:12px;font-weight:600;border-radius:6px;padding:0 2px;gap:4px;line-height:1.15}
+.palette button{display:block;min-height:31px;flex:1 0 31px;background:var(--fill);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.palette button:hover,.palette button:focus-visible{box-shadow:inset 0 0 0 2px currentColor}
+.palette button:active{transform:scale(.95)}
+.tool-tabs{display:grid;gap:4px}
+.tool-tabs button{min-height:32px;background:#e8eeeb}
+.tool-tabs svg{width:14px}
+.tool-tabs [aria-pressed=true]{background:#086b57;color:#fff}
+.focus-grid .palette button{min-height:22px;flex-basis:22px}
+.actionline{display:flex;align-items:center;justify-content:space-between;gap:4px;color:var(--muted);font-size:12px;min-height:30px;line-height:1.35;margin:-4px 0 4px}
+.actionline button{font-size:12px;min-height:30px;padding:2px 5px;white-space:nowrap;color:var(--brand)}
+.actionline:has([data-clear]:not([hidden])){color:var(--brand);font-weight:600}
+.actionline:has([data-clear]:not([hidden])) [data-undo]{display:none}
+.agenda{padding-bottom:8px;border-top:1px solid var(--line);margin-top:10px}
+.agenda .heading h3{margin:0;color:inherit;font-size:14px}
+.agenda .todo{border:0}
+.days-input{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px;font-size:13px}
+.days-input input{width:85px;text-align:center;font-size:16px}
+@media(max-width:760px){
+  .appearance{margin-left:4px}
+  .appearance select{font-size:12px;padding-inline:4px}
+  .workbench{gap:5px}
+  .tools{gap:4px}
+  .palette{gap:3px}
+  #expand,#snap{padding-inline:4px;font-size:12px}
+  .weekline{gap:2px}
+  .seven .weekly{margin-right:calc(var(--axis) + 2px)}
+}
+@media(max-width:440px){
+  .calendar .heading h2{font-size:14px}
+  .workbench{grid-template-columns:minmax(0,1fr) 58px;gap:4px}
+  .tool-tabs button,.palette button{font-size:11px}
+  .actionline{font-size:11px}
+  .compare .ticks span:nth-child(even){visibility:hidden}
+  .compare .ticks{font-size:8px}
+  .lane .tile span{padding-inline:2px}
+  .weekline small{font-size:8px}
+  #expand svg{display:none}
+  .calendar .row{gap:2px}
+  .calendar #snap{font-size:11px;padding:4px 0}
+  .quick-task svg{display:none}
+}
+@media(max-width:370px){
+  .bar{gap:4px}
+  .calendar .heading{gap:2px}
+  .daystrip button{font-size:11px}
+  .calendar .row{gap:0}
+  .appearance select{max-width:77px}
+}
+.focus-grid .calendar:not(.seven){--unit:clamp(13px,calc((100svh - 316px)/24),45px)}
+.focus-grid[data-view=compare] .calendar,.focus-grid[data-view=overlay] .calendar{--unit:clamp(12px,calc((100svh - 334px)/24),45px)}
+@media(min-width:921px){
+  .focus-grid .calendar:not(.seven){--unit:clamp(15px,calc((100svh - 286px)/24),45px)}
+}
+
+/* The timer, category keys and chart swatches retain their category colors. */
+:root[data-theme=dark]{color-scheme:dark;background:#0f1515;color:#ecf3ef;--brand:#76dfbb;--muted:#acbcb6;--line:#35403e;--surface:#192220;--soft:#242f2c;--selected:#26463e}
+[data-theme=dark] :is(header,section:not(.timer,.groups),dialog,#newCategory,#picker,.datebar button,#theme,#snap,.days-input input,form input,form textarea,form select,#searchNotes,.donut>div){background:var(--surface);color:inherit}
+@media(min-width:761px){[data-theme=dark] .groups{background:var(--surface)}}
+[data-theme=dark] .mini .groups{background:var(--surface)}
+[data-theme=dark] .timer{background:var(--fill,#103f36);color:var(--ink,white)}
+[data-theme=dark] :is(#modes,#views,.pills,.tool-tabs button,.trend button,.progress){background:var(--soft)}
+[data-theme=dark] :is(#modes,#views,.pills) button{color:var(--muted)}
+[data-theme=dark] :is(#modes,#views,.pills,.tool-tabs,.recent .week) button[aria-pressed=true]{color:var(--brand);background:var(--selected)}
+[data-theme=dark] :is(.chartfoot b,.legend b,.daystrip button,.hour,.weekly:after){color:var(--muted)}
+[data-theme=dark] .daystrip [aria-current]{background:var(--soft);color:var(--brand)}
+[data-theme=dark] .daystrip [aria-pressed=true]{background:#146b57;color:white}
+[data-theme=dark] :is(.entry,.todo,.statrow,.empty,form input,form select,form textarea){border-color:var(--line)}
+[data-theme=dark] .calendar{--paper:#121919;--hair:#2c3836}
+[data-theme=dark] .lane[data-type=plan]{--paper:#161c20}
+[data-theme=dark] .lane[data-type=plan] .tile{color:white;background:color-mix(in srgb,var(--fill) 50%,#101616)}
+[data-theme=dark] :is(.lane.current,.lane:hover,.weekcol.selected){background-color:#1c3731}
+[data-theme=dark] .heatmap button:not(.met){background:color-mix(in srgb,var(--fill) 16%,var(--surface))}
+[data-theme=dark] .heatmap button.inactive{background:var(--soft)}
+[data-theme=dark] button:not(.tile,[data-cat],[data-paint],#stop,.met,.primary):hover{background-color:var(--selected)}
+[data-theme=dark] #categories button:disabled{outline-color:#6d8278}
+[data-theme=dark] #toast{background:#daeee5;color:#152b22}
+[data-theme=dark] #remove,[data-theme=dark] form p{color:#ff9f9f}

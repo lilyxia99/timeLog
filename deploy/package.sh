@@ -13,9 +13,9 @@ mkdir -p "$stage/app/server" "$stage/app/web" "$stage/app/contracts/v1" "$stage/
 # Keep original repository, build outputs, SQLite files and secrets out of the release.
 cp server/http.mjs server/main.mjs server/store.mjs server/store.test.mjs server/backup.mjs \
    server/backup.test.mjs server/smoke.mjs server/package.json server/package-lock.json "$stage/app/server/"
-cp web/app.mjs web/timeline.mjs web/stats.mjs web/views.css web/model.mjs web/sync.mjs web/icon.svg web/index.html \
+cp web/app.mjs web/gestures.mjs web/timeline.mjs web/stats.mjs web/views.css web/model.mjs web/sync.mjs web/icon.svg web/index.html \
    web/manifest.webmanifest web/style.css web/sw.js "$stage/app/web/"
-sed "s/cacheName=prefix+'v3'/cacheName=prefix+'$version'/" web/sw.js > "$stage/app/web/sw.js"
+sed "s/cacheName=prefix+'v4'/cacheName=prefix+'$version'/" web/sw.js > "$stage/app/web/sw.js"
 cp contracts/v1/README.md "$stage/app/contracts/v1/"
 cp deploy/Dockerfile deploy/Dockerfile.dockerignore "$stage/app/"
 cp deploy/compose.yaml deploy/Caddyfile.snippet deploy/README.md "$stage/deploy/"

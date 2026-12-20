@@ -2,6 +2,7 @@ import {dayStart, shiftDay, slices} from './model.mjs'
 import {calendarView, colors, duration, esc, ink, stamp, sum, taskStrip, weekDays} from './timeline.mjs'
 import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
+import {gridControls} from './gestures.mjs'
 
 const $ = selector=>document.querySelector(selector)
 const paths={
@@ -10,6 +11,7 @@ const paths={
   week:'M3 4h18v16H3zM9 4v16M15 4v16',
   list:'M4 6h1M9 6h11M4 12h1M9 12h11M4 18h1M9 18h11',
   expand:'M4 9V4h5M15 4h5v5M4 15v5h5M15 20h5v-5',
+  shrink:'M9 4v5H4M20 9h-5V4M4 15h5v5M15 20v-5h5',
   clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v6l4 2',
   stats:'M4 20V11M12 20V4M20 20V8',tasks:'M9 5H4v15h15v-6M9 11l3 3L21 4',
   stop:'M6 6h12v12H6z',note:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
@@ -22,12 +24,25 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.datase
 const dot = category=>`<i class="dot" style="background:${category.colorHex}"></i>`
 const mini=location.pathname.endsWith('/mini')
 document.body.classList.toggle('mini',mini)
+const appearance=$('#theme')
+const systemDark=matchMedia('(prefers-color-scheme: dark)')
+function setTheme(){
+  const dark=appearance.value==='dark' || appearance.value==='auto' && systemDark.matches
+  document.documentElement.dataset.theme=dark?'dark':'light'
+  $('meta[name=theme-color]').content=dark?'#101815':'#076b57'
+}
+appearance.value=localStorage.getItem('timelog.theme')??'auto'
+appearance.onchange=()=>{localStorage.setItem('timelog.theme',appearance.value);setTheme()}
+systemDark.onchange=setTheme
+setTheme()
 let state, running, client, tab='day', day=dayStart(Date.now()), latestDay=day, timeout
 const preference='timelog.mode:'+new URL('./',location.href).pathname
 const views={tasks:{overlay:'计划与变化',todo:'一个个来'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,limit:40,metric:'heatmap'}
-let taskScope='today'
+let taskScope='1'
+let customDays=5,visibleDays=31
+const controls=gridControls($('#panel'),{read:()=>state,send,move:editEntry,message})
 let mode=localStorage.getItem(preference)
 if(!['grid','list','week','compare'].includes(mode)) mode='grid'
 const category=id=>state.categories.find(c=>c.id===id)
@@ -38,6 +53,7 @@ function message(e) {
   timeout=setTimeout(()=>$('#toast').hidden=true,4500)
 }
 function render(data,status) {
+  const unchanged=state?.store===data.store && state?.version===data.version && !status.conflict && $('#conflict').hidden
   state=data
   running=data.entries.find(e=>!e.endTs)
   $('main').hidden=false
@@ -46,6 +62,8 @@ function render(data,status) {
   $('#sync').textContent=status.conflict?'同步冲突':status.queued?`待同步 ${status.queued}`:status.connected?'已同步':'等待连接'
   $('#conflict').hidden=!status.conflict
   $('#conflict span').textContent=status.conflict || ''
+  // Acknowledging a local write must not replace the grid under the next touch.
+  if(unchanged) {tick();return}
   const active=running && category(running.category)
   const timer=$('.timer')
   timer.classList.toggle('tracking',!!running)
@@ -113,6 +131,7 @@ function draw() {
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
     for(const id of expanded) panel.querySelector(`[data-expand-note="${id}"]`)?.setAttribute('aria-expanded',true)
   } else panel.innerHTML=dayView(now,weekly)
+  controls.refresh()
   if(order>=0 && !dialog.open) {
     const next=panel.querySelectorAll('button,input')[order]
     if(next && next!==focused && next.outerHTML===focused.outerHTML) {
@@ -145,7 +164,9 @@ function dayView(now,weekly) {
 function taskList(now) {
   const list=tab==='tasks' && selected.tasks==='todo'
   const all=list && taskScope==='all'
-  const todos=state.todos.filter(t=>all || (t.startTs?t.startTs<shiftDay(day,1)&&t.endTs>day:dayStart(t.date)===day))
+  const count=list && !all?(taskScope==='custom'?customDays:Number(taskScope)||1):1
+  const until=shiftDay(day,count)
+  const todos=state.todos.filter(t=>all || (t.startTs?t.startTs<until&&t.endTs>day:t.date>=day && t.date<until))
     .sort((a,b)=>a.date-b.date)
   const item=t=>{
     const date=ymd(t.date), multi=t.startTs && date!==ymd(t.endTs)
@@ -160,16 +181,25 @@ function taskList(now) {
   }
   const completed=todos.filter(t=>t.done),pending=todos.filter(t=>!t.done)
   const group=(name,rows)=>rows.length?`<h3>${name} · ${rows.length}</h3>${rows.map(item).join('')}`:''
+  const agenda=count>1?Array.from({length:Math.min(count,visibleDays)},(_,i)=>{
+    const date=shiftDay(day,i)
+    const rows=todos.filter(t=>dayStart(Math.max(day,t.date))===date)
+    const title=new Date(date).toLocaleDateString('zh-CN',{month:'short',day:'numeric',weekday:'short'})
+    return `<div class="agenda"><div class="heading"><h3>${title} · ${rows.length}</h3>
+      <button class="link" data-new-on="${date}" aria-label="${title} 添加待办">${icon('plus')}</button></div>
+      ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
+  }).join('')+(count>visibleDays?'<button class="link" data-more-days>查看更多日期</button>':''):''
   return `<section class="tasks"><div class="heading"><h2>待办事项</h2><span>${completed.length} / ${todos.length}</span></div>
-    ${list?taskStrip(state.todos,day,now)+`<div class="pills">${switches('taskscope',{today:'当日',all:'全部'},taskScope)}</div>`:''}
+    ${list?taskStrip(state.todos,day,now)+`<div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
+      ${taskScope==='custom'?`<label class="days-input">从所选日期起 <input id="daysCount" type="number" min="1" value="${customDays}"> 天</label>`:''}`:''}
     <div class="row"><button class="link" id="newTask">${icon('plus')}添加待办</button>
     ${tab==='tasks'?`<button class="link" data-schedule>${icon('plus')}时间块</button>`:''}</div>
-    ${group('未完成',pending)}${group('已完成',completed)}
-    ${tab==='tasks'&&!todos.length?'<p class="hint">添加待办后，点「安排」就能放进计划方块。</p>':''}</section>`
+    ${agenda||group('未完成',pending)+group('已完成',completed)}
+    ${tab==='tasks'&&!todos.length&&!agenda?'<p class="hint">添加待办后，点「安排」就能放进计划方块。</p>':''}</section>`
 }
-function editTask(row) {
+function editTask(row,date=day) {
   edit(row?'编辑待办':'添加待办',`<label>内容<input required name="text" maxlength="300" value="${esc(row?.text??'')}"></label>
-    <label>日期<input type="date" name="date" required value="${ymd(row?.date??day)}"></label>
+    <label>日期<input type="date" name="date" required value="${ymd(row?.date??date)}"></label>
     ${categorySelect(state.categories,row?.category,true)}`,
     f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,category:f.category,date:new Date(f.date+'T00:00').getTime()}),row?.id)
 }
@@ -199,8 +229,8 @@ function editEntry(row,slot,planned=false) {
   const notes=`<label>备注<textarea name="notes" maxlength="10000" rows="5">${esc(row?.notes??'')}</textarea></label>`
   if(!planned && row && !row.endTs) return edit('计时备注',notes,f=>({type:'note',id:row.id,notes:f.notes}))
   const now=Date.now()
-  const end=row?.endTs ?? slot?.end ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
-  const start=row?.startTs??slot?.start??end-1800000
+  const end=slot?.end ?? row?.endTs ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
+  const start=slot?.start??row?.startTs??end-1800000
   const fields=`<label>分类<select name="category">${state.categories.map(c=>`<option value="${c.id}" ${row?.category===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label>开始<input required type="datetime-local" name="start" step="1" value="${stamp(start,true)}"></label>
     <label>结束<input required type="datetime-local" name="end" step="1" value="${stamp(end,true)}"></label>`+(planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>`:notes)
@@ -251,6 +281,7 @@ function focusGrid() {
   $('#expand')?.focus({preventScroll:true})
 }
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && controls.selected() && !dialog.open) return controls.cancel()
   if(e.key==='Escape' && !dialog.open && document.body.classList.contains('focus-grid')) focusGrid()
 })
 function fillSlot(lane,x) {
@@ -268,6 +299,7 @@ function fillSlot(lane,x) {
   editEntry(null,{start,end},planned)
 }
 $('#panel').onclick=e=>{
+  if(controls.click(e)) return
   const b=e.target.closest('button')
   if(!b) {
     const lane=e.target.closest('[data-slot]')
@@ -275,6 +307,7 @@ $('#panel').onclick=e=>{
     return
   }
   if(b.id==='expand') return focusGrid()
+  if(b.dataset.shift) {day=shiftDay(day,Number(b.dataset.shift));draw();return}
   if(b.dataset.pick) {
     day=Number(b.dataset.pick)
     if(tab==='day' && mode==='week') setMode('grid')
@@ -286,7 +319,9 @@ $('#panel').onclick=e=>{
   if(b.id==='newTask' || b.hasAttribute('data-quick-task')) return editTask()
   const d=b.dataset
   if(d.memo) return editTask(state.todos.find(t=>t.id===d.memo))
-  if(d.taskscope){taskScope=d.taskscope;draw();return}
+  if(d.taskscope){taskScope=d.taskscope;visibleDays=31;draw();return}
+  if(d.newOn) return editTask(null,Number(d.newOn))
+  if('moreDays' in d){visibleDays+=31;draw();return}
   if(d.scope){options.scope=d.scope;options.hidden.clear();draw();return}
   if(d.order){options.order[options.scope]=d.order;draw();return}
   if(d.hide){
@@ -340,6 +375,14 @@ $('#panel').oninput=e=>{
   $('#noteFeed').innerHTML=noteFeed(state,day,options)
 }
 $('#panel').onchange=e=>{
+  if(e.target.id==='daysCount'){
+    const count=e.target.valueAsNumber
+    if(Number.isSafeInteger(count) && count>0 && Number.isFinite(shiftDay(day,count))) customDays=count
+    else message(new Error('请输入有效的正整数天数'))
+    visibleDays=31
+    draw()
+    return
+  }
   if(e.target.dataset.todo) send({type:'check',id:e.target.dataset.todo,done:e.target.checked})
 }
 $('#today').onclick=()=>{day=dayStart(Date.now());draw()}
@@ -365,7 +408,7 @@ try {
   client=await connect(render,()=>{$('main').hidden=true;dialog.close();$('#login').showModal()},message)
   setInterval(()=>{if(state)tick()},1000)
   setInterval(()=>{
-    if(!state || document.hidden || mini || dialog.open) return
+    if(!state || document.hidden || mini || dialog.open || controls.busy() || document.activeElement?.id==='daysCount') return
     if($('.needle') || (running && ($('[data-since]') || (tab==='stats' && selected.stats!=='waterfall')))) draw()
   },30000)
   if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(message)

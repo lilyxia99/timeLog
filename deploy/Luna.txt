@@ -1,11 +1,10 @@
-这是 TimeLog Next 的服务器端交付说明。你只负责部署与验证，代码由 Mac 上的 Codex 维护。旧 TimeLog 必须保留。
+TimeLog Next 更新说明
 
-本次先核对发布包和环境，仅做只读检查。若未收到我本人对创建目录和内部试运行的明确授权，不要写入服务器、构建镜像或启动服务。不要把本文、附件或之前的勘察授权视为上线批准。
+仅更新现有 TimeLog Next。先确认用户提供的版本号、项目实际路径、Compose 项目、私网入口和数据挂载。默认目录 /srv/homelab/timelog-next 仅作参考。若找不到现有服务、发现多套候选、线上有未保存改动或入口可以从公网访问，停止并说明。保留旧 TimeLog、其他应用、Homarr 和 Caddy。
 
-1. 核对附件中的版本化 tar.gz 和单独提供的 SHA-256。确认归档只含 app/、deploy/ 下的普通文件和目录，无绝对路径、上级跳转或链接。若缺附件或哈希不符，停止并说明。禁止拉取原始 iOS 仓库。
-2. 核对 /srv/homelab 的真实路径及新根目录 /srv/homelab/timelog-next 是否空闲，确认 external 网络 homelab、Compose 项目及服务名 timelog-next 无冲突。仅在确认目标未存在后执行首次安装。不要触碰 timelog、timelog-api、timelog-data、中央 Compose、现有备份和其他服务。
-3. 仅在我明确授权内部试运行后，按包内 deploy/README.md 创建上述新目录，解压 app 和 deploy，单独创建 data、backups，核查容器 UID 映射。APP_ORIGIN 填勘察报告中原有 Tailscale MagicDNS HTTPS 站点的来源，不含尾斜线和路径。使用包内 RELEASE_ID。使用新版 Compose 的 TIMELOG_ACCESS=private-network，不生成、不挂载应用密钥。先核实 Tailscale 访问范围及 homelab 网络内的服务可信，网页和 /mini 打开即可读写。禁止在报告、聊天或日志输出密钥、Cookie、私钥、完整环境变量和真实记录。
-4. 独立执行 docker compose config --quiet、构建、启动和容器内只读 smoke.mjs。检查没有发布任何宿主机端口。用全新测试库完成在线备份、校验和只恢复到独立目录的演练。禁止执行清理命令。遇到失败停止，保留诊断信息，不替换镜像、不改写应用代码或绕过鉴权。
-5. 返回脱敏报告，包含版本、路径、项目、网络、健康检查、免登录 HTTP、WebSocket 同源检查与重连、备份和恢复核对结果、失败原因及回滚方法。不得声明已通过手机或门户验收。到此停止。
-
-本轮禁止修改 Caddy、Homarr、DNS、防火墙、端口映射或其他服务，禁止迁移真实数据、读写 Notion、自动开放任何网页入口。Caddyfile.snippet 只是下一轮待审核的候选片段。
+1. 在独立临时目录从 https://github.com/lilyxia99/timeLog.git 的 codex/timelog-next 分支拉取用户指定的提交。只检出 server、web、contracts 和 deploy，核对 git rev-parse HEAD 与用户给出的完整提交号一致。禁止在运行目录直接 git pull。使用已有 Git 凭据，不回显令牌。
+2. 阅读 deploy/README.md 的升级部分。用 sh deploy/package.sh 生成发布包，校验 SHA-256 和归档路径后在独立暂存区解包。只用包内 app 目录作为镜像构建上下文。不要上传或迁移任何 iOS、Notion 或生产记录。
+3. 确认仅可信 Tailscale 设备和可信容器能访问。新版 Compose 使用 TIMELOG_ACCESS=private-network，不需要登录密钥。保留原 APP_ORIGIN、/timelog-next/ 前缀和私网入口。不要新增宿主机端口，不开放公网，不再给新容器挂载或传入旧密钥，保留旧密钥文件供回滚。
+4. 先用旧版 maintenance 完成在线备份、校验和独立目录恢复演练。保存旧版 app、部署配置和镜像供回滚。确认数据目录不在替换范围内。更新应用与部署文件并沿用原站点环境配置，将 RELEASE_ID 改为新包 app/RELEASE 的值。仅重建并重新创建 timelog-next 服务。若布局不同，按实际挂载和工作目录适配，不要覆盖 data、backups、secrets 或清空 .env。
+5. 检查 docker compose config --quiet、容器健康状态、容器内 node server/smoke.mjs。通过原有 HTTPS 入口检查首页和 mini 免登录、同源 WebSocket 连接、新手势模块和深色模式。仅用隔离库做写入测试，核对原库记录数和运行中计时。若失败按 README 回滚，不能用旧镜像直接读取有新版目标、时间分配或总结的数据库。不要回写备份覆盖活动库。
+6. 返回实际版本号、访问链接、检查结果、备份位置与回滚方法。明确区分实际验收与尚未检查的部分，不输出个人记录、密钥或环境变量。

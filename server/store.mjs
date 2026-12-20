@@ -51,6 +51,11 @@ export function openStore(path) {
   })
   const latest = db.prepare('SELECT COALESCE(MAX(version),0) AS version FROM operations')
   let state = {store:meta.get().id, version:latest.get().version, ...Object.fromEntries(collections.map(key=>[key,[]]))}
+  const last=db.prepare('SELECT patch FROM operations WHERE version=?').get(state.version)
+  if(last) {
+    const {undo}=JSON.parse(last.patch)
+    if(undo) state.undo=undo
+  }
   for (const row of db.prepare('SELECT kind,value FROM records ORDER BY rowid').all()) {
     state[row.kind].push(JSON.parse(row.value))
   }
@@ -77,7 +82,7 @@ export function openStore(path) {
           return {version:seen.version, repeated:true, patch:JSON.parse(seen.patch)}
         }
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
-        if (!['plan','replan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
+        if (!['plan','replan','paintPlan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
         const patch = {...changes(state,op), version:state.version+1}
         for (const kind of collections) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))

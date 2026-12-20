@@ -64,7 +64,7 @@ function header(days,selected,now,todos) {
 }
 function tag(row,cat,planned,day) {
   const end=row.to===shiftDay(day,1)?'24:00':stamp(row.to)
-  const name=(planned?(row.done?'✓ ':'')+row.text+' · ':'')+cat.name
+  const name=(planned && row.done?'✓ ':'')+(planned && row.text!==cat.name?row.text+' · ':'')+cat.name
   const details=`${name}  ${stamp(row.from)}–${end}  ${duration(row.to-row.from)}`
   const label=details+(row.notes?'  '+row.notes:'')
   return {
@@ -78,7 +78,7 @@ function track(data,cats,now,planned=false) {
     const c=cats.get(row.category)
     const label=tag(row,c,planned,data.date)
     for(const {key,a,b} of fragments(row,data.slots)) {
-      byHour.get(key).push(`<button class="tile" ${label.attrs}
+      byHour.get(key).push(`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};left:${100*a}%;width:${100*(b-a)}%">
         <span>${label.name}${row.notes?' · '+esc(row.notes):''}</span></button>`)
     }
@@ -123,8 +123,21 @@ function weekly(days,cats,day,now) {
   }).join('')
   return `<div class="weekly" style="--count:${keys.length}"><div class="hours">${axis}</div>${columns}</div>`
 }
+function strip(days,day,now,todos) {
+  return `<div class="weekline"><button data-shift="-7" aria-label="上周" title="上周">‹</button>
+    <div class="daystrip">${header(days,day,now,todos)}</div>
+    <button data-shift="7" aria-label="下周" title="下周">›</button></div>`
+}
 export function taskStrip(todos,day,now) {
-  return `<div class="daystrip">${header(weekDays(day).map(date=>({date,rows:[]})),day,now,todos)}</div>`
+  return strip(weekDays(day).map(date=>({date,rows:[]})),day,now,todos)
+}
+function tools(categories,compare,icon) {
+  const modes=compare?{record:'记录',edit:'修改',done:'完成'}:{record:'记录',edit:'修改'}
+  return `<div class="tools">
+    <div class="palette">${categories.map(c=>`<button data-paint="${c.id}" style="${colors(c)}" title="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>
+    <div class="tool-tabs" role="group" aria-label="方块交互模式">${Object.entries(modes).map(([id,name])=>
+      `<button data-tool="${id}">${icon({record:'grid',edit:'note',done:'check'}[id])}${name}</button>`).join('')}</div>
+  </div>`
 }
 export function calendarView(state,day,now,mode,icon,tasks=false) {
   const week=mode==='week', compare=mode==='compare'
@@ -136,16 +149,18 @@ export function calendarView(state,day,now,mode,icon,tasks=false) {
   const rows=week?days.flatMap(d=>d.rows):selected.rows
   const total=sum(rows)
   const live=rows.some(e=>!e.endTs) && (week?days:[selected]).some(d=>d.date===dayStart(now))
-  const html=`<section class="calendar ${week?'seven':''}">
+  const focus=document.body.classList.contains('focus-grid')
+  const html=`<section class="calendar ${week?'seven':''}" data-day="${day}">
     <div class="heading"><h2>${week?'不周山':compare?'计划与变化':day===dayStart(now)?'今日方块':'每日方块'}</h2>
     <div class="row">
       ${tasks?`<button class="link quick-task" data-quick-task>${icon('plus')}待办</button>`:''}
-      ${compare?`<button class="link" data-schedule>${icon('plus')}计划</button>`:''}
-      <button class="link" data-add>${icon('plus')}补录</button>
-      <button id="expand" aria-label="切换全屏预览" aria-pressed="${document.body.classList.contains('focus-grid')}">${icon(document.body.classList.contains('focus-grid')?'close':'expand')}</button>
+      ${week?'':`<select id="snap" aria-label="拖选精度">${[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟</option>`).join('')}</select>`}
+      <button id="expand" aria-pressed="${focus}">${icon(focus?'shrink':'expand')}${focus?'退出全屏':'全屏'}</button>
     </div></div>
-    <div class="daystrip">${header(days,day,now,tasks?state.todos:null)}</div>
-    ${grid}
+    ${strip(days,day,now,tasks?state.todos:null)}
+    ${week?grid:`<div class="actionline"><span id="selection" aria-live="polite"></span><button data-clear hidden>取消</button>
+      ${state.undo?'<button data-undo>撤销上次记录</button>':''}</div>
+      <div class="workbench">${grid}${tools(state.categories,compare,icon)}</div>`}
     <div class="chartfoot"><span>${week?'全周':'当日'}已记录 <b ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</b></span>
       <span>${compare?'计划 '+duration(sum(plans)):week?'点日期查看当天':'每行 1 小时'}</span></div>
   </section>`
