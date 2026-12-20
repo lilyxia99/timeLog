@@ -254,7 +254,8 @@ function tick() {
   if(remaining) remaining.textContent=duration(Number(remaining.dataset.until)-now)
 }
 function draw() {
-  if(!state) return
+  // Keep the live textarea, caret and IME composition intact during sync.
+  if(!state || inlineNote) return
   if(controls.busy()){
     // Preserve the captured pointer across WebSocket updates.
     if(!draw.deferred){
@@ -756,7 +757,7 @@ $('#panel').onclick=e=>{
   if(d.note) return editNote(d.note)
   if(d.expandNote) return b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')!=='true')
   if(b.hasAttribute('data-add')) editEntry()
-  if(b.dataset.entry && e.target.closest('[data-quick-note]')) return editNote(b.dataset.entry)
+  if(b.dataset.entry && e.target.closest('[data-quick-note]')) return writeInline(b)
   if(b.dataset.entry) editEntry(state.entries.find(r=>r.id===b.dataset.entry))
   if(b.dataset.remove && confirm('确定删除待办？')) send({type:'delete',id:b.dataset.remove})
   if(b.dataset.date) { day=Number(b.dataset.date);draw() }
@@ -766,6 +767,96 @@ function editSummary(kind,row) {
   date.setHours(kind==='morning'?8:22)
   edit(summaryNames[kind],`<label>${ymd(row?.date??day)}<textarea required name="notes" maxlength="10000" rows="6">${esc(row?.notes??'')}</textarea></label>`,
     f=>({type:'summary',id:row?.id??crypto.randomUUID(),kind,date:row?.date??date.getTime(),notes:f.notes}),row?.id)
+}
+let inlineNote
+function writeInline(entry){
+  const id=entry.dataset.entry
+  const original=state.entries.find(r=>r.id===id)
+  if(!original || inlineNote) return
+  const card=document.createElement('div')
+  card.className='entry writing'
+  card.dataset.entry=id
+  card.style.cssText=entry.style.cssText
+  card.replaceChildren(...entry.children)
+  const editor=document.createElement('div')
+  editor.className='inline-note'
+  editor.innerHTML=`<textarea name="notes" rows="5" maxlength="10000" aria-label="流水账备注" placeholder="添加备注"></textarea>
+    <div class="note-actions"><button hidden type="button" class="note-discard">放弃修改</button><button type="button" class="note-grip" aria-label="拖动调整输入框高度" title="拖动调整高度">═</button>
+    <button type="button" class="note-save">保存</button></div>`
+  card.querySelector('[data-quick-note]').replaceWith(editor)
+  entry.replaceWith(card)
+  const input=editor.querySelector('textarea'), grip=editor.querySelector('.note-grip')
+  const events=new AbortController(),{signal}=events
+  const viewport=window.visualViewport
+  const room=()=>viewport?.height??innerHeight
+  function position(){
+    if(signal.aborted || document.activeElement!==input) return
+    const top=(viewport?.offsetTop??0)+$('header').getBoundingClientRect().height+18
+    window.scrollBy({top:card.getBoundingClientRect().top-top,behavior:'instant'})
+  }
+  function size(height){
+    input.style.height=Math.max(80,Math.min(height,room()*0.65))+'px'
+  }
+  grip.onpointerdown=e=>{
+    e.preventDefault()
+    grip.setPointerCapture(e.pointerId)
+    const start=e.clientY,initial=input.offsetHeight
+    grip.onpointermove=m=>{if(grip.hasPointerCapture(m.pointerId)) size(initial+m.clientY-start)}
+  }
+  grip.onkeydown=e=>{
+    if(['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault()
+      size(input.offsetHeight+(e.key==='ArrowUp'?-24:24))
+    }
+  }
+  let saving=false
+  async function save(){
+    if(saving) return
+    saving=true
+    input.readOnly=true
+    try{
+      if(input.value!==original.notes){
+        const current=state.entries.find(r=>r.id===id)
+        if(!current || current.notes!==original.notes) throw Error('这条备注已在其他设备修改，请复制文字后放弃修改，再重新编辑。')
+        await client.send({type:'note',id,notes:input.value},state.version)
+      }
+      close()
+    }catch(err){
+      saving=false
+      input.readOnly=false
+      editor.querySelector('.note-discard').hidden=false
+      message(err)
+      input.focus()
+    }
+  }
+  function close(){
+    events.abort()
+    inlineNote=null
+    draw()
+  }
+  inlineNote=editor
+  document.addEventListener('click',e=>{
+    if(editor.contains(e.target)) return
+    // The first tap outside finishes writing without opening the entry details.
+    if(!e.target.closest('nav button')){
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    save()
+  },{capture:true,signal})
+  editor.querySelector('.note-save').onclick=save
+  editor.querySelector('.note-discard').onclick=close
+  input.onkeydown=e=>{
+    if(e.isComposing || saving) return
+    if(e.key==='Escape'){e.preventDefault();close()}
+    if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){e.preventDefault();save()}
+  }
+  viewport?.addEventListener('resize',position,{signal})
+  input.value=original.notes
+  input.focus({preventScroll:true})
+  input.setSelectionRange(input.value.length,input.value.length)
+  input.scrollTop=input.scrollHeight
+  requestAnimationFrame(position)
 }
 function editNote(id) {
   const summary=state.summaries?.find(s=>s.id===id)

@@ -537,3 +537,18 @@ nav button{touch-action:manipulation}
 .daily[data-tool=edit] .tile.grip-left:before{left:2px}
 .daily[data-tool=edit] .tile.grip-right:after{right:2px}
 .daily[data-tool=edit] .tile.grip-left{padding-left:7px}
+
+.history:has(.writing){margin-bottom:65dvh}
+.entry.writing{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;font-weight:500}
+.entry.writing .block{display:contents}
+.entry.writing .length{grid-column:3;grid-row:1}
+.entry.writing svg{display:none}
+.inline-note{grid-column:1/-1;min-width:0}
+.inline-note textarea{display:block;height:clamp(100px,20dvh,200px);min-height:80px;max-height:65dvh;
+  font:400 16px/1.5 system-ui;resize:vertical;overflow-y:auto;overscroll-behavior:contain;
+  color:#172e29;background:#fffffff2;border:1px solid #0003;outline-offset:1px}
+.inline-note textarea:focus{outline:2px solid var(--ink)}
+[data-theme=dark] .inline-note textarea{background:#13201fee;color:#f6faf9}
+.note-actions{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:6px}
+.note-actions .note-grip{grid-column:2;touch-action:none;cursor:ns-resize;width:72px;font-size:24px;padding:0;line-height:1;opacity:.8}
+.note-actions .note-save{justify-self:end;background:var(--ink);color:var(--fill);font-weight:700;padding:6px 18px}
