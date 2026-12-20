@@ -79,8 +79,9 @@ function track(data,cats,now,planned=false) {
   for (const row of data.rows) {
     const c=cats.get(row.category)
     const label=tag(row,c,planned,data.date)
-    for(const {key,a,b} of fragments(row,data.slots)) {
-      byHour.get(key).push(`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
+    const parts=fragments(row,data.slots)
+    for(const [index,{key,a,b}] of parts.entries()) {
+      byHour.get(key).push(`<button class="tile${!index && row.from===row.startTs?' grip-left':''}${index===parts.length-1 && row.to===row.endTs?' grip-right':''}${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};left:${100*a}%;width:${100*(b-a)}%">
         <span>${label.name}${row.notes?' · '+esc(row.notes):''}</span></button>`)
     }

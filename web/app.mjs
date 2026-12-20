@@ -1,4 +1,4 @@
-import {dayStart, shiftDay, slices} from './model.mjs'
+import {dayStart, shiftDay, slices, neighbors} from './model.mjs'
 import {calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
 import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
@@ -177,6 +177,20 @@ function message(e) {
   clearTimeout(timeout)
   timeout=setTimeout(()=>$('#toast').hidden=true,4500)
 }
+let shellStatus='正在准备离线页面…',lastSync
+function offlineStatus(){
+  const box=$('#offlineAccess')
+  const status=box.disabled?'正在保存…':!box.checked?'离线访问已关闭':shellStatus
+  $('#offlineState').textContent=status+(lastSync?' · 上次同步 '+new Date(lastSync).toLocaleString('zh-CN'):'')
+}
+$('#offlineAccess').onchange=async e=>{
+  const box=e.target
+  box.disabled=true
+  offlineStatus()
+  try {await client.setOfflineAccess(box.checked)}
+  catch(err){box.checked=!box.checked;message(err)}
+  finally {box.disabled=false;offlineStatus()}
+}
 function render(data,status) {
   const unchanged=state?.store===data.store && state?.version===data.version && !status.conflict && $('#conflict').hidden
   const storeChanged=data.store!==state?.store
@@ -199,8 +213,12 @@ function render(data,status) {
   running=data.entries.find(e=>!e.endTs)
   $('main').hidden=false
   $('#logout').hidden=!status.private
+  if(!$('#offlineAccess').disabled) $('#offlineAccess').checked=status.offlineAccess
+  lastSync=status.lastSync
+  offlineStatus()
   $('#sync').className=status.connected && !status.queued && !status.conflict?'live':''
-  $('#sync').textContent=status.conflict?'同步冲突':status.queued?`待同步 ${status.queued}`:status.connected?'已同步':'等待连接'
+  $('#sync').textContent=status.conflict?'同步冲突':status.queued?`待同步 ${status.queued}`:status.connected?'已同步':'离线 · 本机记录'
+  $('#sync').title=$('#sync').textContent
   $('#syncState').textContent=tab==='settings'?$('#sync').textContent:''
   $('#conflict').hidden=!status.conflict
   $('#conflict span').textContent=status.conflict || ''
@@ -355,12 +373,12 @@ function dayView(now) {
   const calendar=isHome?homeCalendarView(now):''
   const content=summary+calendar+charts+tasks
   if(!show('history')) return content
-  const history=`<section class="history"><div class="heading"><h2>流水账</h2><button class="link" data-add>${icon('plus')}补录</button></div>
+  const history=`<section class="history"><div class="heading"><h2>流水账</h2>${state.undo&&!calendar?'<button class="link" data-undo>撤销上次操作</button>':''}<button class="link" data-add>${icon('plus')}补录</button></div>
     ${rows.map(e=>{
       const c=category(e.category)
       const active=!e.endTs && live
       return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
-        <span class="block"><b>${esc(c.name)}</b><small>${esc(e.notes||'添加备注')}</small></span>
+        <span class="block"><b>${esc(c.name)}</b><small data-quick-note>${esc(e.notes||'添加备注')}</small></span>
         <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}</section>`
   return content+history
@@ -450,6 +468,18 @@ function editTask(row,date=day) {
 }
 
 const dialog=$('#dialog')
+for(const modal of document.querySelectorAll('dialog:not(#login)')){
+  function outside(e){
+    const rect=modal.getBoundingClientRect()
+    return e.target===modal && (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom)
+  }
+  let startedOutside=false
+  modal.addEventListener('pointerdown',e=>{startedOutside=outside(e)})
+  modal.addEventListener('click',e=>{
+    if(startedOutside && outside(e)) modal.close()
+    startedOutside=false
+  })
+}
 dialog.addEventListener('click',e=>{
   const picker=dialog.querySelector('.category-picker[open]')
   if(!picker) return
@@ -497,6 +527,47 @@ function edit(title,html,handler,remove) {
     note.focus()
     note.setSelectionRange(note.value.length,note.value.length)
   }
+  return commit
+}
+function mergeActions(row,planned,commitMerge){
+  const rows=planned?state.todos:state.entries
+  const bar=document.createElement('div')
+  bar.className='merge-actions'
+  const original=new URLSearchParams(new FormData($('#form'))).toString()
+  neighbors(rows,row.id).forEach((other,i)=>{
+    if(!other?.endTs) return
+    const direction=i?'下一条':'上一条'
+    const button=document.createElement('button')
+    button.type='button'
+    button.className='link'
+    button.textContent='合并'+direction
+    button.onclick=()=>{
+      if(new URLSearchParams(new FormData($('#form'))).toString()!==original){
+        $('#formError').textContent='请先保存修改，再合并。'
+        return
+      }
+      const modal=$('#mergeDialog')
+      const start=Math.min(row.startTs,other.startTs),end=Math.max(row.endTs,other.endTs)
+      const gap=end-start-(row.endTs-row.startTs)-(other.endTs-other.startTs)
+      const format=t=>stamp(t,true).replace('T',' ')
+      $('#mergeRange').textContent=format(start)+' 至 '+format(end)+(gap>0?'，包含空档 '+duration(gap):'')
+      $('#mergeHint').textContent=(planned?'保留主计划的名称、分类和完成状态':'保留主记录的分类')+'，合并两条备注。'+(planned?'':'已同步的 Notion 页面不会自动删除。')
+      const choices=[row,other].map((main,index)=>{
+        const choice=document.createElement('button')
+        choice.textContent='以'+(index?direction:'本条')+'为主 · '+(planned?main.text:category(main.category).name)+' '+stamp(main.startTs)+'–'+stamp(main.endTs)
+        choice.style.cssText=colors(category(main.category))
+        choice.onclick=()=>{
+          modal.close()
+          commitMerge({type:planned?'mergePlan':'merge',id:main.id,other:index?row.id:other.id})
+        }
+        return choice
+      })
+      $('#mergeChoices').replaceChildren(...choices)
+      modal.showModal()
+    }
+    bar.append(button)
+  })
+  if(bar.childElementCount) $('#fields').append(bar)
 }
 function editEntry(row,slot,planned=false) {
   const notes=`<label>备注<textarea name="notes" maxlength="10000" rows="5">${esc(row?.notes??'')}</textarea></label>`
@@ -515,9 +586,10 @@ function editEntry(row,slot,planned=false) {
     ${noteField(row)}`
   const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
   const title=planned?(row?(row.startTs?'编辑计划':'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
-  edit(title,fields,f=>({type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
+  const commitMerge=edit(title,fields,f=>({type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
     startTs:parse(f.startDate+'T'+f.start,row?.startTs),endTs:parse(f.endDate+'T'+f.end,row?.endTs),category:f.category,
     notes:f.notes,...(planned?{text:f.text}:{})}),row?.startTs?row.id:null)
+  if(row?.endTs) mergeActions(row,planned,commitMerge)
   if(!planned && row?.endTs){
     const pages=document.createElement('div')
     $('#fields').append(pages)
@@ -684,6 +756,7 @@ $('#panel').onclick=e=>{
   if(d.note) return editNote(d.note)
   if(d.expandNote) return b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')!=='true')
   if(b.hasAttribute('data-add')) editEntry()
+  if(b.dataset.entry && e.target.closest('[data-quick-note]')) return editNote(b.dataset.entry)
   if(b.dataset.entry) editEntry(state.entries.find(r=>r.id===b.dataset.entry))
   if(b.dataset.remove && confirm('确定删除待办？')) send({type:'delete',id:b.dataset.remove})
   if(b.dataset.date) { day=Number(b.dataset.date);draw() }
@@ -698,7 +771,7 @@ function editNote(id) {
   const summary=state.summaries?.find(s=>s.id===id)
   if(summary) return editSummary(summary.kind,summary)
   const row=state.entries.find(e=>e.id===id)
-  edit('编辑备注',`<label>备注<textarea name="notes" maxlength="10000" rows="6">${esc(row.notes)}</textarea></label>`,
+  edit('编辑备注',`<label>备注<textarea name="notes" maxlength="10000" rows="9">${esc(row.notes)}</textarea></label>`,
     f=>({type:'note',id,notes:f.notes}))
 }
 $('#panel').ondblclick=e=>{
@@ -766,5 +839,9 @@ try {
     if(!state || document.hidden || mini || $('dialog[open]') || controls.busy() || document.activeElement?.id==='daysCount') return
     if($('.needle') || (running && ($('[data-since]') || (tab==='stats' && selected.stats!=='waterfall')))) draw()
   },30000)
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(message)
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(()=>navigator.serviceWorker.ready)
+      .then(()=>{shellStatus='离线页面已就绪';offlineStatus()})
+      .catch(()=>{shellStatus='离线页面准备失败，请联网刷新';offlineStatus()})
+  }else {shellStatus='无法缓存页面，请使用 HTTPS 打开';offlineStatus()}
 } catch(e) {message(e)}

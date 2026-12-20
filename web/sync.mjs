@@ -46,11 +46,12 @@ export async function connect(render, login, error) {
     }
     return view
   }
+  const offlineAccess=data=>data.offlineAccess??!data.private
   function display(data,online) {
-    if (!active || (data.private && !verified)) return
+    if (!active || (!verified && !offlineAccess(data))) return
     if (data.base) render(preview(data),{
       connected:online && socket?.readyState===1, queued:data.queue.length,
-      conflict:data.conflict, private:data.private
+      conflict:data.conflict, private:data.private,offlineAccess:offlineAccess(data),lastSync:data.lastSync
     })
   }
   const update = () => locked(data => display(data,navigator.onLine)).catch(error)
@@ -115,6 +116,7 @@ export async function connect(render, login, error) {
           if (data.base && data.deviceId !== current.deviceId) return
           data.base=current.base
           data.private=current.private
+          data.lastSync=Date.now()
           await access(data)
           display(data,true)
           channel.postMessage('update')
@@ -122,10 +124,18 @@ export async function connect(render, login, error) {
         })
       })
     } catch(e) {
-      if (e.status===401) {active=false; socket?.close();login();return}
+      if (e.status===401) {
+        active=false
+        socket?.close()
+        await locked(async data=>{
+          if(data.base){data.offlineAccess=false;await access(data)}
+        })
+        login()
+        return
+      }
       await locked(data => {
         display(data,false)
-        if (!data.base || (data.private && !verified)) error(new Error('暂时无法连接，正在重试'))
+        if (!data.base || (!offlineAccess(data) && !verified)) error(new Error(data.base?'离线访问未开启，请联网后在设置中开启':'首次使用需要联网，正在重试'))
       }).catch(error)
       schedule()
     }
@@ -134,9 +144,20 @@ export async function connect(render, login, error) {
   addEventListener('online',sync)
   addEventListener('offline',()=>{socket?.close();update()})
   document.addEventListener('visibilitychange',()=>document.hidden ? socket?.close() : sync())
+  // Render the last snapshot and pending commands before waiting for the server.
+  await locked(data=>display(data,false))
   sync()
   return {
     sync,
+    async setOfflineAccess(enabled){
+      await locked(async data=>{
+        if(!data.base || !active) throw Error('请先连接服务器')
+        data.offlineAccess=enabled
+        await access(data)
+        display(data,navigator.onLine)
+        channel.postMessage('update')
+      })
+    },
     async send(fields,version) {
       await locked(async data=>{
         if (data.conflict) throw Error('请先处理同步冲突')

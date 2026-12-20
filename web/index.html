@@ -74,7 +74,9 @@
 <section>
 <div class="heading"><h2>数据同步</h2><button class="link" id="resync">立即同步</button></div>
 <div id="syncState" role="status"></div>
-<p class="hint">时间记录、待办和分类会自动同步到服务器。离线时的修改会在重新连接后同步。</p>
+<label>断网时打开本机记录<input type="checkbox" id="offlineAccess"></label>
+<p class="hint" id="offlineState">正在准备离线页面…</p>
+<p class="hint">开启后，在此浏览器可离线查看上次同步的记录并继续计时，联网后自动补传。仅在自己的设备上开启，清除网站数据会丢失未上传的操作。</p>
 </section>
 <section id="notion">
 <div class="heading"><h2>Notion 时间记录</h2><button class="link" id="notionRefresh">刷新状态</button></div>
@@ -162,6 +164,12 @@
 <div id="fields"></div><p role="alert" id="formError"></p>
 <div class="row"><button type="button" id="remove">删除</button><button class="primary" id="save">保存</button></div>
 </form></dialog>
+<dialog id="mergeDialog" aria-labelledby="mergeTitle">
+<h2 id="mergeTitle">合并后以哪条为主？</h2>
+<p id="mergeRange"></p><p class="hint" id="mergeHint"></p>
+<div id="mergeChoices"></div>
+<form method="dialog"><button class="link">取消</button></form>
+</dialog>
 <dialog id="login"><form id="auth"><h2>登录 TimeLog</h2><label>访问密钥<input type="password" name="token" autocomplete="current-password" required></label><p role="alert"></p><button class="primary">登录</button></form></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

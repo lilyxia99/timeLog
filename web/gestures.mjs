@@ -189,9 +189,10 @@ export function gridControls(panel,{read,send,message}) {
       if(!d.row.endTs) d.blocked='请先停止计时'
       else if(d.row.startTs<date || d.row.endTs>until) d.blocked='跨日请点按编辑'
       const bounds=tile.getBoundingClientRect()
-      if(bounds.width>34 && d.row.endTs-d.row.startTs>=60000){
-        if(e.clientX-bounds.left<10 && d.row.startTs>=Number(lane.dataset.slot)) d.edge='start'
-        if(bounds.right-e.clientX<10 && d.row.endTs<=Number(lane.dataset.slot)+hour) d.edge='end'
+      if(bounds.width>=18 && d.row.endTs-d.row.startTs>=60000){
+        const grip=Math.min(e.pointerType==='touch'?26:18,bounds.width*0.28)
+        if(e.clientX-bounds.left<grip && d.row.startTs>=Number(lane.dataset.slot)) d.edge='start'
+        if(bounds.right-e.clientX<grip && d.row.endTs<=Number(lane.dataset.slot)+hour) d.edge='end'
       }
     }
     drag=d

@@ -17,6 +17,11 @@ function text(s, max = 10000) {
   requireValue(typeof s === 'string' && s.length <= max, '内容过长或格式有误')
   return s
 }
+export function neighbors(rows,id){
+  const sorted=rows.filter(r=>r.startTs).sort((a,b)=>a.startTs-b.startTs || (a.endTs??Infinity)-(b.endTs??Infinity) || a.id.localeCompare(b.id))
+  const i=sorted.findIndex(r=>r.id===id)
+  return i<0?[]:[sorted[i-1],sorted[i+1]]
+}
 export function changes(state, op) {
   requireValue(op && uuid(op.operationId) && uuid(op.deviceId) && Number.isSafeInteger(op.version))
   if (op.version !== state.version) throw new Conflict('其他设备已修改记录')
@@ -51,6 +56,18 @@ export function changes(state, op) {
     case 'note':
       requireValue(target, '记录不存在')
       return {entries:[{...target, notes:text(op.notes)}]}
+    case 'merge':
+    case 'mergePlan': {
+      const key=op.type==='merge'?'entries':'todos'
+      const main=state[key].find(r=>r.id===op.id)
+      const other=neighbors(state[key],op.id).find(r=>r && r.id===op.other)
+      requireValue(main?.endTs && other?.endTs,'只能合并相邻的已结束记录或已排期计划')
+      const startTs=Math.min(main.startTs,other.startTs),endTs=Math.max(main.endTs,other.endTs)
+      const notes=text([main.notes,other.notes].filter(Boolean).join('\n'))
+      const merged={...main,startTs,endTs,notes}
+      if(key==='todos') merged.date=startTs
+      return {[key]:[merged],deleted:[other.id],undo:{[key]:[main,other],operationId:op.operationId}}
+    }
     case 'move':
     case 'movePlan':
     case 'paint':

@@ -524,3 +524,16 @@ nav button{touch-action:manipulation}
 .time-pair input[type=date]{border-radius:8px 8px 0 0}
 .time-pair input[type=time]{border-top:0;border-radius:0 0 8px 8px}
 .todo .task-note{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.merge-actions,#mergeChoices{display:flex;gap:8px;margin:12px 0}
+.merge-actions button{background:var(--soft);flex:1;min-height:36px}
+#mergeChoices{flex-direction:column}
+#mergeChoices button{background:var(--fill);color:var(--ink);padding:12px;overflow-wrap:anywhere}
+.entry [data-quick-note]{min-height:22px;line-height:22px}
+#fields textarea[rows="9"]{height:clamp(140px,33dvh,300px)}
+.daily[data-tool=edit] .tile.grip-left:before,.daily[data-tool=edit] .tile.grip-right:after{
+  content:'';position:absolute;inset-block:12%;width:3px;border-radius:3px;background:currentColor;opacity:.65;cursor:ew-resize
+}
+.daily[data-tool=edit] .tile.grip-left:before{left:2px}
+.daily[data-tool=edit] .tile.grip-right:after{right:2px}
+.daily[data-tool=edit] .tile.grip-left{padding-left:7px}

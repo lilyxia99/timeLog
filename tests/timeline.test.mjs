@@ -128,3 +128,30 @@ test('moving completed future plans and renaming categories preserve existing re
   assert.equal(snapshot.categories.length,categories.length)
   assert.deepEqual(snapshot.categories[0],{id:category,name:'写作',colorHex:'#abcdef'})
 })
+
+test('merge validates neighbors, keeps primary and both notes, supports undo and plans',t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  const {store,categories}=db.read().snapshot
+  const deviceId=randomUUID()
+  const send=op=>db.write({operationId:randomUUID(),version:db.version,deviceId,store,...op})
+  for(const planned of [false,true]){
+    const start=Date.now()+(planned?2:-10)*hour
+    const key=planned?'todos':'entries',type=planned?'mergePlan':'merge'
+    const ids=[randomUUID(),randomUUID(),randomUUID()]
+    ids.forEach((id,i)=>send({type:planned?'plan':'add',id,text:'任务'+i,notes:String(i),category:categories[i].id,
+      startTs:start+i*2*hour,endTs:start+(i*2+1)*hour}))
+    const rows=()=>db.read().snapshot[key]
+    assert.throws(()=>send({type,id:ids[0],other:ids[2]}),Invalid)
+    send({type,id:ids[1],other:ids[0]})
+    assert.equal(rows().length,2)
+    const main=rows().find(r=>r.id===ids[1])
+    assert.equal(main.notes,'1\n0')
+    assert.equal(main.category,categories[1].id)
+    assert.equal(main.startTs,start)
+    assert.equal(main.endTs,start+3*hour)
+    if(planned) assert.equal(main.date,start)
+    send({type:'undoPaint',target:db.read().snapshot.undo.operationId})
+    assert.equal(rows().length,3)
+  }
+})
