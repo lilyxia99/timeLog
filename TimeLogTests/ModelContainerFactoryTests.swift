@@ -111,7 +111,7 @@ final class ModelContainerFactoryTests: XCTestCase {
         XCTAssertEqual(sqlite3_exec(database, setup, nil, nil, nil), SQLITE_OK)
         sqlite3_close(database)
 
-        ModelContainerFactory.repairDanglingCategoryReferences(at: storeURL)
+        XCTAssertTrue(ModelContainerFactory.repairDanglingCategoryReferences(at: storeURL))
 
         database = nil
         XCTAssertEqual(sqlite3_open_v2(storeURL.path, &database, SQLITE_OPEN_READONLY, nil), SQLITE_OK)
@@ -128,6 +128,27 @@ final class ModelContainerFactoryTests: XCTestCase {
         XCTAssertEqual(scalarInt(database, "SELECT COUNT(*) FROM ZPLANENTRY;"), 2)
         XCTAssertEqual(scalarInt(database, "SELECT ZCATEGORY FROM ZTIMEENTRY WHERE Z_PK = 31;"), 2)
         XCTAssertEqual(scalarInt(database, "SELECT ZCATEGORY FROM ZPLANENTRY WHERE Z_PK = 8;"), 2)
+    }
+
+    func testWidgetFetchLimitKeepsNewestTimeEntries() throws {
+        let container = ModelContainerFactory.makeInMemoryForTesting()
+        let context = ModelContext(container)
+        let category = try XCTUnwrap(try context.fetch(FetchDescriptor<Category>()).first)
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        for offset in 1...5 {
+            let start = now.addingTimeInterval(TimeInterval(-offset * 60))
+            context.insert(TimeEntry(category: category, startTs: start, endTs: start.addingTimeInterval(30)))
+        }
+        try context.save()
+
+        let fetched = WidgetFetch.entries(
+            in: context, days: 2, endingAt: now, limit: 3
+        )
+
+        XCTAssertEqual(fetched.count, 3)
+        XCTAssertEqual(fetched.map(\.startTs), fetched.map(\.startTs).sorted())
+        XCTAssertEqual(fetched.last?.startTs, now.addingTimeInterval(-60))
+        XCTAssertFalse(fetched.contains { $0.startTs == now.addingTimeInterval(-5 * 60) })
     }
 
     private func scalarInt(_ database: OpaquePointer?, _ sql: String) -> Int {

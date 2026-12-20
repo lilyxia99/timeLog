@@ -300,8 +300,7 @@ struct EntryEditorCard: View {
     }
 
     private func save() {
-        try? context.save()
-        WidgetRefresher.refreshAll(context: context)
+        WidgetRefresher.saveAndSyncActualTime(context)
     }
 
     private func commitSplit() {
@@ -312,11 +311,7 @@ struct EntryEditorCard: View {
         }
         _ = TimeEntrySplit.split(entry: entry, at: splitDate, in: context)
         isSplitting = false
-        try? context.save()
-        AppGroup.markDataChanged()
-        Task { @MainActor in
-            await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context)
-        }
+        WidgetRefresher.saveAndSyncActualTime(context)
     }
 
     private var entryDateBinding: Binding<Date> {
@@ -367,11 +362,7 @@ struct EntryEditorCard: View {
         context.delete(neighbor)
         draftNotes = entry.notes
         pendingMerge = nil
-        try? context.save()
-        AppGroup.markDataChanged()
-        Task { @MainActor in
-            await WidgetRefresher.refreshAllAwaitingActivityUpdate(context: context)
-        }
+        WidgetRefresher.saveAndSyncActualTime(context)
     }
 
     private func planTitle(_ plan: PlanEntry) -> String {

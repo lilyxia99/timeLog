@@ -5,6 +5,7 @@ import OSLog
 
 enum ModelContainerFactory {
     private static let legacyMigrationCompletedKey = "legacyDocumentsStoreMigrationCompletedV3"
+    private static let danglingCategoryRepairCompletedKey = "danglingCategoryRepairCompletedV1"
     private static let migrationLogger = Logger(
         subsystem: "com.homarr.timelog",
         category: "StoreMigration"
@@ -25,7 +26,15 @@ enum ModelContainerFactory {
         } else {
             fatalError("Neither App Group nor Document Directory is available.")
         }
-        repairDanglingCategoryReferences(at: storeURL)
+        // This is a one-time migration repair, not container setup. Running
+        // two whole-table UPDATEs every time a widget provider or App Intent
+        // opened the store repeatedly took a write lock and could exhaust the
+        // extension's short execution window.
+        let repairDefaults = groupDefaults ?? .standard
+        if !repairDefaults.bool(forKey: danglingCategoryRepairCompletedKey),
+           repairDanglingCategoryReferences(at: storeURL) {
+            repairDefaults.set(true, forKey: danglingCategoryRepairCompletedKey)
+        }
         let configuration = ModelConfiguration(schema: schema, url: storeURL)
         do {
             let container = try ModelContainer(for: schema, configurations: [configuration])
@@ -405,8 +414,8 @@ enum ModelContainerFactory {
     static func repairDanglingCategoryReferences(
         at storeURL: URL,
         fileManager: FileManager = .default
-    ) {
-        guard fileManager.fileExists(atPath: storeURL.path) else { return }
+    ) -> Bool {
+        guard fileManager.fileExists(atPath: storeURL.path) else { return true }
 
         var database: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX
@@ -414,7 +423,7 @@ enum ModelContainerFactory {
               let database
         else {
             if let database { sqlite3_close(database) }
-            return
+            return false
         }
         defer { sqlite3_close(database) }
 
@@ -432,9 +441,11 @@ enum ModelContainerFactory {
         COMMIT;
         """
         var errorMessage: UnsafeMutablePointer<CChar>?
-        if sqlite3_exec(database, sql, nil, nil, &errorMessage) != SQLITE_OK {
+        let succeeded = sqlite3_exec(database, sql, nil, nil, &errorMessage) == SQLITE_OK
+        if !succeeded {
             sqlite3_exec(database, "ROLLBACK;", nil, nil, nil)
         }
         if let errorMessage { sqlite3_free(errorMessage) }
+        return succeeded
     }
 }

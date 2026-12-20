@@ -21,18 +21,23 @@ enum WidgetFetch {
         in context: ModelContext,
         days: Int,
         endingAt now: Date = .now,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        limit: Int = 5_000
     ) -> [TimeEntry] {
         let start = calendar.date(byAdding: .day, value: -(max(1, days) + 1), to: now)
             ?? now.addingTimeInterval(-Double(days + 1) * 86_400)
         var descriptor = FetchDescriptor<TimeEntry>(
             predicate: #Predicate { $0.startTs >= start },
-            sortBy: [SortDescriptor(\.startTs)]
+            // The limit must retain the newest rows. Sorting oldest-first
+            // silently dropped recent days once a dense history crossed the
+            // cap, which made goal widgets show a run of zeroes.
+            sortBy: [SortDescriptor(\.startTs, order: .reverse)]
         )
         // A hard ceiling as well as a date bound: one pathological day of
         // hundreds of entries should still not be able to exhaust the budget.
-        descriptor.fetchLimit = 5_000
-        return (try? context.fetch(descriptor)) ?? []
+        descriptor.fetchLimit = max(1, limit)
+        // Existing callers expect chronological order.
+        return Array(((try? context.fetch(descriptor)) ?? []).reversed())
     }
 
     /// Plans are few — every day may need any of them, so they are read whole,
@@ -48,15 +53,16 @@ enum WidgetFetch {
         in context: ModelContext,
         days: Int,
         endingAt now: Date = .now,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        limit: Int = 5_000
     ) -> [PlanCompletion] {
         let start = calendar.date(byAdding: .day, value: -(max(1, days) + 1), to: now)
             ?? now.addingTimeInterval(-Double(days + 1) * 86_400)
         var descriptor = FetchDescriptor<PlanCompletion>(
             predicate: #Predicate { $0.date >= start },
-            sortBy: [SortDescriptor(\.date)]
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
-        descriptor.fetchLimit = 5_000
-        return (try? context.fetch(descriptor)) ?? []
+        descriptor.fetchLimit = max(1, limit)
+        return Array(((try? context.fetch(descriptor)) ?? []).reversed())
     }
 }

@@ -118,7 +118,6 @@ enum WidgetRefresher {
             )
             saveWidgetSnapshot(context: context, now: now)
             reloadWidgetTimelines()
-            reloadGoalAndMedalWidgets()
         }
     }
 
@@ -136,7 +135,6 @@ enum WidgetRefresher {
         )
         saveWidgetSnapshot(context: context, now: now)
         reloadWidgetTimelines()
-        reloadGoalAndMedalWidgets()
     }
 
     @MainActor
@@ -145,11 +143,11 @@ enum WidgetRefresher {
         reloadWidgetTimelines()
     }
 
-    /// An interactive todo widget gets its own timeline refresh automatically
-    /// when the intent returns. Only wake the other planning surfaces whose
-    /// "next item" can change; requesting the todo widget a second time makes
-    /// a checkmark tap visibly wait on duplicate provider work.
+    /// Interactive widgets are not guaranteed to receive an automatic redraw
+    /// after an App Intent on every iOS release. Explicitly refresh the todo
+    /// surface as well as the two planning summaries that derive from it.
     static func reloadPlanningWidgetsAfterTodoIntent() {
+        WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.todoWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.homeWidgetKind)
         WidgetCenter.shared.reloadTimelines(ofKind: AppGroup.lockScreenWidgetKind)
     }
@@ -251,6 +249,20 @@ enum WidgetRefresher {
         Task { @MainActor in
             await GoalReminderService.rescheduleIfAuthorized(in: context, force: true)
         }
+    }
+
+    /// Saves a recorded-time mutation and publishes it to every surface that
+    /// derives totals from actual entries.  This must be used for direct entry
+    /// edits too: asking WidgetKit to reload without bumping `dataRevision`
+    /// lets the extension reuse its still-valid goal-history snapshot.
+    @MainActor
+    static func saveAndSyncActualTime(_ context: ModelContext, now: Date = .now) {
+        try? context.save()
+        AppGroup.markDataChanged()
+        // Reminder scheduling is already throttled. Forcing it on every date
+        // picker or drag update needlessly replaces notifications repeatedly.
+        refreshAll(context: context, now: now)
+        reloadGoalAndMedalWidgets()
     }
 
     /// Goal progress depends on completed actual time, unlike the operational

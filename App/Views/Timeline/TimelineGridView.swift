@@ -267,7 +267,7 @@ struct TimelineGridView: View {
                     guard clampedEnd > startMin else { return }
                     entry.startTs = dayStart.addingTimeInterval(Double(startMin) * 60)
                     entry.endTs = dayStart.addingTimeInterval(Double(clampedEnd) * 60)
-                    try? context.save()
+                    WidgetRefresher.saveAndSyncActualTime(context)
                 }
             )
 

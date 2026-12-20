@@ -131,7 +131,7 @@ struct TogglePlanDoneIntent: AppIntent {
         let completions = (try? context.fetch(completionDescriptor)) ?? []
         let isDone = PlanCompletionService.isDone(plan, on: day, completions: completions)
         PlanCompletionService.setDone(!isDone, for: plan, on: day, completions: completions, in: context)
-        AppGroup.markDataChanged()
+        // `setDone` saves and publishes the shared-data revision itself.
         WidgetRefresher.reloadPlanningWidgetsAfterTodoIntent()
         return .result()
     }

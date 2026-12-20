@@ -58,7 +58,7 @@ struct EntryEditSheet: View {
                 }
                 Button("删除该记录", role: .destructive) {
                     context.delete(entry)
-                    try? context.save()
+                    publishActualTimeChange()
                     dismiss()
                 }
             }
@@ -69,16 +69,18 @@ struct EntryEditSheet: View {
                 }
             }
         }
-        .onChange(of: entry.startTs) { try? context.save() }
-        .onChange(of: entry.endTs) { try? context.save() }
+        .onChange(of: entry.startTs) { publishActualTimeChange() }
+        .onChange(of: entry.endTs) { publishActualTimeChange() }
         .onDisappear { commitNotes() }
     }
 
     private func commitNotes() {
         guard draftNotes != entry.notes else { return }
         entry.notes = draftNotes
-        try? context.save()
-        AppGroup.markDataChanged()
-        WidgetRefresher.reloadWaterfallWidget()
+        publishActualTimeChange()
+    }
+
+    private func publishActualTimeChange() {
+        WidgetRefresher.saveAndSyncActualTime(context)
     }
 }
