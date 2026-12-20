@@ -1,20 +1,62 @@
-name: timelog
+name: timelog-next
+x-image: &image timelog-next:${RELEASE_ID:?Missing RELEASE_ID}
+x-limits: &limits
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 96
+  mem_limit: 512m
 services:
-  timelog:
+  timelog-next:
+    <<: *limits
+    image: *image
     build:
-      context: ..
-      dockerfile: deploy/Dockerfile
+      context: ../app
+      dockerfile: Dockerfile
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?Set the HTTPS origin without a trailing slash}
-      TIMELOG_TOKEN: ${TIMELOG_TOKEN:?Set a private high-entropy access key}
-    ports:
-      - "127.0.0.1:${TIMELOG_PORT:-4317}:4317"
+      BASE_PATH: /timelog-next/
+      TIMELOG_TOKEN_FILE: /run/secrets/timelog_key
+    secrets: [timelog_key]
+    networks: [homelab]
     volumes:
-      - records:/data
-    read_only: true
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
+      - type: bind
+        source: ../data
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4317/timelog-next/health').then(async r=>{if(!r.ok||!(await r.json()).ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      start_period: 10s
+      interval: 60s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
-volumes:
-  records:
+  maintenance:
+    <<: *limits
+    image: *image
+    profiles: [maintenance]
+    entrypoint: ["node", "server/backup.mjs"]
+    network_mode: none
+    environment:
+      RELEASE_ID: ${RELEASE_ID:?Missing RELEASE_ID}
+    volumes:
+      - type: bind
+        source: ../data
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../backups
+        target: /backups
+        bind:
+          create_host_path: false
+networks:
+  homelab:
+    external: true
+    name: homelab
+secrets:
+  timelog_key:
+    file: ./secrets/timelog_key

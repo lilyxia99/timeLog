@@ -66,6 +66,7 @@ test('split at local midnight including daylight saving days',()=>{
   assert.equal(slices(rows,after,after+100000)[0].to,after+60000)
 })
 test('refuse insecure deployment settings',()=>{
-  for(const options of [{origin:'http://example.org',token:'a'.repeat(32)},{origin:'https://example.org'},{token:'password'}])
+  for(const options of [{origin:'http://example.org',token:'a'.repeat(32)},{origin:'https://example.org'},{token:'password'},
+    {origin:'https://example.org',token:'a'.repeat(64)},{basePath:'/timelog-next'},{basePath:'/../'}])
     assert.throws(()=>service(null,options))
 })

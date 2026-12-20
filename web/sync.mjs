@@ -1,7 +1,12 @@
 import {changes,apply} from './model.mjs'
 
+const base = new URL('./',import.meta.url)
+const namespace = base.pathname==='/' ? 'timelog' : 'timelog:'+base.pathname
+const eventsURL = new URL('api/v1/events',base)
+eventsURL.protocol = base.protocol==='https:' ? 'wss:' : 'ws:'
+
 export async function request(path, body) {
-  const response = await fetch('/api/v1/'+path, {
+  const response = await fetch(new URL('api/v1/'+path,base), {
     signal:AbortSignal.timeout(8000),
     ...(body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   })
@@ -12,7 +17,7 @@ export async function request(path, body) {
 
 async function database() {
   return new Promise((resolve,reject) => {
-    const open = indexedDB.open('timelog',1)
+    const open = indexedDB.open(namespace,1)
     open.onupgradeneeded = () => open.result.createObjectStore('data')
     open.onerror = () => reject(open.error)
     open.onsuccess = () => resolve(open.result)
@@ -29,9 +34,10 @@ export async function connect(render, login, error) {
       tx.onabort = () => reject(tx.error)
     })
   }
-  const locked = fn => navigator.locks.request('timelog-sync',async () =>
+  const locked = fn => navigator.locks.request(namespace+'-sync',async () =>
     fn(await access() ?? {queue:[],deviceId:crypto.randomUUID()}))
-  const channel = new BroadcastChannel('timelog')
+  const channel = new BroadcastChannel(namespace)
+  let verified=false
   let socket, retry, backoff=1000, active=true, pending=false, rerun=false
   function preview(data) {
     let view = data.base
@@ -41,6 +47,7 @@ export async function connect(render, login, error) {
     return view
   }
   function display(data,online) {
+    if (!active || (data.private && !verified)) return
     if (data.base) render(preview(data),{
       connected:online && socket?.readyState===1, queued:data.queue.length,
       conflict:data.conflict, private:data.private
@@ -51,6 +58,7 @@ export async function connect(render, login, error) {
   async function refresh(data) {
     const query = data.base ? '?store='+data.base.store+'&since='+data.base.version : ''
     const response = await request('state'+query)
+    verified=true
     data.private = response.private
     data.base = response.snapshot ?? response.patches.reduce(apply,data.base)
   }
@@ -62,7 +70,7 @@ export async function connect(render, login, error) {
   }
   function watch() {
     if (document.hidden || socket?.readyState===0 || socket?.readyState===1) return
-    const ws = socket = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/v1/events')
+    const ws = socket = new WebSocket(eventsURL)
     ws.onopen = () => {backoff=1000; update()}
     ws.onmessage = e => {
       const {version} = JSON.parse(e.data)
@@ -77,7 +85,7 @@ export async function connect(render, login, error) {
     clearTimeout(retry)
     try {
       // Serialize network work across tabs without blocking local taps on a slow request.
-      await navigator.locks.request('timelog-network',async () => {
+      await navigator.locks.request(namespace+'-network',async () => {
         while (active) {
           const current = await access()
           if (!current?.queue.length || current.conflict) break
@@ -117,7 +125,7 @@ export async function connect(render, login, error) {
       if (e.status===401) {active=false; socket?.close();login();return}
       await locked(data => {
         display(data,false)
-        if (!data.base) error(new Error('暂时无法连接，正在重试'))
+        if (!data.base || (data.private && !verified)) error(new Error('暂时无法连接，正在重试'))
       }).catch(error)
       schedule()
     }
@@ -157,7 +165,7 @@ export async function connect(render, login, error) {
       sync()
     },
     async logout() {
-      await navigator.locks.request('timelog-network',()=>locked(async data=>{
+      await navigator.locks.request(namespace+'-network',()=>locked(async data=>{
         if (data.queue.length) throw Error('还有未同步的操作')
         await request('logout',{})
         active=false

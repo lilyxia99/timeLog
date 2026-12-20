@@ -1,12 +1,17 @@
-// API data is never placed in the HTTP cache.
-const cacheName='timelog-shell-v1'
-const files=['/','/mini','/style.css','/app.mjs','/sync.mjs','/model.mjs','/icon.svg','/manifest.webmanifest']
-self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files))))
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(
-  keys.filter(k=>k.startsWith('timelog-shell-') && k!==cacheName).map(k=>caches.delete(k))
+// Limit this worker to its own application shell on shared portal origins.
+const base=new URL(self.registration.scope)
+const prefix='timelog-next-shell:'+base.pathname+':'
+const cacheName=prefix+'v1'
+const paths=['','mini','style.css','app.mjs','sync.mjs','model.mjs','icon.svg','manifest.webmanifest']
+  .map(path=>new URL(path,base).href)
+self.addEventListener('install',event=>event.waitUntil(
+  caches.open(cacheName).then(cache=>cache.addAll(paths))
+))
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(
+  keys.filter(key=>key.startsWith(prefix) && key!==cacheName).map(key=>caches.delete(key))
 ))))
-self.addEventListener('fetch',e=>{
-  const url=new URL(e.request.url)
-  if(e.request.method==='GET' && url.origin===location.origin && files.includes(url.pathname))
-    e.respondWith(fetch(e.request).catch(()=>caches.match(url.pathname)))
+self.addEventListener('fetch',event=>{
+  const request=event.request
+  if(request.method!=='GET' || !paths.includes(request.url)) return
+  event.respondWith(fetch(request).catch(()=>caches.open(cacheName).then(cache=>cache.match(request.url))))
 })

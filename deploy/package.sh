@@ -2,14 +2,24 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p dist
-archive=dist/timelog-web-local.tar.gz
-# Deliberate allowlist. Never include the source repository or a data volume.
-COPYFILE_DISABLE=1 tar -czf "$archive" \
-  server/http.mjs server/main.mjs server/store.mjs server/store.test.mjs \
-  server/package.json server/package-lock.json \
-  web/app.mjs web/model.mjs web/sync.mjs web/icon.svg web/index.html \
-  web/manifest.webmanifest web/style.css web/sw.js \
-  deploy/compose.yaml deploy/Dockerfile deploy/Dockerfile.dockerignore \
-  deploy/.env.example deploy/README.md contracts/v1/README.md
-shasum -a 256 "$archive" > "$archive.sha256"
-tar -tzf "$archive"
+version="v0.1.0-$(git rev-parse --short=12 HEAD)"
+if ! git diff --quiet HEAD -- server web deploy contracts || [ -n "$(git ls-files --others --exclude-standard -- server web deploy contracts)" ]; then
+  version="$version-dev"
+fi
+archive="timelog-next-$version.tar.gz"
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+mkdir -p "$stage/app/server" "$stage/app/web" "$stage/app/contracts/v1" "$stage/deploy"
+# Keep original repository, build outputs, SQLite files and secrets out of the release.
+cp server/http.mjs server/main.mjs server/store.mjs server/store.test.mjs server/backup.mjs \
+   server/backup.test.mjs server/smoke.mjs server/package.json server/package-lock.json "$stage/app/server/"
+cp web/app.mjs web/model.mjs web/sync.mjs web/icon.svg web/index.html \
+   web/manifest.webmanifest web/style.css web/sw.js "$stage/app/web/"
+sed "s/cacheName=prefix+'v1'/cacheName=prefix+'$version'/" web/sw.js > "$stage/app/web/sw.js"
+cp contracts/v1/README.md "$stage/app/contracts/v1/"
+cp deploy/Dockerfile deploy/Dockerfile.dockerignore "$stage/app/"
+cp deploy/compose.yaml deploy/Caddyfile.snippet deploy/README.md "$stage/deploy/"
+sed "s/__RELEASE_ID__/$version/" deploy/.env.example > "$stage/deploy/.env.example"
+printf '%s\n' "$version" > "$stage/app/RELEASE"
+COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$stage" app deploy
+(cd dist && shasum -a 256 "$archive" > "$archive.sha256" && cat "$archive.sha256")

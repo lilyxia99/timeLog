@@ -25,7 +25,7 @@ function stamp(ms,withDate=false) {
   const clock=pad(d.getHours())+':'+pad(d.getMinutes())
   return withDate ? day+'T'+clock+':'+pad(d.getSeconds()) : clock
 }
-const mini=location.pathname==='/mini'
+const mini=location.pathname.endsWith('/mini')
 document.body.classList.toggle('mini',mini)
 let state, running, client, tab='day', day=dayStart(Date.now()), latestDay=day, timeout
 const category=id=>state.categories.find(c=>c.id===id)
@@ -173,5 +173,5 @@ try {
   client=await connect(render,()=>{$('main').hidden=true;dialog.close();$('#login').showModal()},message)
   setInterval(()=>{if(state)tick()},1000)
   setInterval(()=>{if(state && running && !document.hidden)draw()},30000)
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(message)
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(message)
 } catch(e) {message(e)}

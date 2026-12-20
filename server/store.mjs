@@ -7,17 +7,29 @@ const defaults = [
   ['研读学习','#E6C34A'],['通勤','#8B8F97'],['玩手机','#DD579C'],['吃喝玩乐','#9A70D6'],
   ['睡觉','#202F6E'],['狗','#8A7A2E']
 ]
+export const schemaVersion = 1
 export function openStore(path) {
   const db = new DatabaseSync(path)
-  db.exec(`
-    PRAGMA journal_mode=WAL;
-    PRAGMA busy_timeout=3000;
+  const version = db.prepare('PRAGMA user_version').get().user_version
+  if (version > schemaVersion) {
+    db.close()
+    throw Error('SQLite schema is newer than this release')
+  }
+  const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all()
+  if ((tables.length || version) && tables.map(t=>t.name).join(',') !== 'metadata,operations,records') {
+    db.close()
+    throw Error('Unrecognized database. Use a separate TimeLog Next directory.')
+  }
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;')
+  // An unversioned database can be a pre-release TimeLog store or an empty file.
+  if (version === 0) transaction(() => db.exec(`
     CREATE TABLE IF NOT EXISTS records(id TEXT PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS single_timer ON records(kind)
       WHERE kind='entries' AND json_extract(value,'$.endTs') IS NULL;
     CREATE TABLE IF NOT EXISTS operations(version INTEGER PRIMARY KEY, id TEXT UNIQUE, body TEXT, patch TEXT);
     CREATE TABLE IF NOT EXISTS metadata(id TEXT PRIMARY KEY);
-  `)
+    PRAGMA user_version=1;
+  `))
   const save = db.prepare('INSERT INTO records VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value')
   const remove = db.prepare('DELETE FROM records WHERE id=?')
   const record = db.prepare('INSERT INTO operations VALUES(?,?,?,?)')
@@ -44,6 +56,10 @@ export function openStore(path) {
   }
   return {
     close: () => db.close(),
+    ready() {
+      try { return latest.get().version === state.version }
+      catch { return false }
+    },
     get version() { return state.version },
     read(since,store) {
       if (store !== state.store || !Number.isSafeInteger(since) || since < Math.max(0,state.version-100) || since > state.version)

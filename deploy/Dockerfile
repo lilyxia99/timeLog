@@ -4,7 +4,7 @@ COPY server/package*.json ./server/
 RUN cd server && npm ci --omit=dev --ignore-scripts --no-fund --no-audit && mkdir /data && chown node:node /data
 COPY server/*.mjs ./server/
 COPY web/ ./web/
-RUN node --test server/store.test.mjs
+RUN node --test server/*.test.mjs
 USER node
 ENV NODE_ENV=production DATA_DIR=/data PORT=4317
 EXPOSE 4317

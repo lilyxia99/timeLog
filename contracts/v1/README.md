@@ -1,4 +1,6 @@
-# TimeLog 同步协议 v1 · 本机联调
+# TimeLog 同步协议 v1 · 本机与自托管联调
+
+下文列出相对于应用根目录的路径。本机开发时根目录为 /，服务器为 /timelog-next/，例如 wss://站点/timelog-next/api/v1/events。
 
 单用户、单服务实例。所有 HTTP 写请求使用 application/json，最大 65536 字节。时间戳是 UTC 毫秒，日界线由浏览器所在时区决定。日期型待办暂用当地零点表示，旅行跨时区尚需决策。所有 ID 用小写 UUID 字符串。现有 iOS 分类 ID 与服务器的初始 ID 不相同，不得依名称自动合并历史记录。
 
@@ -6,7 +8,7 @@
 - GET /api/v1/state?store=UUID&since=版本 返回 {patches, private}，按版本顺序覆盖同 ID 记录并删除 deleted 中的 ID。跨库、未来版本、超过 100 条补丁则返回完整 snapshot。
 - WebSocket /api/v1/events 在连接成功及提交后发送 {version}。重连必须补拉。连接仅传版本号，不传计时秒数。
 - POST /api/v1/commands 每次提交一个命令，返回 {version, patch}。相同 operationId 与相同请求重试会返回首次补丁以及 repeated=true，不得以旧补丁覆盖更新版本。版本或目标不符返回 409。400 表示数据有误，401 需要登录，403 来源被拒。失败需保留原始操作，禁止自动把旧停止命令改成新 ID。
-- 部署模式需要独立 HTTPS 域名。浏览器 POST /api/v1/login 提交 {token} 并获取 HttpOnly 会话，POST /api/v1/logout 提交 {} 注销。非浏览器可用 Bearer 密钥。模拟器联调客户端只使用回环开发模式的 X-TimeLog-Client 请求头，不接收真实密钥。
+- 部署模式使用精确的 HTTPS 来源和保留前缀的代理。浏览器 POST /api/v1/login 提交 {token} 并获取 HttpOnly 会话，POST /api/v1/logout 提交 {} 注销。非浏览器可用 Bearer 密钥。模拟器联调客户端只使用回环开发模式的 X-TimeLog-Client 请求头，不接收真实密钥。
 
 ## 请求样例
 

@@ -1,0 +1,6 @@
+# Candidate only. Insert inside the existing MagicDNS HTTPS host, before the
+# portal fallback. Preserve the prefix and Host. Do not edit Legacy routes.
+redir /timelog-next /timelog-next/ 308
+handle /timelog-next/* {
+    reverse_proxy timelog-next:4317
+}
