@@ -160,7 +160,7 @@ export function calendarView(state,day,now,mode,icon,tasks=false) {
     </div></div>
     ${strip(days,day,now,tasks?state.todos:null)}
     ${week?grid:`<div class="actionline"><span id="selection" aria-live="polite"></span><button data-clear hidden>取消</button>
-      ${state.undo?'<button data-undo>撤销上次记录</button>':''}</div>
+      ${state.undo?'<button data-undo>撤销上次操作</button>':''}</div>
       <div class="workbench">${grid}${tools(state.categories,compare,icon)}</div>`}
     <div class="chartfoot"><span>${week?'全周':'当日'}已记录 <b ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</b></span>
       <span>${compare?'计划 '+duration(sum(plans)):week?'点日期查看当天':'每行 1 小时'}</span></div>

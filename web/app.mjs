@@ -6,6 +6,7 @@ import {gridControls} from './gestures.mjs'
 
 const $ = selector=>document.querySelector(selector)
 const paths={
+  home:'M3 10l9-7 9 7v10h-6v-7H9v7H3z',
   grid:'M3 4h18v16H3zM3 10h18M3 15h18M10 4v6M15 10v5M8 15v5',
   settings:'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h9m4 0h3M16 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   week:'M3 4h18v16H3zM9 4v16M15 4v16',
@@ -37,14 +38,27 @@ appearance.value=localStorage.getItem('timelog.theme')??'auto'
 appearance.onchange=()=>{localStorage.setItem('timelog.theme',appearance.value);setTheme()}
 systemDark.onchange=setTheme
 setTheme()
-let state, running, client, tab='day', day=dayStart(Date.now()), latestDay=day, timeout
+let state, running, client, tab=mini?'day':'home', day=dayStart(Date.now()), latestDay=day, timeout
 const preference='timelog.mode:'+new URL('./',location.href).pathname
+const prefKey=key=>preference+':'+state.store+':'+key
+function loadSet(key,fallback=[]){
+  try {
+    const ids=JSON.parse(localStorage.getItem(prefKey(key)))
+    if(Array.isArray(ids)) return new Set(ids)
+  } catch {}
+  return new Set(fallback)
+}
+function saveSet(key,values){
+  localStorage.setItem(prefKey(key),JSON.stringify([...values]))
+}
+const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记录时间',tasks:'当天待办',history:'流水账'}
+let home,hiddenSummary
 const views={tasks:{overlay:'计划与变化',todo:'一个个来'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,limit:40,metric:'heatmap'}
 let taskScope='1'
 let customDays=5,visibleDays=31
-const controls=gridControls($('#panel'),{read:()=>state,send,move:editEntry,message})
+const controls=gridControls($('#panel'),{read:()=>state,send,message})
 let mode=localStorage.getItem(preference)
 $('#precision').innerHTML=snapOptions
 $('#precision').onchange=e=>controls.setStep(e.target.value)
@@ -65,7 +79,13 @@ function message(e) {
 }
 function render(data,status) {
   const unchanged=state?.store===data.store && state?.version===data.version && !status.conflict && $('#conflict').hidden
+  const storeChanged=data.store!==state?.store
   state=data
+  if(storeChanged){
+    home=loadSet('home',['timer','groups','summary'])
+    hiddenSummary=loadSet('summary',['free'])
+    options.hidden=loadSet('stats:'+options.scope)
+  }
   running=data.entries.find(e=>!e.endTs)
   $('main').hidden=false
   $('#logout').hidden=!status.private
@@ -102,11 +122,19 @@ function tick() {
   $('#elapsed').textContent=duration(running?now-running.startTs:0)
   for(const el of document.querySelectorAll('[data-since]'))
     el.textContent=duration(now-Number(el.dataset.since))
+  const remaining=$('[data-until]')
+  if(remaining) remaining.textContent=duration(Number(remaining.dataset.until)-now)
 }
 function draw() {
   if(!state) return
   const now=Date.now()
+  const isHome=tab==='home'
   const timeline=!mini && tab==='day'
+  document.body.dataset.tab=tab
+  $('#editHome').hidden=!isHome
+  $('.timer').hidden=isHome && !home.has('timer')
+  $('.groups').hidden=isHome && !home.has('groups')
+  $('aside').hidden=isHome && !home.has('timer') && !home.has('groups')
   const weekly=timeline && mode==='week'
   const blocks=(timeline && mode!=='list') || (tab==='tasks' && selected.tasks==='overlay')
   const fit=blocks && (compact.matches || document.body.classList.contains('focus-grid'))
@@ -120,7 +148,7 @@ function draw() {
     dateLabel(day)+' <small>'+new Date(day).toLocaleDateString('zh-CN',{weekday:'long'})+'</small>'
   $('#modes').hidden=!timeline
   const settings=tab==='settings'
-  $('#views').hidden=mini || timeline || settings
+  $('#views').hidden=mini || timeline || settings || isHome
   $('#settings').hidden=!settings
   $('.columns').hidden=$('.datebar').hidden=settings
   if(settings){
@@ -129,11 +157,13 @@ function draw() {
     controls.cancel()
     $('#precision').value=controls.getStep()
     $('#syncState').textContent=$('#sync').textContent
-    $('#swatches').innerHTML=state.categories.map(c=>`<span style="${colors(c)}">${esc(c.name)}</span>`).join('')
+    $('#homeChoices').innerHTML=Object.entries(homeSections).map(([id,name])=>
+      `<label>${name}<input type="checkbox" data-home="${id}" ${home.has(id)?'checked':''}></label>`).join('')
+    $('#swatches').innerHTML=state.categories.map(c=>`<button data-category-edit="${c.id}" style="${colors(c)}">${esc(c.name)}</button>`).join('')
     return
   }
   $('#syncState').textContent=''
-  if(!mini && !timeline){
+  if(!mini && !timeline && !isHome){
     $('#views').setAttribute('aria-label',tab==='tasks'?'待办视图':'统计视图')
     $('#views').innerHTML=switches('view',views[tab],selected[tab])
   }
@@ -161,6 +191,11 @@ function draw() {
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
     for(const id of expanded) panel.querySelector(`[data-expand-note="${id}"]`)?.setAttribute('aria-expanded',true)
   } else panel.innerHTML=dayView(now)
+  panel.hidden=isHome && !panel.childElementCount
+  if(isHome && !home.size){
+    panel.hidden=false
+    panel.innerHTML='<section class="empty">首页暂时没有内容，点「编辑首页」选择要显示的项目。</section>'
+  }
   controls.refresh()
   if(order>=0 && !dialog.open) {
     const next=panel.querySelectorAll('button,input')[order]
@@ -170,25 +205,67 @@ function draw() {
   }
 }
 function dayView(now) {
-  if(mode!=='list') return calendarView(state,day,now,mode,icon).html
+  const isHome=tab==='home'
+  if(!isHome && mode!=='list') return calendarView(state,day,now,mode,icon).html
   const rows=slices(state.entries,day,now)
-  const total=sum(rows)
   const live=rows.some(e=>!e.endTs) && day===dayStart(now)
-  const totals=state.categories.map(c=>({...c,ms:sum(rows.filter(e=>e.category===c.id))}))
-    .filter(c=>c.ms>0).sort((a,b)=>b.ms-a.ms)
-  const summary=`<section class="summary"><div class="heading"><h2>已记录时间</h2><span>${new Set(rows.map(e=>e.id)).size} 条记录</span></div>
-    <strong ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</strong>
-    <div class="strip">${totals.map(c=>`<div style="background:${c.colorHex};width:${c.ms/total*100}%"></div>`).join('')}</div>
-    <div class="legend">${totals.map(c=>`<span>${dot(c)}${esc(c.name)} <b ${live&&running?.category===c.id?'data-since="'+(now-c.ms)+'"':''}>${duration(c.ms)}</b></span>`).join('')}</div></section>`
+  const show=key=>!isHome || home.has(key)
+  const summary=show('summary')?summaryView(rows,now,live):''
+  const tasks=isHome && home.has('tasks')?taskList(now):''
+  if(!show('history')) return summary+tasks
   const history=`<section class="history"><div class="heading"><h2>流水账</h2><button class="link" data-add>${icon('plus')}补录</button></div>
     ${rows.map(e=>{
       const c=category(e.category)
       const active=!e.endTs && live
-      return `<button class="entry" data-entry="${e.id}"><span class="times">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
-        <span class="block" style="border-color:${c.colorHex}"><b>${esc(c.name)}</b><small>${esc(e.notes||'添加备注')}</small></span>
+      return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
+        <span class="block"><b>${esc(c.name)}</b><small>${esc(e.notes||'添加备注')}</small></span>
         <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}</section>`
-  return summary+history
+  return summary+tasks+history
+}
+function summaryView(rows,now,live){
+  const visible=rows.filter(r=>!hiddenSummary.has(r.category))
+  const total=sum(visible)
+  const ticking=live && !hiddenSummary.has(running?.category)
+  const remaining=Math.max(0,shiftDay(day,1)-day-sum(rows))
+  const showFree=!hiddenSummary.has('free')
+  const totals=state.categories.map(c=>({...c,ms:sum(visible.filter(r=>r.category===c.id))}))
+    .filter(c=>c.ms>0).sort((a,b)=>b.ms-a.ms)
+  const capacity=total+(showFree?remaining:0)
+  const filtered=state.categories.some(c=>hiddenSummary.has(c.id))
+  const free=showFree?`<span class="free"><i class="dot"></i>剩余时间 <b ${live?'data-until="'+(now+remaining)+'"':''}>${duration(remaining)}</b></span>`:''
+  return `<section class="summary"><div class="heading"><h2>已记录时间</h2>
+    <button class="link" data-filter>${icon('settings')}${filtered?'已筛选':'显示选项'}</button></div>
+    <div class="summaryTotal"><strong ${ticking?'data-since="'+(now-total)+'"':''}>${duration(total)}</strong>
+    <small>${filtered?'所选分类 · ':''}${visible.length} 条记录</small></div>
+    <div class="strip">${totals.map(c=>`<div style="background:${c.colorHex};width:${c.ms/capacity*100}%"></div>`).join('')}
+    ${showFree && remaining?`<div class="free" style="width:${remaining/capacity*100}%"></div>`:''}</div>
+    <div class="legend">${totals.map(c=>`<span>${dot(c)}${esc(c.name)} <b ${ticking&&running?.category===c.id?'data-since="'+(now-c.ms)+'"':''}>${duration(c.ms)}</b></span>`).join('')}${free}</div></section>`
+}
+const filters=$('#filterDialog')
+function showFilters(){
+  const choices=[{id:'free',name:'剩余时间',colorHex:'#9fada9'},...state.categories]
+  $('#filterChoices').innerHTML=choices.map(c=>`<label>${dot(c)}<span>${esc(c.name)}</span>
+    <input type="checkbox" data-summary-id="${c.id}" ${hiddenSummary.has(c.id)?'':'checked'}></label>`).join('')
+  filters.showModal()
+}
+$('#filterChoices').onchange=e=>{
+  const id=e.target.dataset.summaryId
+  if(e.target.checked) hiddenSummary.delete(id)
+  else hiddenSummary.add(id)
+  saveSet('summary',hiddenSummary)
+  draw()
+}
+$('#filterDone').onclick=$('#filterDialog .heading button').onclick=()=>filters.close()
+$('#editHome').onclick=()=>{
+  $('nav [data-tab=settings]').click()
+  $('#homeChoices input').focus()
+}
+$('#homeChoices').onchange=e=>{
+  const id=e.target.dataset.home
+  if(e.target.checked) home.add(id)
+  else home.delete(id)
+  saveSet('home',home)
 }
 function taskList(now) {
   const list=tab==='tasks' && selected.tasks==='todo'
@@ -314,7 +391,16 @@ $('#categories').onclick=chooser.querySelector('.choices').onclick=e=>{
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
 $('#runningNote').onclick=()=>editEntry(running)
 $('#cancel').onclick=()=>dialog.close()
-$('#addCategory').onclick=$('#newCategory').onclick=()=>edit('新建分类','<label>名称<input required maxlength="24" name="name"></label><label>颜色<input name="colorHex" type="color" value="#127960"></label>',f=>({type:'category',id:crypto.randomUUID(),...f}))
+function editCategory(row){
+  edit(row?'编辑分类':'新建分类',`<label>名称<input required maxlength="24" name="name" value="${esc(row?.name??'')}"></label>
+    <label>颜色<input name="colorHex" type="color" value="${row?.colorHex??'#127960'}"></label>`,
+    f=>({type:row?'editCategory':'category',id:row?.id??crypto.randomUUID(),...f}))
+}
+$('#addCategory').onclick=$('#newCategory').onclick=()=>editCategory()
+$('#swatches').onclick=e=>{
+  const b=e.target.closest('[data-category-edit]')
+  if(b) editCategory(category(b.dataset.categoryEdit))
+}
 function setMode(next) {
   window.scrollTo(0,0)
   mode=next
@@ -342,7 +428,7 @@ function focusGrid() {
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape' && controls.selected() && !dialog.open) return controls.cancel()
-  if(e.key==='Escape' && !dialog.open && document.body.classList.contains('focus-grid')) focusGrid()
+  if(e.key==='Escape' && !$('dialog[open]') && document.body.classList.contains('focus-grid')) focusGrid()
 })
 function fillSlot(lane,x) {
   const box=lane.getBoundingClientRect()
@@ -366,6 +452,7 @@ $('#panel').onclick=e=>{
     if(lane) fillSlot(lane,e.clientX)
     return
   }
+  if(b.hasAttribute('data-filter')) return showFilters()
   if(b.id==='expand') return focusGrid()
   if(b.dataset.shift) {day=shiftDay(day,Number(b.dataset.shift));draw();return}
   if(b.dataset.pick) {
@@ -382,11 +469,12 @@ $('#panel').onclick=e=>{
   if(d.taskscope){taskScope=d.taskscope;visibleDays=31;draw();return}
   if(d.newOn) return editTask(null,Number(d.newOn))
   if('moreDays' in d){visibleDays+=31;draw();return}
-  if(d.scope){options.scope=d.scope;options.hidden.clear();draw();return}
+  if(d.scope){options.scope=d.scope;options.hidden=loadSet('stats:'+d.scope);draw();return}
   if(d.order){options.order[options.scope]=d.order;draw();return}
   if(d.hide){
     if(options.hidden.has(d.hide)) options.hidden.delete(d.hide)
     else options.hidden.add(d.hide)
+    saveSet('stats:'+options.scope,options.hidden)
     draw()
     return
   }
@@ -455,7 +543,6 @@ for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   document.body.classList.remove('focus-grid')
   window.scrollTo(0,0)
   tab=b.dataset.tab
-  document.body.dataset.tab=tab
   draw()
 }
 $('#conflict button').onclick=()=>client.resolve().catch(message)
@@ -467,10 +554,10 @@ $('#auth').onsubmit=async e=>{
   catch(e){$('#auth p').textContent=e.message}
 }
 try {
-  client=await connect(render,()=>{$('main').hidden=true;dialog.close();chooser.close();$('#login').showModal()},message)
+  client=await connect(render,()=>{$('main').hidden=true;document.querySelectorAll('dialog[open]').forEach(modal=>modal.close());$('#login').showModal()},message)
   setInterval(()=>{if(state)tick()},1000)
   setInterval(()=>{
-    if(!state || document.hidden || mini || dialog.open || controls.busy() || document.activeElement?.id==='daysCount') return
+    if(!state || document.hidden || mini || $('dialog[open]') || controls.busy() || document.activeElement?.id==='daysCount') return
     if($('.needle') || (running && ($('[data-since]') || (tab==='stats' && selected.stats!=='waterfall')))) draw()
   },30000)
   if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(message)

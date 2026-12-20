@@ -36,7 +36,8 @@
 | add / edit | id、category、startTs、endTs、notes。此版拒绝重叠 |
 | paint / paintPlan | id、splitId、category、startTs、endTs。分别覆盖实际或计划中的半开区间，切分保留两端，splitId 用于新增的另一段。覆盖运行计时时，右段保留原 ID 并继续计时 |
 | undoPaint | target 为上一次拖选的 operationId，仅在没有后续写入时有效。快照和增量中的 undo 保存单次逆操作，下一次写入即失效 |
-| category | id、name、colorHex |
+| move / movePlan | id、startTs、endTs、splitId、可选 overwrite。移动或调整已结束的记录或已排期的计划，保留 ID 和元数据。仅显式选择 overwrite=true 时允许裁切其他时段。仅用空白时提交选定的连续空白区间。可用 undoPaint 撤销 |
+| category / editCategory | id、name、colorHex。编辑沿用原分类 ID，历史引用保持不变 |
 | todo / retodo | id、date、text、可选 category。retodo 可将计划移回普通待办，replan 可将普通待办排入时间轴，均保留完成状态 |
 | goal | id、category、text、kind、amount。指定日用 mask 表示周一至周日的位掩码，完成次数使用 period 指定 day / week / month |
 | allocate | id、category、startMin、endMin，按每日 0 到 1440 分钟、不重叠的半开区间分配 |

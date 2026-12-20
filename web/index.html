@@ -15,7 +15,8 @@
 <header><div class="wrap bar">
 <a class="logo" href="./"><img width="34" height="34" src="./icon.svg" alt="">TimeLog</a>
 <nav aria-label="主导航">
-<button data-tab="day" aria-pressed="true"><i data-icon="clock"></i>时间轴</button>
+<button data-tab="home" aria-pressed="true"><i data-icon="home"></i>首页</button>
+<button data-tab="day"><i data-icon="clock"></i>时间轴</button>
 <button data-tab="tasks"><i data-icon="tasks"></i>待办</button>
 <button data-tab="stats"><i data-icon="stats"></i>统计</button>
 <button data-tab="settings"><i data-icon="settings"></i>设置</button>
@@ -39,6 +40,7 @@
 <button data-mode="week" title="不周山"><i data-icon="week"></i>周视图</button>
 <button data-mode="list"><i data-icon="list"></i>流水账</button>
 </div>
+<button id="editHome" class="link" hidden><i data-icon="settings"></i>编辑首页</button>
 <div id="views" role="group" hidden></div>
 <div id="settings" hidden>
 <h1>设置</h1>
@@ -49,8 +51,14 @@
 <p class="hint">外观和拖选精度保存在当前浏览器中。</p>
 </section>
 <section>
+<h2>首页内容</h2>
+<div id="homeChoices"></div>
+<p class="hint">选择首页显示的内容，偏好保存在当前浏览器中。</p>
+</section>
+<section>
 <div class="heading"><h2>时间分类</h2><button class="link" id="addCategory"><i data-icon="plus"></i>添加分类</button></div>
 <div id="swatches"></div>
+<p class="hint">点分类修改名称和颜色，历史记录会同步更新。</p>
 </section>
 <section>
 <div class="heading"><h2>数据同步</h2><button class="link" id="resync">立即同步</button></div>
@@ -75,6 +83,20 @@
 <article id="panel"></article>
 </div>
 </main>
+<dialog id="overlap" aria-labelledby="overlapTitle">
+<h2 id="overlapTitle">时段重叠</h2>
+<p id="collision"></p>
+<label id="gapLabel">可用空白时段<select id="gap"></select></label>
+<button id="useGap" class="primary">仅使用空白时段</button>
+<button id="overwrite">覆盖重叠部分</button>
+<button id="keepOriginal">取消</button>
+</dialog>
+<dialog id="filterDialog" aria-labelledby="filterTitle">
+<div class="heading"><h2 id="filterTitle">汇总显示</h2><button aria-label="关闭"><i data-icon="close"></i></button></div>
+<div id="filterChoices"></div>
+<p class="hint">仅影响首页和流水账汇总。剩余时间按全天减去所有已记录时间计算。</p>
+<button class="primary" id="filterDone">完成</button>
+</dialog>
 <dialog id="chooseDialog"><div class="heading"><h2>选择分类计时</h2><button aria-label="关闭"><i data-icon="close"></i></button></div><div class="choices"></div></dialog>
 <dialog id="dialog"><form id="form"><div class="heading"><h2></h2><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button></div>
 <div id="fields"></div><p role="alert" id="formError"></p>

@@ -47,16 +47,24 @@ export function changes(state, op) {
     case 'note':
       requireValue(target, '记录不存在')
       return {entries:[{...target, notes:text(op.notes)}]}
+    case 'move':
+    case 'movePlan':
     case 'paint':
     case 'paintPlan': {
-      const plan=op.type==='paintPlan', key=plan?'todos':'entries'
+      const plan=op.type==='paintPlan' || op.type==='movePlan', key=plan?'todos':'entries'
+      const moving=op.type==='move' || op.type==='movePlan'
+      const source=moving?state[key].find(r=>r.id===op.id):null
+      if(moving) requireValue(source?.endTs,'请选择已结束的记录或已排期的计划')
       const start=time(op.startTs), end=time(op.endTs)
       requireValue(start<end && end-start<=26*3600000,'选区时间无效')
-      const row={id:fresh(),category:category(),startTs:start,endTs:end}
-      if(plan) Object.assign(row,{date:start,text:categories.find(c=>c.id===row.category).name,done:false})
-      else row.notes=''
-      const affected=state[key].filter(r=>r.startTs && r.startTs<end && (r.endTs===null || r.endTs>start))
-      const updated=[row],deleted=[],inserted=[row.id]
+      const row={...(source??{id:fresh(),category:category()}),startTs:start,endTs:end}
+      if(plan){
+        row.date=start
+        if(!source) Object.assign(row,{text:categories.find(c=>c.id===row.category).name,done:false})
+      }else if(!source) row.notes=''
+      const affected=state[key].filter(r=>r.id!==row.id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
+      requireValue(!moving || !affected.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
+      const updated=[row],deleted=[],inserted=source?[]:[row.id]
       for(const old of affected){
         const left=old.startTs<start, right=old.endTs===null || old.endTs>end
         // Preserve the active timer's ID on its continuing right-hand segment.
@@ -69,7 +77,7 @@ export function changes(state, op) {
         if(right) updated.push({...old,id:left && old.endTs?op.splitId:old.id,startTs:end,...(plan?{date:end}:{})})
         if(!left && !right) deleted.push(old.id)
       }
-      return {[key]:updated,deleted,undo:{[key]:affected,deleted:inserted,operationId:op.operationId}}
+      return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
     }
     case 'undoPaint': {
       if(!state.undo || op.target!==state.undo.operationId) throw new Conflict('记录已更新，无法撤销')
@@ -85,11 +93,14 @@ export function changes(state, op) {
       requireValue(entries.every(e => e.id === op.id || endTs <= e.startTs || (e.endTs && startTs >= e.endTs)), '与已有记录重叠，请调整时间')
       return {entries:[{id:op.id, category:category(), startTs, endTs, notes:text(op.notes)}]}
     }
-    case 'category': {
+    case 'category':
+    case 'editCategory': {
+      if(op.type==='editCategory') requireValue(categories.some(c=>c.id===op.id),'找不到原分类')
+      else fresh()
       const name = text(op.name, 24).trim()
-      requireValue(name && !categories.some(c => c.name === name), '分类名称为空或已存在')
+      requireValue(name && !categories.some(c => c.id!==op.id && c.name === name), '分类名称为空或已存在')
       requireValue(typeof op.colorHex === 'string' && /^#[a-f0-9]{6}$/i.test(op.colorHex))
-      return {categories:[{id:fresh(),name,colorHex:op.colorHex}]}
+      return {categories:[{id:op.id,name,colorHex:op.colorHex}]}
     }
     case 'plan':
     case 'replan': {

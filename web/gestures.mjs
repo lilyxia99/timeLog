@@ -9,12 +9,48 @@ const hints={
   done:'点计划方块完成，再点可取消'
 }
 
-export function gridControls(panel,{read,send,move,message}) {
+export function gridControls(panel,{read,send,message}) {
   let tool='record',selection,drag,ignore,frame
   let step=Number(localStorage.getItem('timelog.snap'))
   if(![1,5,10,15,30].includes(step)) step=15
   const grid=()=>panel.querySelector('.daily')
   const day=()=>Number(panel.querySelector('.calendar')?.dataset.day)
+  // Resolve collisions before sending one versioned, undoable operation.
+  function commitRange(s,source,category){
+    const {start,end,planned,version}=s
+    if(source?.startTs===start && source.endTs===end) return
+    const records=planned?read().todos:read().entries
+    const hits=records.filter(r=>r.id!==source?.id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
+      .sort((a,b)=>a.startTs-b.startTs)
+    function applyRange(startTs,endTs,overwrite=false){
+      if(read().version!==version) return message(new Error('记录已更新，请重新选择时段'))
+      const type=source?(planned?'movePlan':'move'):(planned?'paintPlan':'paint')
+      send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite})
+    }
+    if(!hits.length) return applyRange(start,end)
+    const gaps=[]
+    let cursor=start
+    for(const r of hits){
+      if(cursor<r.startTs) gaps.push([cursor,r.startTs])
+      cursor=Math.max(cursor,r.endTs??Infinity)
+    }
+    if(cursor<end) gaps.push([cursor,end])
+    const dialog=document.querySelector('#overlap')
+    const gap=dialog.querySelector('#gap')
+    const range=(a,b)=>stamp(a,true).slice(11)+' – '+(b===shiftDay(s.day,1)?'24:00:00':stamp(b,true).slice(11))
+    dialog.querySelector('#collision').textContent=range(start,end)+' 与 '+hits.length+' 个'+(planned?'计划':'时间块')+'重叠。'+
+      (gaps.length?'仅使用空白会将时长调整为所选区间。':'目标时段没有空白。')+
+      (hits.some(r=>!r.endTs)?'覆盖后，正在计时的记录将从覆盖结束处继续。':'')
+    gap.replaceChildren(...gaps.map(([a,b],i)=>new Option(range(a,b),i)))
+    dialog.querySelector('#gapLabel').hidden=!gaps.length
+    const useGap=dialog.querySelector('#useGap')
+    useGap.disabled=!gaps.length
+    useGap.onclick=()=>{dialog.close();applyRange(...gaps[gap.selectedIndex])}
+    dialog.querySelector('#overwrite').onclick=()=>{dialog.close();applyRange(start,end,true)}
+    dialog.querySelector('#keepOriginal').onclick=()=>dialog.close()
+    dialog.showModal()
+    dialog.querySelector('#keepOriginal').focus()
+  }
   function paintPreview(){
     const rail=panel.querySelector('.workbench')
     if(!rail) return
@@ -22,7 +58,7 @@ export function gridControls(panel,{read,send,move,message}) {
     panel.querySelector('[data-clear]').hidden=!s
     const status=panel.querySelector('#selection')
     const label=s?`${s.planned?'计划':'实际'} ${stamp(s.start)} – ${s.end===shiftDay(day(),1)?'24:00':stamp(s.end)}`:''
-    status.textContent=s?.invalid?'未来时段请在计划栏安排':s?label+(s.move?' · 松开修改':s.overlap?' · 点分类覆盖':' · 点分类记录'):hints[tool]
+    status.textContent=s?.invalid?'未来时段请在计划栏安排':s?label+(s.move?(s.overlap?' · 时段重叠':' · 松开保存'):s.overlap?' · 点分类处理重叠':' · 点分类记录'):hints[tool]
     rail.classList.toggle('selecting',!!s)
     for(const lane of rail.querySelectorAll('.lane')){
       const at=Number(lane.dataset.slot)
@@ -119,9 +155,9 @@ export function gridControls(panel,{read,send,move,message}) {
     if(tool==='edit'){
       if(!tile) return
       d.row=(planned?read().todos:read().entries).find(r=>r.id===(tile.dataset.plan??tile.dataset.entry))
-      if(!d.row?.endTs || d.row.startTs<date || d.row.endTs>until || d.row.endTs-d.row.startTs<60000) return
+      if(!d.row?.endTs || d.row.startTs<date || d.row.endTs>until || d.row.endTs<=d.row.startTs) return
       const bounds=tile.getBoundingClientRect()
-      if(bounds.width>34){
+      if(bounds.width>34 && d.row.endTs-d.row.startTs>=60000){
         if(e.clientX-bounds.left<10 && d.row.startTs>=Number(lane.dataset.slot)) d.edge='start'
         if(bounds.right-e.clientX<10 && d.row.endTs<=Number(lane.dataset.slot)+hour) d.edge='end'
       }
@@ -148,9 +184,9 @@ export function gridControls(panel,{read,send,move,message}) {
     ignore=d.pointer
     preview(d,e.clientX,e.clientY)
     if(d.row && selection && !selection.invalid){
-      const {start,end}=selection
+      const range=selection
       cancel()
-      move(d.row,{start,end},d.planned)
+      commitRange(range,d.row)
     }
   })
   for(const type of ['pointercancel','lostpointercapture']){
@@ -184,11 +220,9 @@ export function gridControls(panel,{read,send,move,message}) {
       const category=b.dataset.paint
       if(selection?.invalid) return true
       if(selection){
-        const {start,end,planned,version}=selection
+        const range=selection
         cancel()
-        if(version!==read().version) message(new Error('记录已更新，请重新选择时段'))
-        else send({type:planned?'paintPlan':'paint',id:crypto.randomUUID(),splitId:crypto.randomUUID(),
-          startTs:start,endTs:end,category})
+        commitRange(range,null,category)
       }else{
         const active=read().entries.find(r=>!r.endTs)
         if(active?.category!==category) send({type:'start',category,at:Date.now(),id:crypto.randomUUID(),target:active?.id??null})

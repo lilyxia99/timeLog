@@ -87,3 +87,44 @@ test('future plan paint trims both edges and removes covered blocks only on the 
   write({type:'undoPaint',target:operationId})
   assert.deepEqual(db.read().snapshot.todos.sort((a,b)=>a.startTs-b.startTs),original)
 })
+
+test('moves require explicit replacement, keep notes and can undo a split in one write',t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  const {store,categories}=db.read().snapshot,deviceId=randomUUID(),id=randomUUID()
+  const send=op=>db.write({operationId:randomUUID(),version:db.version,deviceId,store,id,...op})
+  send({type:'add',category:categories[0].id,notes:'随身备注',startTs:hour,endTs:2*hour})
+  send({type:'add',id:randomUUID(),category:categories[1].id,notes:'周报',startTs:4*hour,endTs:7*hour})
+  const move={type:'move',startTs:5*hour,endTs:6*hour,splitId:randomUUID()}
+  const before=db.read().snapshot.entries
+  assert.throws(()=>send(move),Invalid)
+  assert.equal(db.version,2)
+  const operationId=randomUUID()
+  send({...move,overwrite:true,operationId})
+  const rows=db.read().snapshot.entries.slice().sort((a,b)=>a.startTs-b.startTs)
+  assert.deepEqual(rows.map(r=>[r.startTs/hour,r.endTs/hour,r.notes]),[[4,5,'周报'],[5,6,'随身备注'],[6,7,'周报']])
+  assert.equal(rows[1].id,id)
+  send({type:'undoPaint',target:operationId})
+  assert.deepEqual(db.read().snapshot.entries,before)
+  send({type:'move',startTs:3*hour,endTs:4*hour})
+  assert.equal(db.read().snapshot.entries[0].notes,'随身备注')
+})
+test('moving completed future plans and renaming categories preserve existing references',t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  const {store,categories}=db.read().snapshot,deviceId=randomUUID(),id=randomUUID()
+  const send=op=>db.write({operationId:randomUUID(),version:db.version,deviceId,store,id,...op})
+  const start=Date.now()+hour, category=categories[0].id
+  send({type:'plan',text:'练习',category,startTs:start,endTs:start+hour})
+  send({type:'check',done:true})
+  send({type:'movePlan',startTs:start+hour,endTs:start+3*hour})
+  const rename={type:'editCategory',id:category,name:'写作',colorHex:'#abcdef'}
+  assert.throws(()=>send({...rename,name:categories[1].name}),Invalid)
+  assert.throws(()=>send({...rename,id:randomUUID()}),Invalid)
+  assert.throws(()=>send({...rename,colorHex:'pink'}),Invalid)
+  send(rename)
+  const snapshot=db.read().snapshot
+  assert.deepEqual(snapshot.todos,[{id,category,text:'练习',date:start+hour,startTs:start+hour,endTs:start+3*hour,done:true}])
+  assert.equal(snapshot.categories.length,categories.length)
+  assert.deepEqual(snapshot.categories[0],{id:category,name:'写作',colorHex:'#abcdef'})
+})
