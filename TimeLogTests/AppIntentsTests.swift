@@ -91,6 +91,18 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(running?.category?.id, cat.id)
     }
 
+    func testOldLiveActivityCannotStopANewerTimer() async throws {
+        let container = ModelContainerFactory.makeInMemoryForTesting()
+        let context = ModelContext(container)
+        let cat = try XCTUnwrap(try context.fetch(FetchDescriptor<Category>()).first)
+        let old = TrackingService.start(category: cat, in: context)
+        let current = TrackingService.start(category: cat, in: context)
+        await StopTrackingIntent.stop(in: container, expectedID: old.id)
+        XCTAssertEqual(TrackingService.runningEntry(in: ModelContext(container))?.id, current.id)
+        await StopTrackingIntent.stop(in: container, expectedID: current.id)
+        XCTAssertNil(TrackingService.runningEntry(in: ModelContext(container)))
+    }
+
     func testStopTrackingIntentEndsRunningEntry() async throws {
         let container = ModelContainerFactory.makeInMemoryForTesting()
         let context = ModelContext(container)

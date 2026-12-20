@@ -1,0 +1,1 @@
+{"name":"timelog-server","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"test":"node --test","start":"node main.mjs"},"dependencies":{"ws":"8.23.4"}}

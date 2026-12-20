@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#076b57">
+<title>TimeLog · 时间记录</title>
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="/"><img width="34" height="34" src="/icon.svg" alt="">TimeLog</a>
+<nav aria-label="主导航">
+<button data-tab="day" aria-pressed="true"><i data-icon="clock"></i>时间轴</button>
+<button data-tab="tasks"><i data-icon="tasks"></i>待办</button>
+<button data-tab="stats"><i data-icon="stats"></i>统计</button>
+</nav>
+<span id="sync" role="status">正在连接</span>
+<button id="logout" hidden>退出</button>
+</div></header>
+<main class="wrap" hidden>
+<div id="conflict" hidden><span></span><button>导出冲突并采用服务器记录</button></div>
+<div class="datebar">
+<h1 id="dateTitle"></h1>
+<div class="row">
+<button id="today">今天</button>
+<button id="prev" aria-label="前一天"><i data-icon="left"></i></button>
+<button id="next" aria-label="后一天"><i data-icon="right"></i></button>
+<label id="picker"><i data-icon="calendar"></i><input id="day" type="date" aria-label="选择日期"></label>
+</div>
+</div>
+<div class="columns">
+<aside>
+<section class="timer">
+<div class="heading"><h2 id="running"></h2><span id="started"></span></div>
+<div id="elapsed">00:00:00</div>
+<button id="stop" type="button"><i data-icon="stop"></i>停止计时</button>
+<button id="runningNote"><i data-icon="note"></i>编辑备注</button>
+</section>
+<section class="groups">
+<div class="heading"><h2 id="action">选择分类开始计时</h2><button id="newCategory" aria-label="添加分类"><i data-icon="plus"></i></button></div>
+<div id="categories"></div>
+</section>
+</aside>
+<article id="panel"></article>
+</div>
+</main>
+<dialog id="dialog"><form id="form"><div class="heading"><h2></h2><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button></div>
+<div id="fields"></div><p role="alert" id="formError"></p>
+<div class="row"><button type="button" id="remove">删除</button><button class="primary" id="save">保存</button></div>
+</form></dialog>
+<dialog id="login"><form id="auth"><h2>登录 TimeLog</h2><label>访问密钥<input type="password" name="token" autocomplete="current-password" required></label><p role="alert"></p><button class="primary">登录</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

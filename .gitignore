@@ -3,3 +3,10 @@
 DerivedData/
 xcuserdata/
 .build/
+node_modules/
+.env
+.env.*
+!.env.example
+server/data/
+deploy/data/
+dist/

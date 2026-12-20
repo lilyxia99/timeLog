@@ -1,0 +1,170 @@
+import {changes,apply} from './model.mjs'
+
+export async function request(path, body) {
+  const response = await fetch('/api/v1/'+path, {
+    signal:AbortSignal.timeout(8000),
+    ...(body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  })
+  const result = await response.json()
+  if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status})
+  return result
+}
+
+async function database() {
+  return new Promise((resolve,reject) => {
+    const open = indexedDB.open('timelog',1)
+    open.onupgradeneeded = () => open.result.createObjectStore('data')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => resolve(open.result)
+  })
+}
+export async function connect(render, login, error) {
+  const db = await database()
+  function access(value) {
+    return new Promise((resolve,reject) => {
+      const tx = db.transaction('data',value ? 'readwrite':'readonly')
+      const table = tx.objectStore('data')
+      const result = value ? table.put(value,'shared') : table.get('shared')
+      tx.oncomplete = () => resolve(result.result)
+      tx.onabort = () => reject(tx.error)
+    })
+  }
+  const locked = fn => navigator.locks.request('timelog-sync',async () =>
+    fn(await access() ?? {queue:[],deviceId:crypto.randomUUID()}))
+  const channel = new BroadcastChannel('timelog')
+  let socket, retry, backoff=1000, active=true, pending=false, rerun=false
+  function preview(data) {
+    let view = data.base
+    if (!data.conflict) for (const op of data.queue) {
+      view = apply(view,{...changes(view,op),version:view.version+1})
+    }
+    return view
+  }
+  function display(data,online) {
+    if (data.base) render(preview(data),{
+      connected:online && socket?.readyState===1, queued:data.queue.length,
+      conflict:data.conflict, private:data.private
+    })
+  }
+  const update = () => locked(data => display(data,navigator.onLine)).catch(error)
+  channel.onmessage = e => e.data==='logout' ? location.reload() : update()
+  async function refresh(data) {
+    const query = data.base ? '?store='+data.base.store+'&since='+data.base.version : ''
+    const response = await request('state'+query)
+    data.private = response.private
+    data.base = response.snapshot ?? response.patches.reduce(apply,data.base)
+  }
+  function schedule() {
+    clearTimeout(retry)
+    if (!active || document.hidden) return
+    retry=setTimeout(sync,backoff)
+    backoff=Math.min(backoff*2,30000)
+  }
+  function watch() {
+    if (document.hidden || socket?.readyState===0 || socket?.readyState===1) return
+    const ws = socket = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/v1/events')
+    ws.onopen = () => {backoff=1000; update()}
+    ws.onmessage = e => {
+      const {version} = JSON.parse(e.data)
+      locked(data => {if (version>data.base?.version) sync()}).catch(error)
+    }
+    ws.onclose = () => {if (socket===ws) {update(); schedule()}}
+  }
+  async function sync() {
+    if (!active) return
+    if (pending) {rerun=true;return}
+    pending=true
+    clearTimeout(retry)
+    try {
+      // Serialize network work across tabs without blocking local taps on a slow request.
+      await navigator.locks.request('timelog-network',async () => {
+        while (active) {
+          const current = await access()
+          if (!current?.queue.length || current.conflict) break
+          const op = current.queue[0]
+          let result, conflict
+          try { result = await request('commands',op) }
+          catch(e) {
+            if (![409,400,413].includes(e.status)) throw e
+            conflict = e.message
+          }
+          await locked(async data => {
+            if (data.queue[0]?.operationId !== op.operationId) return
+            if (conflict) data.conflict = conflict
+            else {
+              data.base = apply(data.base,result.patch)
+              data.queue.shift()
+            }
+            await access(data)
+          })
+        }
+        const current = await locked(data => data)
+        await refresh(current)
+        await locked(async data => {
+          // A new command may have arrived while fetching updates. Flush it first
+          // so its original expected version cannot be silently advanced.
+          if (data.queue.length && !data.conflict) { rerun=true; return }
+          if (data.base && data.deviceId !== current.deviceId) return
+          data.base=current.base
+          data.private=current.private
+          await access(data)
+          display(data,true)
+          channel.postMessage('update')
+          watch()
+        })
+      })
+    } catch(e) {
+      if (e.status===401) {active=false; socket?.close();login();return}
+      await locked(data => {
+        display(data,false)
+        if (!data.base) error(new Error('暂时无法连接，正在重试'))
+      }).catch(error)
+      schedule()
+    }
+    finally {pending=false; if (rerun) {rerun=false;sync()}}
+  }
+  addEventListener('online',sync)
+  addEventListener('offline',()=>{socket?.close();update()})
+  document.addEventListener('visibilitychange',()=>document.hidden ? socket?.close() : sync())
+  sync()
+  return {
+    async send(fields,version) {
+      await locked(async data=>{
+        if (data.conflict) throw Error('请先处理同步冲突')
+        const view=preview(data)
+        if (view.version!==version) throw Error('记录已更新，请重新操作')
+        const op={...fields,operationId:crypto.randomUUID(),deviceId:data.deviceId,store:view.store,version}
+        changes(view,op)
+        data.queue.push(op)
+        await access(data)
+        display(data,false)
+        channel.postMessage('update')
+      })
+      sync()
+    },
+    async resolve() {
+      await locked(async data=>{
+        if (!data.conflict) return
+        const file=URL.createObjectURL(new Blob([JSON.stringify(data.queue,null,2)],{type:'application/json'}))
+        const a=document.createElement('a')
+        a.download='timelog-conflict.json';a.href=file;a.click()
+        setTimeout(()=>URL.revokeObjectURL(file),10000)
+        data.rejected=[...(data.rejected??[]),...data.queue]
+        data.queue=[];delete data.conflict
+        await access(data)
+        display(data,false)
+      })
+      sync()
+    },
+    async logout() {
+      await navigator.locks.request('timelog-network',()=>locked(async data=>{
+        if (data.queue.length) throw Error('还有未同步的操作')
+        await request('logout',{})
+        active=false
+        await access({queue:[],deviceId:crypto.randomUUID()})
+        channel.postMessage('logout')
+        location.reload()
+      }))
+    }
+  }
+}

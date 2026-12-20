@@ -10,5 +10,7 @@ struct TimeLogActivityAttributes: ActivityAttributes {
         var remainingMs: Double
         /// Absolute deadline keeps the countdown stable across system redraws.
         var remainingEndTs: Date?
+        // Older activities may not yet have a target for a safe stop action.
+        var entryID: UUID? = nil
     }
 }

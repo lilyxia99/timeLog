@@ -1,0 +1,118 @@
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { WebSocketServer } from 'ws'
+import { Invalid, Conflict } from '../web/model.mjs'
+
+const assets = new Map(Object.entries({
+  'index.html':'text/html', 'style.css':'text/css', 'app.mjs':'text/javascript',
+  'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
+  'manifest.webmanifest':'application/manifest+json', 'sw.js':'text/javascript'
+}).map(([file,type]) => ['/'+file,[type,readFileSync(new URL('../web/'+file,import.meta.url))]]))
+
+export function service(store, {origin,token} = {}) {
+  if (origin || token) {
+    if (!origin?.startsWith('https://') || new URL(origin).origin !== origin || !token || token.length < 32)
+      throw Error('Set HTTPS APP_ORIGIN without a path and TIMELOG_TOKEN (32+ random characters)')
+  }
+  const events = new WebSocketServer({noServer:true, maxPayload:1024})
+  const sessions = new Map()
+  const equal = value => typeof value === 'string' && Buffer.byteLength(value) === Buffer.byteLength(token)
+    && timingSafeEqual(Buffer.from(value), Buffer.from(token))
+  const localOrigin = () => 'http://127.0.0.1:'+server.address().port
+  const expected = () => origin || localOrigin()
+  const session = req => req.headers.cookie?.match(/(?:^|; *)__Host-timelog=([a-f0-9]+)/)?.[1]
+  const allowed = req => req.headers.host === new URL(expected()).host &&
+    (!req.headers.origin || req.headers.origin === expected()) &&
+    (!req.headers['sec-fetch-site'] || ['none','same-origin'].includes(req.headers['sec-fetch-site']))
+  const native = req => !req.headers.origin && (token
+    ? req.headers.authorization?.startsWith('Bearer ') && equal(req.headers.authorization.slice(7))
+    : req.headers['x-timelog-client'] === 'native')
+  const auth = req => !token || native(req) || sessions.get(session(req)) > Date.now()
+  const server = createServer(async (req,res) => {
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'")
+    function send(code, data) {
+      res.writeHead(code,{'Content-Type':'application/json'})
+      res.end(JSON.stringify(data))
+    }
+    try {
+      if (!allowed(req)) return send(403,{error:'来源不符'})
+      const url = new URL(req.url,expected())
+      const path = url.pathname
+      if (req.method === 'GET') {
+        const asset = assets.get(path === '/' || path === '/mini' ? '/index.html' : path)
+        if (asset) {
+          res.writeHead(200,{'Content-Type':asset[0]+'; charset=utf-8'})
+          return res.end(asset[1])
+        }
+        if (path === '/health') return send(200,{ok:true})
+        if (!auth(req)) return send(401,{error:'请登录'})
+        if (path === '/api/v1/state') {
+          const since = Number(url.searchParams.get('since') ?? -1)
+          return send(200,{...store.read(since,url.searchParams.get('store')),private:!!token})
+        }
+      }
+      if (req.method !== 'POST') return send(404,{error:'未知路径'})
+      if ((!native(req) && req.headers.origin !== expected()) || req.headers['content-type']?.split(';')[0] !== 'application/json')
+        return send(403,{error:'请求来源或格式有误'})
+      const chunks = []
+      let size = 0
+      for await (const buf of req) {
+        size += buf.length
+        if (size > 65536) return send(413,{error:'请求过大'})
+        chunks.push(buf)
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      if (path === '/api/v1/login' && token) {
+        if (!equal(body?.token)) return send(401,{error:'访问密钥不正确'})
+        const sid = randomBytes(32).toString('hex')
+        sessions.set(sid,Date.now()+86400000)
+        res.setHeader('Set-Cookie','__Host-timelog='+sid+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400')
+        return send(200,{ok:true})
+      }
+      if (!auth(req)) return send(401,{error:'请登录'})
+      if (path === '/api/v1/logout') {
+        sessions.delete(session(req))
+        res.setHeader('Set-Cookie','__Host-timelog=; Secure; HttpOnly; Path=/; Max-Age=0')
+        for (const client of events.clients) if (!client.authorized()) client.close()
+        return send(200,{ok:true})
+      }
+      if (path !== '/api/v1/commands') return send(404,{error:'未知路径'})
+      const result = store.write(body)
+      send(200,result)
+      if (!result.repeated) for (const client of events.clients) {
+        if (client.authorized()) client.send(JSON.stringify({version:result.version}))
+      }
+    } catch(e) {
+      if (e instanceof Conflict) return send(409,{error:e.message})
+      if (e instanceof Invalid || e instanceof SyntaxError) return send(400,{error:e.message})
+      console.error('Request failed:',e.code || e.name)
+      send(500,{error:'保存失败'})
+    }
+  })
+  server.on('upgrade',(req,socket,head) => {
+    if (!allowed(req) || !auth(req) || req.url !== '/api/v1/events' ||
+       (req.headers.origin !== expected() && !native(req) && token)) {
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
+      return
+    }
+    events.handleUpgrade(req,socket,head,client => {
+      client.on('error',() => client.terminate())
+      client.authorized = () => auth(req)
+      client.alive = true
+      client.on('pong',() => {client.alive=true})
+      client.send(JSON.stringify({version:store.version}))
+    })
+  })
+  const interval = setInterval(() => {
+    for (const [id,expires] of sessions) if (expires <= Date.now()) sessions.delete(id)
+    for (const c of events.clients) {
+      if (!c.authorized() || !c.alive) c.terminate()
+      else { c.alive=false; c.ping() }
+    }
+  },30000).unref()
+  server.on('close',() => clearInterval(interval))
+  return {server,events,listen:port => server.listen(port,origin?'0.0.0.0':'127.0.0.1')}
+}

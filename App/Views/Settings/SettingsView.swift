@@ -34,6 +34,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                #if DEBUG && targetEnvironment(simulator)
+                NavigationLink("网页联调（本机测试库）") { LocalSyncPreview() }
+                #endif
                 Section("设置项目") {
                     DisclosureGroup(isExpanded: $displayExpanded) {
                         Picker("外观", selection: appearance) {

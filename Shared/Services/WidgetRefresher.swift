@@ -95,7 +95,8 @@ enum WidgetRefresher {
             categoryColorHex: category.colorHex,
             startTs: entry.startTs,
             remainingMs: remainingMs,
-            remainingEndTs: now.addingTimeInterval(remainingMs / 1000)
+            remainingEndTs: now.addingTimeInterval(remainingMs / 1000),
+            entryID: entry.id
         )
         return hasActiveActivity ? .update(state) : .start(state)
     }
@@ -128,13 +129,13 @@ enum WidgetRefresher {
         forceGoalReminders: Bool = false
     ) async {
         await updateActivity(context: context, now: now)
+        saveWidgetSnapshot(context: context, now: now)
+        reloadWidgetTimelines()
         await GoalReminderService.rescheduleIfAuthorized(
             in: context,
             now: now,
             force: forceGoalReminders
         )
-        saveWidgetSnapshot(context: context, now: now)
-        reloadWidgetTimelines()
     }
 
     @MainActor
@@ -359,7 +360,8 @@ enum WidgetRefresher {
             categoryColorHex: category.colorHex,
             startTs: running.startTs,
             remainingMs: remaining,
-            remainingEndTs: now.addingTimeInterval(remaining / 1000)
+            remainingEndTs: now.addingTimeInterval(remaining / 1000),
+            entryID: running.id
         )
         // The Live Activity view reads its category buttons from the shared
         // snapshot. Publish it before requesting the presentation so the first

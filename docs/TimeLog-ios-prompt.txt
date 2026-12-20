@@ -1,0 +1,1 @@
+继续在 Mac 的 TimeLog 仓库统一开发 iOS、Web 和服务器，阅读 docs/TimeLog-prompts.md、docs/TimeLog-handoff.md 及 contracts/v1/README.md，核对已实现部分和剩余范围。Luna 仅负责服务器勘察和部署。保持正式 iOS 记录与联调库隔离，原生 Widget、灵动岛、快捷指令和 Live Activity 必须保留。先在隔离样例库验证新增功能、迁移和回滚，不上传真实数据。按变更运行对应的原生和网页测试，发布包只通过 deploy/package.sh 的文件清单构建。

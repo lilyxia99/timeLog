@@ -1,0 +1,18 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { openStore } from './store.mjs'
+import { service } from './http.mjs'
+
+const {APP_ORIGIN:origin,TIMELOG_TOKEN:token,DATA_DIR,PORT='4317'} = process.env
+if (process.env.NODE_ENV === 'production' && (!origin || !token)) throw Error('Missing origin or token')
+const dir = DATA_DIR || fileURLToPath(new URL('data/',import.meta.url))
+mkdirSync(dir,{recursive:true,mode:0o700})
+const store = openStore(join(dir,'timelog.sqlite'))
+const api = service(store,{origin,token})
+api.listen(Number(PORT))
+api.server.on('listening',() => console.log(origin || 'http://127.0.0.1:'+api.server.address().port))
+for (const signal of ['SIGINT','SIGTERM']) process.once(signal,() => {
+  for (const client of api.events.clients) client.terminate()
+  api.server.close(() => store.close())
+})

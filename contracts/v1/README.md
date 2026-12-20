@@ -1,0 +1,44 @@
+# TimeLog 同步协议 v1 · 本机联调
+
+单用户、单服务实例。所有 HTTP 写请求使用 application/json，最大 65536 字节。时间戳是 UTC 毫秒，日界线由浏览器所在时区决定。日期型待办暂用当地零点表示，旅行跨时区尚需决策。所有 ID 用小写 UUID 字符串。现有 iOS 分类 ID 与服务器的初始 ID 不相同，不得依名称自动合并历史记录。
+
+- GET /api/v1/state 返回 {snapshot, private}。snapshot 包含 store、version、categories、entries、todos。
+- GET /api/v1/state?store=UUID&since=版本 返回 {patches, private}，按版本顺序覆盖同 ID 记录并删除 deleted 中的 ID。跨库、未来版本、超过 100 条补丁则返回完整 snapshot。
+- WebSocket /api/v1/events 在连接成功及提交后发送 {version}。重连必须补拉。连接仅传版本号，不传计时秒数。
+- POST /api/v1/commands 每次提交一个命令，返回 {version, patch}。相同 operationId 与相同请求重试会返回首次补丁以及 repeated=true，不得以旧补丁覆盖更新版本。版本或目标不符返回 409。400 表示数据有误，401 需要登录，403 来源被拒。失败需保留原始操作，禁止自动把旧停止命令改成新 ID。
+- 部署模式需要独立 HTTPS 域名。浏览器 POST /api/v1/login 提交 {token} 并获取 HttpOnly 会话，POST /api/v1/logout 提交 {} 注销。非浏览器可用 Bearer 密钥。模拟器联调客户端只使用回环开发模式的 X-TimeLog-Client 请求头，不接收真实密钥。
+
+## 请求样例
+
+以下为结构示例，store、category、version 按首次读取替换。新操作生成新的 operationId，重试必须原样复用。首次开始 target 为 null，切换时填正在运行的记录 ID。
+
+```json
+{
+  "type": "start",
+  "store": "3f656e30-361e-4b5e-846e-d8f8f2cf43cc",
+  "version": 0,
+  "deviceId": "35568a53-5d4e-44b5-bc59-d9814ce4485b",
+  "operationId": "4c7e6a66-82d6-47df-8925-681e7fd24582",
+  "id": "542a19d0-1f49-468d-b7ea-767752f1a632",
+  "category": "4cae37e9-4307-4a7c-b2b9-5008d4da4c83",
+  "target": null,
+  "at": 1767225600000
+}
+```
+
+| type | 除 store、version、deviceId、operationId、type 外的字段 |
+| --- | --- |
+| start | id、category、target、at、可选 notes。事务内先结束旧计时 |
+| stop | target、at |
+| note | id、notes |
+| add / edit | id、category、startTs、endTs、notes。此版拒绝重叠 |
+| category | id、name、colorHex |
+| todo | id、date、text |
+| check | id、done |
+| delete | id，仅限已结束记录或待办 |
+
+## 回归入口
+
+- server/store.test.mjs 覆盖 SQLite 重启、重试、过期停止、并发、跨日和删除。
+- tests/browser.cjs 在临时端口以两个独立 Chrome 会话联调，使用内存库。
+- tests/NativeSmoke.swift 与 tests/native-smoke.mjs 使用临时端口，验证 Swift 收发。

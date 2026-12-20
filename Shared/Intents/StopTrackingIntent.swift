@@ -12,13 +12,19 @@ struct StopTrackingIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let now = Date.now
-        WidgetRefresher.publishOptimisticStop(now: now)
+        await Self.stop(in: testContainer ?? ModelContainerFactory.makeShared())
+        return .result()
+    }
 
-        let container = testContainer ?? ModelContainerFactory.makeShared()
+    @MainActor
+    static func stop(in container: ModelContainer, expectedID: UUID? = nil) async {
+        let now = Date.now
         let context = ModelContext(container)
+        if let expectedID, TrackingService.runningEntry(in: context)?.id != expectedID {
+            return
+        }
+        // TrackingService publishes the revision. Refresh once with the saved state.
         let didStop = TrackingService.stop(in: context, now: now)
-        AppGroup.markDataChanged()
         await WidgetRefresher.refreshAllAwaitingActivityUpdate(
             context: context,
             now: now,
@@ -27,6 +33,22 @@ struct StopTrackingIntent: LiveActivityIntent {
         if didStop {
             WidgetRefresher.reloadGoalAndMedalWidgets()
         }
+    }
+}
+
+struct StopDisplayedTimerIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "停止当前显示的计时"
+    static var isDiscoverable: Bool = false
+    static var openAppWhenRun: Bool = false
+    @Parameter(title: "记录 ID") var entryID: String
+
+    init() {}
+    init(entryID: UUID) { self.entryID = entryID.uuidString }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard let target = UUID(uuidString: entryID) else { return .result() }
+        await StopTrackingIntent.stop(in: ModelContainerFactory.makeShared(), expectedID: target)
         return .result()
     }
 }

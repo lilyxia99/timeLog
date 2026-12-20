@@ -28,7 +28,6 @@ struct StartCategoryIntent: LiveActivityIntent {
             now: now,
             onPreviousEntryEnded: WidgetRefresher.reloadGoalAndMedalWidgets
         )
-        AppGroup.markDataChanged()
         // Await ActivityKit before asking WidgetKit for a reload. This intent
         // can run while the app is closed and the background execution window
         // should be spent creating the Live Activity first.
@@ -42,6 +41,7 @@ struct StartCategoryIntent: LiveActivityIntent {
         // versions the compact leading label can remain at the transition's
         // shifted position. Re-publishing the same state after that transition
         // settles restores the normal layout without changing the timer.
+        guard LiveActivityPreferences.liveActivityEnabled() else { return .result() }
         try? await Task.sleep(for: .milliseconds(420))
         await WidgetRefresher.updateActivity(context: context, now: .now)
         return .result()

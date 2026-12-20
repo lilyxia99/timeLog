@@ -18,6 +18,7 @@ struct TimeLogLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     HStack(spacing: 8) {
+                        LiveStopButton(state: context.state)
                         Text(timerInterval: context.state.startTs...Date.distantFuture, countsDown: false)
                             .monospacedDigit()
                             .lineLimit(1)
@@ -70,6 +71,23 @@ struct TimeLogLiveActivity: Widget {
 
 }
 
+private struct LiveStopButton: View {
+    let state: TimeLogActivityAttributes.ContentState
+
+    var body: some View {
+        if let id = state.entryID {
+            Button(intent: StopDisplayedTimerIntent(entryID: id)) {
+                Image(systemName: "stop.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.red)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("停止计时")
+        }
+    }
+}
+
 struct LiveActivityLockScreenView: View {
     let state: TimeLogActivityAttributes.ContentState
 
@@ -82,7 +100,7 @@ struct LiveActivityLockScreenView: View {
                 Text(timerInterval: state.startTs...Date.distantFuture, countsDown: false)
                     .monospacedDigit()
                     .lineLimit(1)
-                // Top-right, matching the home and lock screen widgets.
+                LiveStopButton(state: state)
                 Link(destination: NoteShortcut.url()) {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 13, weight: .semibold))
