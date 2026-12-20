@@ -77,7 +77,7 @@ export function openStore(path) {
           return {version:seen.version, repeated:true, patch:JSON.parse(seen.patch)}
         }
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
-        if ([op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
+        if (!['plan','replan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
         const patch = {...changes(state,op), version:state.version+1}
         for (const kind of ['entries','categories','todos']) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))

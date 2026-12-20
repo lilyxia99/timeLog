@@ -1,0 +1,147 @@
+import {dayStart, shiftDay, slices} from './model.mjs'
+
+export const pad=n=>String(n).padStart(2,'0')
+export const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+export function duration(ms) {
+  const seconds=Math.max(0,Math.floor(ms/1000))
+  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(pad).join(':')
+}
+export function stamp(ms,withDate=false) {
+  const d=new Date(ms)
+  const day=[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+  const clock=pad(d.getHours())+':'+pad(d.getMinutes())
+  return withDate ? day+'T'+clock+':'+pad(d.getSeconds()) : clock
+}
+export function ink(hex) {
+  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4)
+  return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2] > 0.179 ? '#000000' : '#ffffff'
+}
+export function colors(c) {
+  return `--fill:${c.colorHex};--ink:${ink(c.colorHex)}`
+}
+export function weekDays(day) {
+  const monday=shiftDay(day,-((new Date(day).getDay()+6)%7))
+  return Array.from({length:7},(_,i)=>shiftDay(monday,i))
+}
+export const sum=rows=>rows.reduce((s,r)=>s+r.to-r.from,0)
+const hour=3600000
+// Map elapsed intervals to wall-clock rows. Give a repeated hour its own
+// row across the week, and leave missing hours blank on clock-change days.
+export function hourSlots(day) {
+  const end=shiftDay(day,1)
+  const slots=[]
+  for(let start=day; start<end;){
+    const d=new Date(start)
+    const h=d.getHours(), offset=d.getMinutes()/60
+    const next=Math.min(end,start+(60-d.getMinutes())*60000)
+    const key=slots.some(s=>s.key===h)?h+0.5:h
+    slots.push({start,end:next,key,offset})
+    start=next
+  }
+  return slots
+}
+export function fragments(row,slots) {
+  return slots.filter(s=>row.from<s.end && row.to>s.start).map(s=>({
+    key:s.key,
+    a:s.offset+(Math.max(row.from,s.start)-s.start)/hour,
+    b:s.offset+(Math.min(row.to,s.end)-s.start)/hour
+  }))
+}
+const hourName=key=>pad(Math.floor(key))+(Number.isInteger(key)?'':'⁺')
+const dayName=day=>new Date(day).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})
+function header(days,selected,now) {
+  return days.map(({date,rows},i)=>{
+    const here=dayStart(now)===date
+    const recorded=sum(rows)
+    return `<button data-pick="${date}" aria-label="${dayName(date)}，已记录 ${duration(recorded)}"
+      ${date===selected?'aria-pressed="true"':''} ${here?'aria-current="date"':''}>
+      <span>周${'一二三四五六日'[i]}</span><b>${new Date(date).getDate()}</b>
+      <small>${recorded?duration(recorded).slice(0,5):'—'}</small></button>`
+  }).join('')
+}
+function tag(row,cat,planned,day) {
+  const end=row.to===shiftDay(day,1)?'24:00':stamp(row.to)
+  const name=(planned?(row.done?'✓ ':'')+row.text+' · ':'')+cat.name
+  const details=`${name}  ${stamp(row.from)}–${end}  ${duration(row.to-row.from)}`
+  const label=details+(row.notes?'  '+row.notes:'')
+  return {
+    attrs:`data-${planned?'plan':'entry'}="${row.id}" title="${esc(label)}" aria-label="${esc(label)}"`,
+    name:esc(name), range:stamp(row.from)+'–'+end
+  }
+}
+function track(data,cats,now,planned=false) {
+  const byHour=new Map(data.slots.map(s=>[s.key,[]]))
+  for (const row of data.rows) {
+    const c=cats.get(row.category)
+    const label=tag(row,c,planned,data.date)
+    for(const {key,a,b} of fragments(row,data.slots)) {
+      byHour.get(key).push(`<button class="tile" ${label.attrs}
+        style="${colors(c)};left:${100*a}%;width:${100*(b-a)}%">
+        <span>${label.name}${row.notes?' · '+esc(row.notes):''}</span></button>`)
+    }
+  }
+  return data.slots.map(s=>{
+    const current=!planned && now>=s.start && now<s.end
+    const marker=current?`<i class="needle" style="left:${100*(s.offset+(now-s.start)/hour)}%"></i>`:''
+    return `<div class="lane ${current?'current':''}" data-slot="${s.start}" data-offset="${s.offset}" data-type="${planned?'plan':'entry'}">${byHour.get(s.key).join('')}${marker}</div>`
+  })
+}
+function daily(data,plans,cats,now,compare) {
+  const ticks='<div class="ticks">'+[0,10,20,30,40,50,60].map(n=>`<span>${n}</span>`).join('')+'</div>'
+  const actual=track(data,cats,now)
+  const expected=compare?track({...data,rows:plans},cats,now,true):[]
+  const titles=compare?`<b>计划</b><span></span><b>实际</b>${ticks}`:''
+  const rows=data.slots.map((s,i)=>`${expected[i]??''}<span class="hour">${hourName(s.key)}</span>${actual[i]}`).join('')
+  return `<div class="daily ${compare?'compare':''}">${titles}<span></span>${ticks}${rows}</div>`
+}
+function weekly(days,cats,day,now) {
+  const keys=[...new Set(days.flatMap(d=>d.slots.map(s=>s.key)))].sort((a,b)=>a-b)
+  const pct=100/keys.length
+  const axis=keys.map(k=>`<span class="hour">${hourName(k)}</span>`).join('')
+  const columns=days.map(data=>{
+    const background=keys.map(key=>`<div class="cell ${data.slots.some(s=>s.key===key)?'':'skipped'}"></div>`).join('')
+    const blocks=data.rows.map(row=>{
+      const c=cats.get(row.category)
+      const label=tag(row,c,false,data.date)
+      const segments=[]
+      for (const part of fragments(row,data.slots)) {
+        const index=keys.indexOf(part.key)
+        const prev=segments.at(-1)
+        if(prev && prev.to===index+part.a) prev.to=index+part.b
+        else segments.push({from:index+part.a,to:index+part.b})
+      }
+      return segments.map(({from,to})=>`<button class="tile" ${label.attrs}
+        style="${colors(c)};top:${pct*from}%;height:${pct*(to-from)}%">
+        <span>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span></button>`).join('')
+    }).join('')
+    const current=data.slots.find(s=>s.start<=now && now<s.end)
+    const marker=current?`<i class="needle" style="top:${pct*(keys.indexOf(current.key)+current.offset+(now-current.start)/hour)}%"></i>`:''
+    return `<div class="weekcol ${data.date===day?'selected':''}">${background}${blocks}${marker}</div>`
+  }).join('')
+  return `<div class="weekly" style="--count:${keys.length}"><div class="hours">${axis}</div>${columns}</div>`
+}
+export function calendarView(state,day,now,mode,icon) {
+  const week=mode==='week', compare=mode==='compare'
+  const days=weekDays(day).map(date=>({date,slots:hourSlots(date),rows:slices(state.entries,date,now)}))
+  const selected=days.find(d=>d.date===day)
+  const plans=compare?slices(state.todos.filter(t=>t.startTs),day,now):[]
+  const cats=new Map(state.categories.map(c=>[c.id,c]))
+  const grid=week?weekly(days,cats,day,now):daily(selected,plans,cats,now,compare)
+  const rows=week?days.flatMap(d=>d.rows):selected.rows
+  const total=sum(rows)
+  const live=rows.some(e=>!e.endTs) && (week?days:[selected]).some(d=>d.date===dayStart(now))
+  const html=`<section class="calendar ${week?'seven':''}">
+    <div class="heading"><h2>${week?'不周山':compare?'计划与变化':day===dayStart(now)?'今日方块':'每日方块'}</h2>
+    <div class="row">
+      ${compare?`<button class="link" data-schedule>${icon('plus')}计划</button>`:''}
+      <button class="link" data-add>${icon('plus')}补录</button>
+      <button id="expand" aria-label="切换全屏预览" aria-pressed="${document.body.classList.contains('focus-grid')}">${icon(document.body.classList.contains('focus-grid')?'close':'expand')}</button>
+    </div></div>
+    <div class="daystrip">${header(days,day,now)}</div>
+    ${grid}
+    <div class="chartfoot"><span>${week?'全周':'当日'}已记录 <b ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</b></span>
+      <span>${compare?'计划 '+duration(sum(plans)):week?'点日期查看当天':'每行 1 小时'}</span></div>
+  </section>`
+  return {html,rows,live}
+}

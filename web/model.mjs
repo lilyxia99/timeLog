@@ -60,6 +60,19 @@ export function changes(state, op) {
       requireValue(typeof op.colorHex === 'string' && /^#[a-f0-9]{6}$/i.test(op.colorHex))
       return {categories:[{id:fresh(),name,colorHex:op.colorHex}]}
     }
+    case 'plan':
+    case 'replan': {
+      const previous = todos.find(t => t.id === op.id)
+      if (op.type === 'plan') fresh()
+      else requireValue(previous?.startTs, '找不到原计划')
+      const startTs = time(op.startTs), endTs = time(op.endTs)
+      requireValue(startTs < endTs, '结束时间必须晚于开始时间')
+      requireValue(todos.every(t => !t.startTs || t.id === op.id || t.endTs <= startTs || t.startTs >= endTs),
+        '与已有计划重叠，请调整时间')
+      const title = text(op.text,300).trim()
+      requireValue(title, '请填写计划名称')
+      return {todos:[{id:op.id,date:startTs,startTs,endTs,category:category(),text:title,done:previous?.done ?? false}]}
+    }
     case 'todo': {
       const title = text(op.text, 300).trim()
       requireValue(title, '请输入待办')

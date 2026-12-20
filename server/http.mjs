@@ -6,7 +6,7 @@ import { Invalid, Conflict } from '../web/model.mjs'
 
 const assets = new Map(Object.entries({
   'index.html':'text/html', 'style.css':'text/css', 'app.mjs':'text/javascript',
-  'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
+  'timeline.mjs':'text/javascript', 'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
   'manifest.webmanifest':'application/manifest+json', 'sw.js':'text/javascript'
 }).map(([file,type]) => ['/'+file,[type,readFileSync(new URL('../web/'+file,import.meta.url))]]))
 

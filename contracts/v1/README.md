@@ -36,6 +36,7 @@
 | add / edit | id、category、startTs、endTs、notes。此版拒绝重叠 |
 | category | id、name、colorHex |
 | todo | id、date、text |
+| plan / replan | id、category、startTs、endTs、text。创建或编辑带时段的待办，date 取开始时间。可安排未来时段，计划之间不能重叠，编辑保留完成状态。计划不计入实际用时 |
 | check | id、done |
 | delete | id，仅限已结束记录或待办 |
 
