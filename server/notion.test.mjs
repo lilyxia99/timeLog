@@ -10,18 +10,19 @@ import {legacyRows} from '../web/notion-ui.mjs'
 
 const config={dataSourceId:randomUUID(),token:'test-only',fields:{id:'ID',title:'标题',start:'时间',category:'分类',notes:'备注',minutes:'分钟'}}
 const properties=Object.fromEntries(Object.entries({ID:'rich_text',标题:'title',时间:'date',分类:'select',备注:'rich_text',分钟:'number',完成:'checkbox'}).map(([name,type])=>[name,{type}]))
-function mock(){
+function mock(schema=properties){
   const calls=[],pages=[]
   const http=async(url,options)=>{
     const {method}=options
     const body=options.body&&JSON.parse(options.body)
     calls.push({url,method,body})
-    if(method==='GET') return Response.json({properties})
-    if(url.endsWith('/query')) return Response.json({results:pages.filter(p=>
+    if(method==='GET' && url.includes('/pages/'))return Response.json(pages.find(p=>url.endsWith(p.id)))
+    if(method==='GET') return Response.json({properties:schema})
+    if(url.endsWith('/query')) return Response.json({results:pages.filter(p=>(!p.parent || url.includes(p.parent.data_source_id)) && (
       p.properties.ID.rich_text[0]?.plain_text===(body.filter.or?.[0]??body.filter).rich_text.equals ||
-      p.properties.时间.date.start===body.filter.or?.[1].date.equals)})
-    const page=method==='PATCH'?pages.find(p=>url.endsWith(p.id)):{id:randomUUID()}
-    page.properties=body.properties
+      p.properties.时间.date.start===body.filter.or?.[1]?.date?.equals))})
+    const page=method==='PATCH'?pages.find(p=>url.endsWith(p.id)):{id:randomUUID(),parent:body.parent}
+    page.properties={...page.properties,...body.properties}
     page.properties.ID.rich_text=[{plain_text:body.properties.ID.rich_text[0].text.content}]
     if(method==='POST') pages.push(page)
     return Response.json(page)
@@ -593,4 +594,63 @@ test('note page names use the block start in the configured time zone',async()=>
   assert.equal(format('2026-07-01T04:05:00Z'),'12:05 AM ---> 2026-07-01')
   assert.equal(format('2026-07-01T16:05:00Z'),'12:05 PM ---> 2026-07-01')
   assert.equal(noteTitle('{HH}:{mm} · {分类}',Date.parse('2026-12-22T20:47Z'),'America/New_York','创作'),'15:47 · 创作')
+})
+
+test('running note reuses legacy binding, links after stop and keeps its title and text',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-link-'))
+  const source=randomUUID(),notes=randomUUID()
+  const remote=mock({...properties,实际时间:{type:'relation',relation:{data_source_id:source}}})
+  const db=openStore(':memory:',null,{...remote,settingsPath:join(dir,'private.json')})
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  const fields={title:'标题',id:'ID',start:'时间'}
+  await db.notion.control({action:'save',token:config.token,timeZone:'America/New_York',routes:[
+    {kind:'entries',dataSourceId:source,fields,categories:null,dateMode:'range'},
+    {kind:'notes',dataSourceId:notes,fields:{...fields,notes:'备注'},categories:null}]})
+  await enable(db)
+  const id=randomUUID(),write=writer(db)
+  write({type:'start',id,at:3000,target:null,notes:'初稿'})
+  await db.notion.run()
+  const page=remote.pages[0]
+  assert.equal(page.properties.ID.rich_text[0].plain_text,'web:'+id)
+  page.properties.ID.rich_text[0].plain_text='note:'+id
+  write({type:'note',id,notes:'新内容'})
+  await db.notion.run()
+  assert.equal(page.properties.备注.rich_text[0].text.content,'新内容')
+  write({type:'stop',target:id,at:8000})
+  await db.notion.run()
+  await db.notion.run()
+  assert.equal(remote.pages.length,2)
+  assert.deepEqual(page.properties.实际时间.relation,[{id:remote.pages[1].id}])
+  assert.deepEqual(page.properties.ID,remote.pages[1].properties.ID)
+  assert.equal(remote.calls.at(-1).body.properties.备注,undefined)
+  write({type:'note',id,notes:'结束后修改'})
+  await db.notion.run()
+  await db.notion.run()
+  assert.equal(page.properties.备注.rich_text[0].text.content,'结束后修改')
+  assert.equal(remote.pages.length,2)
+})
+
+test('a second device editing during a note POST updates that page even before indexing',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-fast-'))
+  const remote=mock(),id=randomUUID()
+  let write
+  const http=async(url,options)=>{
+    const response=await remote.http(url,options)
+    if(url.endsWith('/pages') && options.method==='POST')
+      write({type:'note',id,notes:'菜单栏修改',deviceId:randomUUID()})
+    return response
+  }
+  const db=openStore(':memory:',null,{...remote,http,settingsPath:join(dir,'private.json')})
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  write=writer(db)
+  const route={kind:'notes',categories:null,dataSourceId:randomUUID(),fields:{title:'标题',id:'ID',start:'时间',notes:'备注'}}
+  await db.notion.control({action:'save',token:config.token,routes:[route],timeZone:'America/New_York'})
+  await enable(db)
+  write({type:'start',id,at:4000,target:null,notes:'网页初稿'})
+  await db.notion.run()
+  await db.notion.run()
+  assert.equal(remote.calls.filter(c=>c.url.endsWith('/query')).length,1)
+  assert.equal(remote.pages.length,1)
+  assert.equal(remote.pages[0].properties.备注.rich_text[0].text.content,'菜单栏修改')
+  assert.equal(db.notion.status().pending,0)
 })

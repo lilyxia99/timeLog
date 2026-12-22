@@ -113,12 +113,20 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     }
     return [today,tomorrow]
   }
+  function actualPage(id,source){
+    const i=config.routes.findIndex(r=>r.kind==='entries' && r.dataSourceId===source)
+    if(i<0)return
+    return workers[i].pageId(id)??(inbound?.find(id)?.source===source?id:undefined)
+  }
+  function actualSaved(id){
+    for(const worker of workers)worker.linkNote(id)
+  }
   function worker(r,token,zone){
     const rule=config.inbound?.rules.find(x=>x.source===r.dataSourceId && x.kind===r.kind)
     // A transfer changes ownership in the same SQLite transaction as the edit.
     const planOwner=id=>config.routes.find((route,i)=>route.kind==='plans' &&
       workers[i]?.binding(id)?.pageId)?.dataSourceId
-    return notionSync(db,{...r,getNoteTitle:()=>config.noteTitle,catalogProperties:(...args)=>library?.properties(...args),timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+    return notionSync(db,{...r,actualPage,actualSaved,getNoteTitle:()=>config.noteTitle,catalogProperties:(...args)=>library?.properties(...args),timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
   }
   function routePlan(row){
     const old=read().todos.find(x=>x.id===row.id)

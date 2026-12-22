@@ -727,7 +727,7 @@ function editDefinition(key,row){
 }
 function askSeries(op,submit){
   const old=state.todos.find(r=>r.id===op.id)
-  if(!old?.occurrence || !['replan','movePlan','seriesPlan','reclassify'].includes(op.type) ||
+  if(!old?.occurrence || old.exception || !['replan','movePlan','seriesPlan','reclassify'].includes(op.type) ||
     op.following!==undefined || (op.routine!==undefined && op.routine!==old.routine))return false
   const modal=$('#seriesScope')
   modal.onclick=e=>{
@@ -994,7 +994,7 @@ function editEntry(row,slot,planned=false) {
     <label hidden>方向<select name="direction"><option value="1">向后排</option><option value="-1" ${planned?'':'selected'}>向前补</option></select></label></div>
     <div class="hint" id="repeatPreview" aria-live="polite" hidden></div>
     ${noteField(row)}`
-  const title=planned?(row?(row.startTs?'编辑计划':'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
+  const title=planned?(row?(row.startTs?(row.exception?'编辑计划 · 仅这一次':'编辑计划'):'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
   function ranges(f){
     return repeatRanges(parse(f.startDate+'T'+f.start,row?.startTs),parse(f.endDate+'T'+f.end,row?.endTs),
       f.repeat,Number(f.count),Number(f.direction))

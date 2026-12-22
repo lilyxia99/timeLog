@@ -49,7 +49,7 @@ function carryPlan(page,from,to,category){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule,catalogProperties},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule,catalogProperties,actualPage},http,spacing){
   // Reuse the import mapping without changing the persistent queue identity.
   const categoryField=f?.category || rule?.category
   let schema,last=0
@@ -92,12 +92,22 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     // Never adopt it by title, category, or time alone.
     const start=row.day??iso(row.startTs),end=row.day??iso(row.endTs)
     const lookup=dateMode==='end'?end:start
-    const idFilter={property:f.id,rich_text:{equals:key}}
+    // Jobs keep their old namespace. Both databases use the actual block's ID.
+    const note=key.startsWith('note:')
+    const external=note?'web:'+key.slice(5):key
+    const relation=note && schema['实际时间']?.relation?.data_source_id
+    const actual=relation && actualPage?.(row.id,relation)
+    const idFilter={property:f.id,rich_text:{equals:external}}
     // Multiple tasks can share a day or start alongside a tracked block.
-    const filter=key.startsWith('todo:') || key.startsWith('note:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
+    const filter=note?{or:[idFilter,{property:f.id,rich_text:{equals:key}},
+      ...(actual?[{property:'实际时间',relation:{contains:actual}}]:[])]}:key.startsWith('todo:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
     let linked
     const move=row.move
-    if(move){
+    if(note && row.boundPage){
+      linked=await call('pages/'+row.boundPage)
+      if(linked.id!==row.boundPage || linked.parent?.data_source_id!==source || linked.archived || linked.in_trash)
+        throw problem('情绪页面已移动或删除，未重复创建',-1)
+    }else if(move){
       if(!uuid(row.boundPage) || !uuid(move.from)) throw problem(fieldError,-1)
       linked=await call('pages/'+row.boundPage)
       const owner=linked.parent?.data_source_id
@@ -122,7 +132,16 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
         throw problem('原页面已移除或关联改变，未覆盖',-1)
     }
     const result=linked?{results:[linked]}:await call('data_sources/'+source+'/query',{page_size:10,filter})
-    const matches=linked?[linked]:result.results.filter(p=>p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')===key)
+    if(note && result.results.length){
+      const p=result.results[0],props=p.properties
+      const value=props?.[f.id]?.rich_text?.map(t=>t.plain_text).join('')
+      const refs=props?.['实际时间']?.relation??[]
+      const same=actual && refs.some(t=>t.id===actual)
+      if(result.has_more || result.results.length!==1 || (value && value!==external && value!==key) ||
+        (!value && !same && p.id!==row.boundPage) || (actual && refs.length && !same))
+        throw problem('情绪页编号或实际时间关联冲突，未覆盖',-1)
+    }
+    const matches=note?result.results:linked?[linked]:result.results.filter(p=>p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')===key)
     if(result.has_more || matches.length>1 || (!matches.length && result.results.some(p=>{
       const id=p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')??''
       return !id.startsWith('todo:') || !uuid(id.slice(5))
@@ -144,10 +163,12 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     if(dates.end && Date.parse(dates.start)>Date.parse(dates.end))
       throw problem('保留另一端后时间倒置，请检查 Notion 日期范围',-1)
     const properties={
-      [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
+      [f.id]:{rich_text:rich(external)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
     }
     if(key.startsWith('note:') && matches.length) delete properties[f.title]
-    if(linked || (row.onlyStatus && matches.length)){
+    if(actual && !matches[0]?.properties?.['实际时间']?.relation?.length)
+      properties['实际时间']={relation:[{id:actual}]}
+    if((linked && !note) || (row.onlyStatus && matches.length)){
       // A completion change must not rewrite a Notion-authored title or deadline.
       delete properties[f.id]
       if(row.onlyStatus || !row.text) delete properties[f.title]
@@ -180,6 +201,12 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
         for(const name of Object.keys(properties)) if(name!==categoryField) delete properties[name]
       }
     }
+    if(key.startsWith('todo:') && row.occurrence && schema['仅这一次']?.type==='checkbox')
+      properties['仅这一次']={checkbox:!!row.exception}
+    if(note && row.linkOnly){
+      if(!matches.length || !actual)return row.boundPage
+      for(const field of Object.keys(properties))if(field!==f.id && field!=='实际时间')delete properties[field]
+    }
     if(!valid()) return
     if(!row.onlyStatus && !key.startsWith('note:'))Object.assign(properties,catalogProperties?.(row,source,schema))
     const page=matches[0]
@@ -199,7 +226,13 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
           if(!Object.hasOwn(properties,name) && name!==categoryField) properties[name]=value
         }
       }
-      await call('pages/'+page.id,{properties},'PATCH',valid)
+      const saved=await call('pages/'+page.id,{properties},'PATCH',valid)
+      if(note && !row.linkOnly && valid()){
+        const content=saved?.properties?.[f.notes]?.rich_text
+        if(saved?.id!==page.id || !Array.isArray(content) ||
+          content.map(t=>t.plain_text??t.text?.content).join('').replaceAll('\r\n','\n')!==row.notes.replaceAll('\r\n','\n'))
+          throw problem('情绪备注写入后内容不一致，将重试')
+      }
       return page.id
     }
     const created=await call('pages',{parent:{type:'data_source_id',data_source_id:source},properties},'POST',valid)
@@ -315,6 +348,12 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
   const fail=db.prepare('UPDATE notion_jobs SET status=?,attempts=attempts+1,due=?,error=? WHERE scope=? AND key=? AND revision=?')
   let busy=false,stopped=false,timer,blockedUntil=0,verified=false
+  function linkNote(id){
+    if(!notes || !enabled())return
+    const job=binding(id)
+    if(!job?.pageId || job.status!=='done' || payload(id).linked)return
+    put.run(scope,prefix+id,randomUUID(),JSON.stringify({...payload(id),linkOnly:true}))
+  }
   function capture(patch){
     const on=enabled()
     for(const id of patch.deleted??[]) drop.run(scope,prefix+id)
@@ -381,8 +420,8 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
-        const {move,onlyStatus,onlyCategory,skipCategory,pageId:boundPage}=JSON.parse(job.payload)
-        row={...entry,move,boundPage:plans && boundPage,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        const {move,onlyStatus,onlyCategory,skipCategory,linkOnly,pageId:boundPage}=JSON.parse(job.payload)
+        row={...entry,move,boundPage:(plans || notes) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(notes){
           row.endTs=row.startTs
           row.text=noteTitle(config.getNoteTitle?.()??defaultNoteTitle,row.startTs,config.timeZone,row.category)
@@ -396,6 +435,13 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
         db.prepare('UPDATE notion_jobs SET payload=? WHERE scope=? AND key=? AND revision=?')
           .run(JSON.stringify({...JSON.parse(job.payload),move}),...args)
       },()=>{created=true})
+      // An edit can supersede an in-flight create before Notion indexes the page.
+      // Keep the new revision pending but pin it to the page we just created.
+      if(created && notes && !stopped && !valid() && uuid(pageId)){
+        db.prepare(`UPDATE notion_jobs SET payload=json_set(payload,'$.pageId',?)
+          WHERE scope=? AND key=? AND status='pending' AND json_extract(payload,'$.pageId') IS NULL`)
+          .run(pageId,scope,job.key)
+      }
       if(valid()) transaction(()=>{
         const payload={pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date}
         if(created && plans && row.occurrence && !f.end && config.dateMode==='range'){
@@ -403,7 +449,9 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
             .run(JSON.stringify({...payload,verifyDeadline:true}),Date.now()+30000,...args)
           return
         }
+        if(notes && row.linkOnly)payload.linked=true
         finish.run(JSON.stringify(payload),...args)
+        if(config.kind==='entries' && job.key.startsWith('web:'))config.actualSaved?.(row.id)
         db.prepare('UPDATE notion_settings SET lastSuccess=? WHERE scope=?').run(Date.now(),scope)
       })
     }catch(e){
@@ -449,7 +497,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     return status()
   }
   wake()
-  return {capture,status,control,wake,run,peek,assignId,accepts,collection,binding,transfer,payload,isEnabled:enabled,
+  return {capture,linkNote,status,control,wake,run,peek,assignId,accepts,collection,binding,transfer,payload,isEnabled:enabled,
     pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),
     verifiedMapping(){verified=true},
     pageId:id=>page.get(scope,prefix+id)?.id,
