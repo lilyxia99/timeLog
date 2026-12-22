@@ -78,13 +78,19 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
     try{write(fields,{source:r.dataSourceId,done})}
     catch(e){if(e instanceof Invalid) return 'skip';throw e}
   }
-  async function run(){
-    if(!active() || busy) return
+  // Manual requests join the active poll rather than racing the same cursor.
+  let flight
+  function run(){
+    if(!active()) return
+    if(!busy) flight=poll()
+    return flight
+  }
+  async function poll(){
     busy=true
     const config=getConfig(),{inbound}=config
     const valid=()=>active() && getConfig()===config
     const now=Date.now()
-    let wait=60000
+    let wait=15000
     try{
       skipped=0
       for(const rule of inbound.rules){
@@ -114,8 +120,9 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
         if(!retry) cursor.set(rule.source,Math.max(inbound.since,now-120000))
       }
       lastCheck=now
+      wait=Math.max(1000,15000-(Date.now()-now))
       error=null
-    }catch(e){error=e.safe??'从 Notion 读取失败，稍后重试';wait=Math.max(wait,e.retry||0)}
+    }catch(e){error=e.safe??'从 Notion 读取失败，稍后重试';wait=Math.max(60000,e.retry||0)}
     finally{busy=false;schedule(wait)}
   }
   function schedule(delay=1000){

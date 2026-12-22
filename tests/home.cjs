@@ -33,6 +33,20 @@ const assert=require('node:assert/strict')
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png',fullPage:true})
     }
     const nav=name=>page.tap('nav [data-tab='+name+']')
+    let pulls=0
+    await page.route('**/api/v1/notion',async route=>{
+      if(route.request().method()==='POST'){
+        assert.equal(route.request().postDataJSON().action,'pull')
+        pulls++
+      }
+      await route.fulfill({json:{enabled:true,inbound:{skipped:0}}})
+    })
+    const header=await page.locator('header').elementHandle()
+    await page.tap('#syncNow')
+    await page.waitForSelector('#syncNow:enabled')
+    assert.equal(pulls,1)
+    assert.ok(await header.evaluate(el=>el.isConnected))
+    await page.unroute('**/api/v1/notion')
     const running=page.locator('#categories button').first()
     await running.tap()
     await page.waitForSelector('.timer.tracking')

@@ -21,7 +21,13 @@
 <button data-tab="stats"><i data-icon="stats"></i>统计</button>
 <button data-tab="settings"><i data-icon="settings"></i>设置</button>
 </nav>
+<div class="sync-tools">
 <span id="sync" role="status">正在连接</span>
+<button id="syncNow" aria-label="立即同步" title="立即同步 TimeLog 和 Notion" disabled>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M21 10a9 9 0 0 0-16-4M3 14a9 9 0 0 0 16 4"/></svg>
+<span>立即同步</span>
+</button>
+</div>
 <button id="logout" hidden>退出</button>
 </div></header>
 <main class="wrap" hidden>

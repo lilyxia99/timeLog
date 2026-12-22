@@ -29,7 +29,7 @@ export function notionSettings(categories){
     $('#notionImport').hidden=!data.inbound
     if(data.inbound){
       const s=data.inbound
-      $('#notionImport').textContent=(data.enabled?'每分钟读取 Notion 新页面':'已暂停读取')+' · 已导入 '+s.count+
+      $('#notionImport').textContent=(data.enabled?'每 15 秒读取 Notion 新页面':'已暂停读取')+' · 已导入 '+s.count+
         (s.lastCheck?' · 上次检查 '+new Date(s.lastCheck).toLocaleTimeString('zh-CN'):'')+
         (s.skipped?' · 本轮跳过 '+s.skipped+' 条时间重叠或字段不全的记录':'')+
         (s.error?' · '+s.error:'')

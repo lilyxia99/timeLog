@@ -562,3 +562,19 @@ form .finish-timer input{width:20px;height:20px;accent-color:var(--brand)}
 #repeatPreview.invalid{color:#b62d29}
 [data-theme=dark] #repeatPreview.invalid{color:#ff9f9f}
 @media(max-width:420px){.repeat-row select{font-size:13px}}
+
+.sync-tools{display:flex;align-items:center;margin-left:auto;gap:6px;flex:none}
+#syncNow{color:var(--brand);gap:5px;white-space:nowrap}
+#syncNow[aria-busy]{opacity:.65}
+@media(prefers-reduced-motion:no-preference){
+  #syncNow[aria-busy] svg{animation:sync-turn 1s linear infinite}
+}
+@keyframes sync-turn{to{transform:rotate(360deg)}}
+@media(max-width:1150px),(max-height:500px){
+  #syncNow span{display:none}
+  .sync-tools{gap:0}
+  #syncNow{padding:0;width:34px;min-height:32px}
+}
+@media(max-width:420px){
+  nav svg{display:none}
+}

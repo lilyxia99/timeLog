@@ -162,6 +162,25 @@ const controls=gridControls($('#panel'),{read:()=>state,send,message})
 let mode=localStorage.getItem(preference)
 $('#precision').innerHTML=snapOptions
 $('#precision').onchange=e=>controls.setStep(e.target.value)
+const syncNow=$('#syncNow')
+syncNow.onclick=async ()=>{
+  syncNow.disabled=true
+  syncNow.setAttribute('aria-busy','true')
+  try{
+    if(!await client.sync())
+      throw Error($('#sync').textContent)
+    const config=await request('notion')
+    if(!config.enabled || !config.inbound){
+      message({message:'TimeLog 已同步 · Notion 自动读取未开启'})
+      return
+    }
+    const result=await request('notion',{action:'pull'})
+    if(!await client.sync()) throw Error($('#sync').textContent)
+    if(result.inbound?.error) throw Error(result.inbound.error)
+    message({message:result.inbound.skipped?'已读取 Notion · 跳过 '+result.inbound.skipped+' 条重叠或字段不全的记录':'已读取 Notion 最新数据'})
+  }catch(e){message(e)}
+  finally{syncNow.disabled=false;syncNow.removeAttribute('aria-busy')}
+}
 $('#resync').onclick=async e=>{
   const button=e.currentTarget
   button.disabled=true
@@ -1045,6 +1064,7 @@ $('#auth').onsubmit=async e=>{
 }
 try {
   client=await connect(render,()=>{$('main').hidden=true;document.querySelectorAll('dialog[open]').forEach(modal=>modal.close());$('#login').showModal()},message)
+  syncNow.disabled=false
   setInterval(()=>{if(state)tick()},1000)
   setInterval(()=>{
     if(!state || document.hidden || mini || $('dialog[open]') || controls.busy() || document.activeElement?.id==='daysCount') return

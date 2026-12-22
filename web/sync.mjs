@@ -79,14 +79,19 @@ export async function connect(render, login, error) {
     }
     ws.onclose = () => {if (socket===ws) {update(); schedule()}}
   }
-  async function sync() {
+  let flight
+  function sync() {
+    if(pending){rerun=true;return flight}
+    flight=runSync()
+    return flight
+  }
+  async function runSync() {
     if (!active) return
-    if (pending) {rerun=true;return}
     pending=true
     clearTimeout(retry)
     try {
       // Serialize network work across tabs without blocking local taps on a slow request.
-      await navigator.locks.request(namespace+'-network',async () => {
+      return await navigator.locks.request(namespace+'-network',async () => {
         while (active) {
           const current = await access()
           if (!current?.queue.length || current.conflict) break
@@ -109,7 +114,7 @@ export async function connect(render, login, error) {
         }
         const current = await locked(data => data)
         await refresh(current)
-        await locked(async data => {
+        return locked(async data => {
           // A new command may have arrived while fetching updates. Flush it first
           // so its original expected version cannot be silently advanced.
           if (data.queue.length && !data.conflict) { rerun=true; return }
@@ -121,6 +126,7 @@ export async function connect(render, login, error) {
           display(data,true)
           channel.postMessage('update')
           watch()
+          return !data.conflict
         })
       })
     } catch(e) {
@@ -139,7 +145,7 @@ export async function connect(render, login, error) {
       }).catch(error)
       schedule()
     }
-    finally {pending=false; if (rerun) {rerun=false;sync()}}
+    finally {pending=false; if (rerun) {rerun=false;return sync()}}
   }
   addEventListener('online',sync)
   addEventListener('offline',()=>{socket?.close();update()})
