@@ -19,6 +19,34 @@ function validateRow(row){
   return {id:row.id.toLowerCase(),startTs:row.startTs,endTs:row.endTs,category:row.category,notes:row.notes}
 }
 
+// Notion transfers compatible ordinary properties on move. Relations need
+// special handling when one side is bidirectional. Persist them before POST.
+function carryPlan(page,from,to,category){
+  const carry=Object.create(null)
+  const blocked=name=>{throw problem('未移动计划，目标库无法保留字段：'+name,-1)}
+  for(const [name,prop] of Object.entries(page.properties)){
+    const type=prop.type,value=prop[type]
+    if(name===category || ['formula','rollup','created_time','created_by','last_edited_time',
+      'last_edited_by','unique_id','button','verification'].includes(type)) continue
+    if(prop.has_more) blocked(name)
+    if(value==null || (value===false && !to[name]) || value==='' || (Array.isArray(value)&&!value.length)) continue
+    const target=to[name]
+    if(target?.type!==type) blocked(name)
+    if(type==='relation'){
+      const id=from[name]?.relation?.data_source_id
+      if(!id || id!==target.relation?.data_source_id) blocked(name)
+      carry[name]={relation:value.map(({id})=>({id}))}
+    }
+    if(['status','select','multi_select'].includes(type)){
+      const names=(type==='multi_select'?value:[value]).map(({name})=>({name}))
+      if(names.some(v=>!target[type]?.options?.some(o=>o.name===v.name))) blocked(name)
+      carry[name]={[type]:type==='multi_select'?names:names[0]}
+    }
+    if(['date','number','checkbox'].includes(type)) carry[name]={[type]:value}
+  }
+  return carry
+}
+
 // Only validated source IDs and page IDs can be used as path components.
 export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule},http,spacing){
   // Reuse the import mapping without changing the persistent queue identity.
@@ -31,7 +59,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     last=Date.now()
     const response=await http('https://api.notion.com/v1/'+path,{
       method,redirect:'error',signal:AbortSignal.timeout(12000),
-      headers:{Authorization:'Bearer '+token,'Notion-Version':'2026-03-11','Content-Type':'application/json'},
+      headers:{Authorization:'Bearer '+token,'Notion-Version':path.endsWith('/move')?'2026-12-01':'2026-03-11','Content-Type':'application/json'},
       body:body?JSON.stringify(body):undefined
     })
     if(!response.ok){
@@ -56,7 +84,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     schema=properties
     return data
   }
-  async function send(key,row,valid){
+  async function send(key,row,valid,checkpoint){
     if(!schema) await verify()
     if(!valid()) return
     // An unlinked record at this start time may predate TimeLog IDs.
@@ -67,7 +95,25 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     // Multiple tasks can share a day or start alongside a tracked block.
     const filter=key.startsWith('todo:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
     let linked
-    if(row.imported){
+    const move=row.move
+    if(move){
+      if(!uuid(row.boundPage) || !uuid(move.from)) throw problem(fieldError,-1)
+      linked=await call('pages/'+row.boundPage)
+      const owner=linked.parent?.data_source_id
+      const remoteKey=linked.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')
+      if(linked.id!==row.boundPage || linked.archived || linked.in_trash ||
+         ![move.from,source].includes(owner) || (remoteKey!==key && !(row.imported && !remoteKey)))
+        throw problem('计划原页面或编号已改变，未移动',-1)
+      if(owner!==source){
+        const duplicate=await call('data_sources/'+source+'/query',{page_size:1,filter:idFilter})
+        if(duplicate.results.length) throw problem('目标库已有相同编号的任务，未移动',-1)
+        const from=await call('data_sources/'+owner)
+        await verify()
+        move.carry=carryPlan(linked,from.properties,schema,move.category)
+        if(!valid()) return
+        checkpoint(move)
+      }
+    }else if(row.imported){
       linked=await call('pages/'+row.id)
       const owner=linked.parent?.data_source_id
       const remoteKey=linked.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')
@@ -136,6 +182,20 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     const page=matches[0]
     if(page){
       if(!uuid(page.id)) throw problem(fieldError)
+      if(move){
+        if(!properties[categoryField]) throw problem('目标库未设置分类，未移动',-1)
+        if(page.parent.data_source_id!==source){
+          const moved=await call('pages/'+page.id+'/move',{
+            parent:{type:'data_source_id',data_source_id:source},missing_properties:'omit'
+          },'POST',valid)
+          if(!valid()) return
+          if(moved?.id!==page.id || moved.parent?.data_source_id!==source)
+            throw problem('正在确认计划移动结果')
+        }
+        for(const [name,value] of Object.entries(move.carry??{})){
+          if(!Object.hasOwn(properties,name) && name!==categoryField) properties[name]=value
+        }
+      }
       await call('pages/'+page.id,{properties},'PATCH',valid)
       return page.id
     }
@@ -196,17 +256,26 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const earliest=db.prepare("SELECT min(due) AS due FROM notion_jobs WHERE scope=? AND status='pending'")
   const page=db.prepare("SELECT json_extract(payload,'$.pageId') AS id FROM notion_jobs WHERE scope=? AND key=?")
   const binding=id=>db.prepare("SELECT status,json_extract(payload,'$.pageId') AS pageId FROM notion_jobs WHERE scope=? AND key=?").get(scope,prefix+id)
+  const queued=db.prepare('SELECT payload FROM notion_jobs WHERE scope=? AND key=?')
+  const payload=id=>JSON.parse(queued.get(scope,prefix+id)?.payload??'{}')
+  function transfer(id,pageId,from,category,prior){
+    const move={from,category,fresh:!prior}
+    if(prior?.carry) move.carry=prior.carry
+    put.run(scope,prefix+id,randomUUID(),JSON.stringify({move,pageId}))
+  }
   function queue(row){
     const key=prefix+row.id
     const old=tasks && read()[collection].find(r=>r.id===row.id)
     const bound=tasks && binding(row.id)
-    const clean=plans && (config.origin?.(row.id) || bound?.pageId) && (!bound || bound.status==='done')
-    const skipCategory=!!(clean && old && old.category===row.category)
+    const move=plans?payload(row.id).move:undefined
+    const clean=plans && (config.origin?.(row.id) || bound?.pageId) && (!bound || bound.status==='done' || move?.fresh)
+    if(move) delete move.fresh
+    const skipCategory=!!(!move && clean && old && old.category===row.category)
     const onlyCategory=!!(clean && old && old.category!==row.category && old.done===row.done &&
       old.text===row.text && old.notes===row.notes && old.startTs===row.startTs && old.endTs===row.endTs && old.date===row.date)
     const onlyStatus=tasks && old && old.done!==row.done && old.text===row.text && old.startTs===row.startTs &&
       old.endTs===row.endTs && old.date===row.date && skipCategory
-    put.run(scope,key,randomUUID(),JSON.stringify({onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
+    put.run(scope,key,randomUUID(),JSON.stringify({move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -267,11 +336,14 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
-        const {onlyStatus,onlyCategory,skipCategory,pageId:boundPage}=JSON.parse(job.payload)
-        row={...entry,boundPage:plans && boundPage,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        const {move,onlyStatus,onlyCategory,skipCategory,pageId:boundPage}=JSON.parse(job.payload)
+        row={...entry,move,boundPage:plans && boundPage,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
-      const pageId=await remote.send(job.key,row,valid)
+      const pageId=await remote.send(job.key,row,valid,move=>{
+        db.prepare('UPDATE notion_jobs SET payload=? WHERE scope=? AND key=? AND revision=?')
+          .run(JSON.stringify({...JSON.parse(job.payload),move}),...args)
+      })
       if(valid()) transaction(()=>{
         finish.run(JSON.stringify({pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date}),...args)
         db.prepare('UPDATE notion_settings SET lastSuccess=? WHERE scope=?').run(Date.now(),scope)
@@ -318,7 +390,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     return status()
   }
   wake()
-  return {capture,status,control,wake,run,peek,accepts,collection,binding,isEnabled:enabled,
+  return {capture,status,control,wake,run,peek,accepts,collection,binding,transfer,payload,isEnabled:enabled,
     pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),
     verifiedMapping(){verified=true},
     pageId:id=>page.get(scope,prefix+id)?.id,

@@ -40,6 +40,7 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
     const key=text(p[f.id]?.rich_text)
     const plan=r.kind==='plans'
     const prior=find(id)
+    if(prior && prior.source!==r.dataSourceId) return
     const localId=prior?id:key.startsWith('todo:')?key.slice(5):null
     const current=plan && localId && read().todos.find(x=>x.id===localId)
     const status=p[rule.status]?.status?.name

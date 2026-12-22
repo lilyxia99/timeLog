@@ -397,7 +397,7 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   assert.ok(!db.read().snapshot.todos.some(t=>t.id===id))
 })
 
-test('plan category changes patch the linked page across filters and reuse existing select aliases',async t=>{
+test('plan category changes move the same page across filters, retain properties and reuse aliases',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'timelog-category-'))
   const settingsPath=join(dir,'private.json'),path=join(dir,'db')
   let db=openStore(path)
@@ -409,18 +409,32 @@ test('plan category changes patch the linked page across filters and reuse exist
   const rules=routes.map(({dataSourceId,exclude})=>({source:dataSourceId,kind:'plans',category:'分类',
     labels:exclude?{'别名':c.id}:{[tags[0]]:a.id,[tags[1]]:b.id,[tags[2]]:c.id}}))
   writeFileSync(settingsPath,JSON.stringify({routes,token:config.token,timeZone:'UTC',inbound:{rules,since:0}}))
-  const pages=[],updates=[]
+  const pages=[],updates=[],moves=[],project=randomUUID(),related=randomUUID()
   const http=async(url,{method,body})=>{
-    if(method==='GET') return Response.json({properties:{...properties,分类:url.endsWith(routes[0].dataSourceId)?
+    if(method==='GET' && url.includes('/pages/'))return Response.json(pages.find(p=>url.endsWith(p.id)))
+    if(method==='GET') return Response.json({properties:{...properties,项目:{type:'relation',relation:{data_source_id:project}},优先级:{type:'select',select:{options:[{name:'高'}]}},分类:url.endsWith(routes[0].dataSourceId)?
       {type:'relation'}:{type:'select',select:{options:[{name:'别名'}]}}}})
     const data=JSON.parse(body)
     if(url.endsWith('/query'))return Response.json({results:pages.filter(p=>
       url.includes(p.parent.data_source_id)&&p.properties.ID.rich_text[0].plain_text===data.filter.rich_text.equals)})
+    if(url.endsWith('/move')){
+      assert.ok(url.endsWith('/'+pages[0].id+'/move'))
+      moves.push(data.parent.data_source_id)
+      pages[0].parent=data.parent
+      if(moves.length===1){
+        delete pages[0].properties.项目
+        throw new Error('lost response after move')
+      }
+      return Response.json(pages[0])
+    }
     if(method==='PATCH'){
       updates.push([url.split('/').at(-1),data.properties])
       return Response.json({})
     }
     const page={...data,id:randomUUID()}
+    for(const [name,type] of Object.entries({标题:'title',时间:'date',ID:'rich_text'}))page.properties[name].type=type
+    page.properties.项目={type:'relation',relation:[{id:related}]}
+    page.properties.优先级={type:'select',select:{name:'高'}}
     page.properties.ID.rich_text=[{plain_text:page.properties.ID.rich_text[0].text.content}]
     pages.push(page)
     return Response.json(page)
@@ -433,13 +447,52 @@ test('plan category changes patch the linked page across filters and reuse exist
   send({...plan,type:'plan',category:a.id})
   await db.notion.run()
   assert.deepEqual(pages[0].properties.分类,{relation:[{id:tags[0]}]})
-  for(const [i,category] of [b.id,c.id].entries()){
-    send({...plan,type:'replan',category})
-    await db.notion.run()
-    assert.deepEqual(updates[i],[pages[0].id,{分类:{relation:[{id:tags[i+1]}]}}])
-  }
+  send({...plan,type:'replan',category:b.id})
+  await db.notion.run()
+  assert.deepEqual(updates[0],[pages[0].id,{分类:{relation:[{id:tags[1]}]}}])
+  pages[0].properties.父任务={type:'relation',relation:[{id:randomUUID()}]}
+  send({...plan,type:'replan',category:c.id})
+  await db.notion.run()
+  assert.match(db.notion.status().error,/父任务/)
+  assert.equal(moves.length,0)
+  delete pages[0].properties.父任务
+  await db.notion.control({action:'retry'})
+  await db.notion.run()
+  assert.equal(db.notion.status().pending,1)
+  db.close()
+  db=openStore(path,null,{settingsPath,http,auto:false,spacing:0})
+  t.mock.timers.enable({apis:['Date'],now:Date.now()+10000})
+  await db.notion.run()
+  assert.equal(db.notion.status().error,undefined)
+  assert.deepEqual(moves,[routes[1].dataSourceId])
+  assert.equal(updates[1][0],pages[0].id)
+  assert.deepEqual(updates[1][1].分类,{select:{name:'别名'}})
+  assert.deepEqual(updates[1][1].优先级,{select:{name:'高'}})
+  assert.deepEqual(updates[1][1].项目,{relation:[{id:related}]})
+  assert.equal(db.notion.links(id).length,1)
+  writer(db)({...plan,type:'replan',category:a.id})
+  await db.notion.run()
+  assert.deepEqual(moves,[routes[1].dataSourceId,routes[0].dataSourceId])
+  assert.deepEqual(updates[2][1].分类,{relation:[{id:tags[0]}]})
   assert.equal(pages.length,1)
-  send({type:'plan',text:'日常',startTs:3000,endTs:4000,category:c.id})
+  writer(db)({type:'plan',text:'日常',startTs:3000,endTs:4000,category:c.id})
   await db.notion.run()
   assert.deepEqual(pages[1].properties.分类,{select:{name:'别名'}})
+  // Imported plans use their Notion page ID directly, without a TimeLog ID.
+  const imported=randomUUID()
+  const original={id:imported,parent:{data_source_id:routes[0].dataSourceId},properties:{
+    ID:{type:'rich_text',rich_text:[]},标题:{type:'title',title:[{plain_text:'原计划'}]},
+    时间:{type:'date',date:{start:'2026-01-02T10:00:00Z',end:'2026-01-02T11:00:00Z'}}
+  }}
+  pages.unshift(original)
+  db.write({type:'plan',id:imported,category:a.id,text:'原计划',startTs:5000,endTs:6000,
+    deviceId:randomUUID(),operationId:randomUUID(),store:db.read().snapshot.store,version:db.version},
+    {source:routes[0].dataSourceId,done:false})
+  writer(db)({type:'reclassify',id:imported,planned:true,category:c.id})
+  await db.notion.run()
+  assert.equal(db.notion.status().error,undefined)
+  assert.equal(moves.length,3)
+  assert.equal(original.parent.data_source_id,routes[1].dataSourceId)
+  assert.equal(updates.at(-1)[0],imported)
+  assert.equal(db.notion.links(imported).length,1)
 })

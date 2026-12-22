@@ -108,10 +108,28 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   }
   function worker(r,token,zone){
     const rule=config.inbound?.rules.find(x=>x.source===r.dataSourceId && x.kind===r.kind)
-    // A linked plan keeps its original page even across routing boundaries.
+    // A transfer changes ownership in the same SQLite transaction as the edit.
     const planOwner=id=>config.routes.find((route,i)=>route.kind==='plans' &&
       workers[i]?.binding(id)?.pageId)?.dataSourceId
     return notionSync(db,{...r,timeZone:zone,token,rule,planOwner,origin:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+  }
+  function routePlan(row){
+    const old=read().todos.find(x=>x.id===row.id)
+    if(!old?.startTs || !row.startTs || old.category===row.category) return
+    const plans=config.routes.map((route,i)=>({route,worker:workers[i],
+      rule:config.inbound?.rules.find(x=>x.source===route.dataSourceId && x.kind==='plans')
+    })).filter(x=>x.route.kind==='plans' && x.rule?.category)
+    const matches=plans.filter(({route:r})=>!r.categories || r.categories.includes(row.category)!==!!r.exclude)
+    if(matches.length!==1) return
+    const target=matches[0],original=inbound?.find(row.id)
+    const owner=plans.find(({route,worker})=>original?original.source===route.dataSourceId:worker.pageId(row.id))
+    if(!owner || owner===target || !owner.worker.isEnabled() || !target.worker.isEnabled()) return
+    const pageId=original?row.id:owner.worker.pageId(row.id)
+    if(!pageId || owner.route.fields.id!==target.route.fields.id) return
+    const prior=owner.worker.payload(row.id).move
+    target.worker.transfer(row.id,pageId,owner.route.dataSourceId,owner.rule.category,prior)
+    owner.worker.capture({deleted:[row.id]})
+    if(original) inbound.bind(original.original,target.route.dataSourceId)
   }
   function initialize(){
     workers=config.routes.map(r=>worker(r,credential(),config.timeZone))
@@ -275,6 +293,9 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   wake()
   return {control,status,links,run,wake,
     bind(patch,origin){if(!origin.statusOnly) inbound.bind((patch.todos??patch.entries)[0],origin.source)},
-    capture(patch){for(const w of workers) w.capture(patch)},
+    capture(patch){
+      for(const row of patch.todos??[]) routePlan(row)
+      for(const w of workers) w.capture(patch)
+    },
     close(){closed=true;inbound?.close();clearTimeout(timer);for(const w of workers) w.close()}}
 }
