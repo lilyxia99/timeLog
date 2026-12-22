@@ -76,3 +76,17 @@ test('catalog resolves both Notion relations and writes back edited times withou
    assert.equal(writes[0].body.properties['每日时段'].rich_text[0].text.content,'08:30-09:00')
  }finally{lib.close();sql.close();db.close()}
 })
+
+import {defaultDeadline} from './notion.mjs'
+test('repair only the automatic 15 minute deadline on creation',()=>{
+ const start='2026-12-22T17:36:00-05:00'
+ const date={start,end:'2026-12-22T17:51:00-05:00'}
+ const p={created_by:{id:randomUUID()},last_edited_by:{id:randomUUID()},created_time:start,last_edited_time:start,properties:{deadline:{date}}}
+ const row=slot('2026-12-23','08:00-08:30',zone)
+ assert.equal(defaultDeadline(p,row,'deadline'),true)
+ assert.equal(defaultDeadline({...p,created_time:'2026-12-22T17:35:00-05:00'},row,'deadline'),true)
+ assert.equal(defaultDeadline({...p,created_by:p.last_edited_by},row,'deadline'),false)
+ assert.equal(defaultDeadline({...p,last_edited_time:date.end},row,'deadline'),false)
+ date.end='2026-12-22T18:51:00-05:00'
+ assert.equal(defaultDeadline(p,row,'deadline'),false)
+})

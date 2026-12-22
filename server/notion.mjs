@@ -84,7 +84,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     schema=properties
     return data
   }
-  async function send(key,row,valid,checkpoint){
+  async function send(key,row,valid,checkpoint,onCreate){
     if(!schema) await verify()
     if(!valid()) return
     // An unlinked record at this start time may predate TimeLog IDs.
@@ -203,6 +203,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     }
     const created=await call('pages',{parent:{type:'data_source_id',data_source_id:source},properties},'POST',valid)
     if(!uuid(created?.id)) throw problem('未获取到 Notion 页面编号')
+    onCreate?.()
     return created.id
   }
   return {verify,send,call}
@@ -278,6 +279,17 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     if(field.rich_text.length)return
     const properties={[f.id]:{rich_text:rich(prefix+id)}}
     await remote.call(path,{properties},'PATCH',linked)
+  }
+  // Some Notion automations replace a new page's deadline after POST succeeds.
+  // Limit repair to the observed 15-minute default, never a custom reschedule.
+  async function verifyDeadline(row,valid){
+    const path='pages/'+row.boundPage
+    const p=await remote.call(path)
+    if(!valid() || p.id!==row.boundPage || p.archived || p.in_trash ||
+       p.parent?.data_source_id!==source || p.properties?.[f.id]?.rich_text?.map(t=>t.plain_text).join('')!==prefix+row.id)return
+    if(defaultDeadline(p,row,f.start)){
+      await remote.call(path,{properties:{[f.start]:{date:{start:iso(row.startTs),end:iso(row.endTs)}}}},'PATCH',valid)
+    }
   }
   function transfer(id,pageId,from,category,prior){
     const move={from,category,fresh:!prior}
@@ -373,12 +385,21 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
         if(notes) row.endTs=row.startTs
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
-      const pageId=await remote.send(job.key,row,valid,move=>{
+      let created=false
+      const verify=plans && row.occurrence && uuid(row.boundPage) && JSON.parse(job.payload).verifyDeadline
+      if(verify)await verifyDeadline(row,valid)
+      const pageId=verify?row.boundPage:await remote.send(job.key,row,valid,move=>{
         db.prepare('UPDATE notion_jobs SET payload=? WHERE scope=? AND key=? AND revision=?')
           .run(JSON.stringify({...JSON.parse(job.payload),move}),...args)
-      })
+      },()=>{created=true})
       if(valid()) transaction(()=>{
-        finish.run(JSON.stringify({pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date}),...args)
+        const payload={pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date}
+        if(created && plans && row.occurrence && !f.end && config.dateMode==='range'){
+          db.prepare("UPDATE notion_jobs SET payload=?,due=?,attempts=0,error=NULL WHERE scope=? AND key=? AND revision=?")
+            .run(JSON.stringify({...payload,verifyDeadline:true}),Date.now()+30000,...args)
+          return
+        }
+        finish.run(JSON.stringify(payload),...args)
         db.prepare('UPDATE notion_settings SET lastSuccess=? WHERE scope=?').run(Date.now(),scope)
       })
     }catch(e){
@@ -429,4 +450,14 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     verifiedMapping(){verified=true},
     pageId:id=>page.get(scope,prefix+id)?.id,
     close(){stopped=true;clearTimeout(timer)}}
+}
+
+export function defaultDeadline(page,row,field){
+  const date=page.properties?.[field]?.date
+  const created=Date.parse(page.created_time)
+  const edited=Date.parse(page.last_edited_time)
+  return page.created_by?.id!==page.last_edited_by?.id &&
+    (edited===created || edited===created+60000) &&
+    Date.parse(date?.start)===edited && Date.parse(date?.end)===edited+900000 &&
+    (edited!==row.startTs || edited+900000!==row.endTs)
 }
