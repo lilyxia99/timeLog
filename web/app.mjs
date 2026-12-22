@@ -675,15 +675,15 @@ function catalogClick({kind,id}){
   send({...rule,type:'routine',tagIds:[...tagIds]})
 }
 function tagChecks(row){
-  return `<div class="tag-list">${(state.tags??[]).map(t=>`<label style="--tag:${category(t.category).colorHex}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
+  return `<div class="tag-list" role="group" aria-label="关联标签">${(state.tags??[]).map(t=>`<label style="${colors(category(t.category))}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
 }
 function linkFields(row){
   const names=state.todos.filter(t=>row?.linkedTodoIds?.includes(t.id)).map(t=>esc(t.text))
   const linked=names.length?'<p class="hint">已关联待办 · '+names.join('、')+'</p>':''
   if(!state.tags?.length && !state.routines?.length)return linked
-  return linked+`<details class="link-fields" ${row?.routine||row?.tagIds?.length?'open':''}><summary>标签与重复任务</summary>
-    <label>关联任务<select name="routine"><option value="">无</option>${state.routines.map(r=>`<option value="${r.id}" ${r.id===row?.routine?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
-    ${tagChecks(row)}</details>`
+  return linked+`<div class="link-fields">
+    <label>关联重复任务<select name="routine"><option value="">不关联</option>${state.routines.map(r=>`<option value="${r.id}" ${r.id===row?.routine?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+    ${tagChecks(row)}</div>`
 }
 function readLinks(form){
   return {tagIds:new FormData(form).getAll('tagId'),routine:form.elements.routine.value||null}
@@ -786,7 +786,12 @@ function edit(title,html,handler,remove,association) {
   $('#formError').textContent=''
   const linked=association!==undefined
   const original=association
-  $('#fields').innerHTML=html+(linked?linkFields(original):'')
+  $('#fields').innerHTML=html
+  if(linked){
+    const note=$('#fields textarea[name=notes]')?.closest('label')
+    if(note)note.insertAdjacentHTML('beforebegin',linkFields(original))
+    else $('#fields').insertAdjacentHTML('beforeend',linkFields(original))
+  }
   const selector=$('#fields [name=routine]')
   if(selector)for(const box of document.querySelectorAll('#fields [name=tagId]')){
     box.onchange=()=>{
