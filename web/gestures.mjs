@@ -214,6 +214,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
         ? point(d,x,y-d.grabOffset)-point(d,x,d.y0-d.grabOffset)
         : (vertical?point(d,d.x0,y):at)-d.anchor
       const edge=vertical && Math.abs(delta)>=hour?null:d.edge
+      d.adjustment={edge,delta}
       if(edge==='start'){
         start=clamp(row.startTs+delta,d.first,row.endTs-60000)
         end=row.endTs
@@ -424,7 +425,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     }else if(d.row && selection){
       const range=selection
       cancel()
-      if(d.candidates?.length>1)choosePlan(d.candidates)
+      if(d.candidates?.length>1)choosePlan(d.candidates,d)
       else commitRange(range,d.row)
     }
   })
@@ -460,10 +461,18 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     linkSource=linkSource?.id===id?null:{id,day:day()}
     refresh()
   }
-  function choosePlan(ids){
+  // The chosen plan can be longer or shorter than the topmost block.
+  // Replay the gesture on its own endpoints, never copy the preview's times.
+  function draggedPlan(d,row){
+    const {edge,delta}=d.adjustment
+    if(edge==='start')return [clamp(row.startTs+delta,d.first,row.endTs-60000),row.endTs]
+    if(edge==='end')return [row.startTs,clamp(row.endTs+delta,row.startTs+60000,d.until)]
+    return [row.startTs+delta,row.endTs+delta]
+  }
+  function choosePlan(ids,gesture){
     const modal=document.querySelector('#planPicker')
     const done=tool==='done'
-    modal.querySelector('h2').textContent=tool==='link'?'选择要关联的待办':done?'选择要切换完成状态的计划':'选择要修改的计划'
+    modal.querySelector('h2').textContent=gesture?'选择要调整时间的计划':tool==='link'?'选择要关联的待办':done?'选择要切换完成状态的计划':'选择要修改的计划'
     modal.querySelector('button').onclick=()=>modal.close()
     const rows=read().todos.filter(t=>ids.includes(t.id)).sort((a,b)=>a.startTs-b.startTs)
     modal.querySelector('.plan-list').replaceChildren(...rows.map(t=>{
@@ -473,12 +482,21 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       const title=document.createElement('b'),detail=document.createElement('small')
       title.textContent=(t.done?'✓ ':'')+t.text
       detail.textContent=stamp(t.startTs)+' – '+stamp(t.endTs)+' · '+c.name+(t.notes?' · '+t.notes:'')
+      if(gesture){
+        const [start,end]=draggedPlan(gesture,t)
+        detail.textContent=stamp(t.startTs)+' – '+stamp(t.endTs)+' → '+rangeLabel(start,end,gesture.day)
+      }
       button.append(title,detail)
       button.onclick=()=>{
         modal.close()
         const row=read().todos.find(r=>r.id===t.id)
         if(!row)return message(new Error('计划已移除'))
-        if(tool==='link')pickSource(row.id)
+        if(gesture){
+          if(read().version!==gesture.version)return message(new Error('记录已更新，请重新拖动'))
+          const [startTs,endTs]=draggedPlan(gesture,row)
+          if(startTs!==row.startTs || endTs!==row.endTs)
+            send({type:'movePlan',id:row.id,startTs,endTs,stack:true})
+        }else if(tool==='link')pickSource(row.id)
         else if(done)send({type:'check',id:row.id,done:!row.done})
         else scheduleTask(row)
       }
