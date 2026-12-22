@@ -18,7 +18,7 @@ function category(props,rule){
   if(field?.type==='select') return field.select?.name
 }
 const text=items=>items?.map(x=>x.plain_text).join('').trim()??''
-export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
+export function incoming(db,read,write,getConfig,client,enabled,auto,binding,links){
   const scope='import:'+read().store
   const link=db.prepare("SELECT payload FROM notion_jobs WHERE scope=? AND key=?")
   const remember=db.prepare("INSERT OR REPLACE INTO notion_jobs VALUES(?,?,?,?,'done',0,0,NULL)")
@@ -52,6 +52,18 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
           operationId:randomUUID(),deviceId:r.dataSourceId},{source:r.dataSourceId,done,statusOnly:true})
       }
     }
+    const remote=links?.(p)
+    const linkedId=prior?id:key.startsWith(plan?'todo:':'web:')?key.slice(plan?5:4):null
+    if(remote && linkedId){
+      const job=binding(rule.source,linkedId)
+      const row=(plan?read().todos:read().entries).find(r=>r.id===linkedId)
+      if(row && (prior || job?.pageId===id) && (!job || job.status==='done') &&
+        ((remote.tagIds && JSON.stringify(row.tagIds??[])!==JSON.stringify(remote.tagIds)) ||
+         (remote.routine!==undefined && (row.routine??null)!==remote.routine))){
+        write({type:'links',...remote,id:linkedId,store:read().store,version:read().version,
+          operationId:randomUUID(),deviceId:r.dataSourceId},{source:r.dataSourceId,done:row.done,statusOnly:true})
+      }
+    }
     if(key && !prior) return
     // A task can be seen between typing its title and assigning its deadline.
     // Follow the later date only while the local task is still untouched.
@@ -66,7 +78,7 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
     if(!dates?.start || !cat || (plan && !title)) return 'skip'
     const range=dates.start.includes('T') && dates.end?.includes('T')
     const startTs=Date.parse(dates.start),endTs=Date.parse(dates.end)
-    const fields={id,category:cat.id,notes:'',deviceId:r.dataSourceId,operationId:randomUUID(),
+    const fields={...remote,id,category:cat.id,notes:'',deviceId:r.dataSourceId,operationId:randomUUID(),
       store:read().store,version:read().version}
     if(plan) fields.text=title
     else if(title!==cat.name) fields.notes=title

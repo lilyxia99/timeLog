@@ -2,6 +2,8 @@ import {readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:
 import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {Invalid,uuid} from '../web/model.mjs'
+import {catalog} from './catalog.mjs'
+import {join,dirname} from 'node:path'
 import {incoming} from './notion-import.mjs'
 import {destination,notionSync,types} from './notion.mjs'
 
@@ -100,7 +102,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   }
   const credential=()=>config.token||legacy?.token
   const client=(token,dataSourceId,fields)=>destination({token,dataSourceId,fields},request,0)
-  let inbound
+  let inbound,library
   let workers=[],timer,working=false,changing=false,closed=false
   let today=0,tomorrow=0
   function bounds(){
@@ -115,7 +117,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     // A transfer changes ownership in the same SQLite transaction as the edit.
     const planOwner=id=>config.routes.find((route,i)=>route.kind==='plans' &&
       workers[i]?.binding(id)?.pageId)?.dataSourceId
-    return notionSync(db,{...r,timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+    return notionSync(db,{...r,catalogProperties:(...args)=>library?.properties(...args),timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
   }
   function routePlan(row){
     const old=read().todos.find(x=>x.id===row.id)
@@ -140,7 +142,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     if(config.inbound && workers.length){
       inbound=incoming(db,read,write,()=>config,()=>client(credential()).call,
         ()=>!closed && workers.length>0 && workers.every(w=>w.isEnabled()),auto,
-        (source,id)=>workers.find((w,i)=>config.routes[i].dataSourceId===source)?.binding(id))
+        (source,id)=>workers.find((w,i)=>config.routes[i].dataSourceId===source)?.binding(id),props=>library?.links(props))
       inbound.schedule()
     }
   }
@@ -162,7 +164,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     try{await pick()?.worker.run(...bounds())}finally{working=false;wake()}
   }
   function status(){
-    const base={timeZone:config.timeZone,editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
+    const base={catalog:library?.status(),timeZone:config.timeZone,editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
     if(!workers.length) return base
     const all=workers.map(w=>w.status(...bounds()))
     const totals={daily:{},fields:[...new Set(all.flatMap(s=>s.fields))]}
@@ -300,6 +302,11 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     finally{changing=false;wake()}
   }
   initialize()
+  const file=join(dirname(path),'routines.private.json')
+  if(auto && workers.length && existsSync(file)){
+    library=catalog(db,JSON.parse(readFileSync(file,'utf8')),read,write,()=>config,()=>client(credential()).call,
+      ()=>!closed && !changing && workers.length>0 && workers.every(w=>w.isEnabled()))
+  }
   wake()
   return {control,status,links,run,wake,calendarZone:()=>config.timeZone,
     bind(patch,origin){
@@ -311,9 +318,10 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
         workers[index]?.assignId(row.id)
       }
     },
-    capture(patch){
+    capture(patch,scheduler){
+      if(!scheduler && library && (patch.tags || patch.routines)){library.capture(patch);library.wake()}
       for(const row of patch.todos??[]) routePlan(row)
       for(const w of workers) w.capture(patch)
     },
-    close(){closed=true;inbound?.close();clearTimeout(timer);for(const w of workers) w.close()}}
+    close(){closed=true;library?.close();inbound?.close();clearTimeout(timer);for(const w of workers) w.close()}}
 }

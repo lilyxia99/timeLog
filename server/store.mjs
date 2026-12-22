@@ -90,14 +90,15 @@ export function openStore(path,config,notionOptions) {
         }
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
         if (!['plan','replan','paintPlan','movePlan','seriesPlan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
+        if(op.type==='generate' && !origin?.scheduler)throw new Invalid('仅服务器可生成重复任务')
         const patch = {...changes(state,op), version:state.version+1}
-        if(origin && patch.todos) patch.todos[0].done=origin.done
+        if(origin?.source && patch.todos) patch.todos[0].done=origin.done
         for (const kind of collections) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))
         }
         for (const id of patch.deleted ?? []) remove.run(id)
-        if(origin) notion.bind(patch,origin)
-        else notion?.capture(patch)
+        if(origin?.source) notion.bind(patch,origin)
+        else if(!origin?.catalog) notion?.capture(patch,origin?.scheduler)
         record.run(patch.version, op.operationId, body, JSON.stringify(patch))
         return {version:patch.version,patch}
       })

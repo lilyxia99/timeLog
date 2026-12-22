@@ -48,7 +48,7 @@ function carryPlan(page,from,to,category){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule,catalogProperties},http,spacing){
   // Reuse the import mapping without changing the persistent queue identity.
   const categoryField=f?.category || rule?.category
   let schema,last=0
@@ -180,6 +180,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       }
     }
     if(!valid()) return
+    if(!row.onlyStatus && !key.startsWith('note:'))Object.assign(properties,catalogProperties?.(row,source,schema))
     const page=matches[0]
     if(page){
       if(!uuid(page.id)) throw problem(fieldError)

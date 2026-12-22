@@ -1,9 +1,10 @@
-import {dayStart,shiftDay} from './calendar.mjs'
+import {validRule,due} from './routines.mjs'
+import {dayStart,shiftDay,wall,instant} from './calendar.mjs'
 // Pure transitions shared by the offline client and the authoritative server.
 // Times are UTC epoch milliseconds. Calendar boundaries belong to the viewer.
 export class Invalid extends Error {}
 export class Conflict extends Error {}
-export const collections=['entries','categories','todos','goals','allocations','summaries']
+export const collections=['entries','categories','todos','goals','allocations','summaries','tags','routines']
 export const goalKinds={dailyMinimum:'每天至少',dailyMaximum:'每天不超过',weeklyTotal:'本周累计',monthlyTotal:'本月累计',weeklyDayMinimum:'每周指定日',monthlyCompletionCount:'完成待办次数'}
 function requireValue(ok, reason = '请求格式有误') {
   if (!ok) throw new Invalid(reason)
@@ -23,7 +24,63 @@ export function neighbors(rows,id){
   const i=sorted.findIndex(r=>r.id===id)
   return i<0?[]:[sorted[i-1],sorted[i+1]]
 }
-export function changes(state, op) {
+function checkedTags(state,ids){
+  requireValue(Array.isArray(ids) && ids.length<=50 && ids.every(id=>state.tags?.some(t=>t.id===id)),'标签不存在或过多')
+  return [...new Set(ids)]
+}
+export function changes(state,op){
+  const patch=transition(state,op)
+  if(['generate','tag','routine','undoPaint'].includes(op.type))return patch
+  const edited=new Set([op.id,...(Array.isArray(op.slots)?op.slots.map(x=>x[0]):[])])
+  for(const key of ['todos','entries','allocations']){
+    for(const row of [...(patch[key]??[])]){
+      if(!edited.has(row.id))continue
+      const old=state[key]?.find(t=>t.id===row.id)
+      for(const field of ['tagIds','routine','slotIndex','occurrence','exception'])
+        if(old?.[field]!==undefined && row[field]===undefined)row[field]=old[field]
+      if(op.routine!==undefined){
+        const rule=state.routines?.find(r=>r.id===op.routine)
+        requireValue(rule || op.routine===null,'找不到重复任务')
+        row.routine=op.routine
+        if((old?.routine??null)!==row.routine){
+          delete row.slotIndex
+          delete row.occurrence
+          if(rule && !op.tagIds)row.tagIds=rule.tagIds
+        }
+      }
+      if(op.tagIds!==undefined)row.tagIds=checkedTags(state,op.tagIds)
+      if(!old?.occurrence || key!=='todos' || ['check','links'].includes(op.type))continue
+      if(!op.following){row.exception=true;continue}
+      const rule=state.routines.find(r=>r.id===old.routine)
+      requireValue(rule && row.routine===old.routine && row.startTs && rule.times[old.slotIndex],'请在重复设置中修改规则')
+      const a=wall(row.startTs,rule.zone),b=wall(row.endTs,rule.zone)
+      const delta=+a-wall(old.startTs,rule.zone)
+      requireValue(+b-a>0 && +b-a<86400000,'重复时段需小于一天')
+      const times=rule.times.slice()
+      times[old.slotIndex]=dateKeyTime(a)+'-'+dateKeyTime(b)
+      const updated={...rule,name:row.text,notes:row.notes??'',category:row.category,tagIds:row.tagIds??[],times}
+      requireValue(validRule(updated),'请检查重复时段')
+      patch.routines=[updated]
+      const future=state.todos.filter(t=>t.routine===rule.id && t.occurrence && t.startTs>old.startTs &&
+        !t.done && !t.exception && !patch.todos.some(x=>x.id===t.id) && !patch.deleted?.includes(t.id))
+      for(const t of future){
+        const changes={category:row.category,tagIds:updated.tagIds,text:row.text,notes:updated.notes}
+        if(t.slotIndex===old.slotIndex){
+          const start=+wall(t.startTs,rule.zone)+delta
+          changes.date=changes.startTs=instant(start,rule.zone)
+          changes.endTs=instant(start+(+b-a),rule.zone)
+          if(changes.endTs<=changes.startTs)changes.endTs=changes.startTs+(+b-a)
+        }
+        patch.todos.push({...t,...changes})
+      }
+      delete patch.undo
+    }
+  }
+  return patch
+}
+function dateKeyTime(d){return d.toISOString().slice(11,16)}
+function transition(state, op) {
+
   requireValue(op && uuid(op.operationId) && uuid(op.deviceId) && Number.isSafeInteger(op.version))
   if (op.version !== state.version) throw new Conflict('其他设备已修改记录')
   const {entries, categories, todos, goals=[], allocations=[], summaries=[]} = state
@@ -76,6 +133,41 @@ export function changes(state, op) {
     return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
   }
   switch(op.type) {
+    case 'links':{
+      const todo=todos.find(t=>t.id===op.id)
+      requireValue(todo||target,'找不到记录')
+      return todo?{todos:[{...todo}]}:{entries:[{...target}]}
+    }
+    case 'tag':
+    case 'routine':{
+      const key=op.type==='tag'?'tags':'routines'
+      const old=state[key]?.find(r=>r.id===op.id)
+      if(!old)fresh()
+      const name=text(op.name,100).trim()
+      requireValue(name && !state[key]?.some(t=>t.id!==op.id && t.name===name),'请输入不重复的名称')
+      const row={id:op.id,name,category:category()}
+      if(key==='routines'){
+        const {pattern,param,since,times,enabled,zone}=op
+        requireValue(typeof zone==='string' && zone.length<=80)
+        try{wall(0,zone)}catch{throw new Invalid('时区无效')}
+        Object.assign(row,{pattern,param,since,times,enabled,zone,tagIds:checkedTags(state,op.tagIds),notes:text(op.notes??'')})
+        requireValue(validRule(row),'请检查重复周期、日期和时段')
+        if(old?.through)row.through=old.through
+      }
+      return {[key]:[row]}
+    }
+    case 'generate':{
+      const r=state.routines.find(r=>r.id===op.id)
+      requireValue(r?.enabled)
+      const {items,last}=due(r,op.at,r.zone)
+      requireValue(items.length===op.ids.length && new Set(op.ids).size===items.length)
+      return {routines:[{...r,through:last}],todos:items.map(({date,index,startTs,endTs},i)=>{
+        const id=op.ids[i]
+        requireValue(uuid(id) && !collections.some(k=>state[k]?.some(t=>t.id===id)))
+        return {id,category:r.category,tagIds:r.tagIds,routine:r.id,occurrence:date,slotIndex:index,
+          text:r.name,notes:r.notes,done:false,startTs,endTs,date:startTs}
+      })}
+    }
     case 'start': {
       if ((current?.id ?? null) !== op.target) throw new Conflict('计时已经改变')
       const row = {id:fresh(), category:category(), startTs:time(op.at), endTs:null, notes:text(op.notes ?? '')}

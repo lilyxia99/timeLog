@@ -714,3 +714,33 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
   border-left:6px solid;border-radius:8px;white-space:normal;overflow-wrap:anywhere
 }
 #planPicker small{color:var(--muted)}
+
+.todo .task-title{flex:1;min-width:0;text-align:left;justify-content:flex-start;overflow-wrap:anywhere}
+.task-title small,.rule-item small{display:block;color:var(--muted);margin-top:3px}
+.todo input:checked+.task-title{text-decoration:line-through;color:var(--muted)}
+#views #rules{flex:0 0 32px;padding:0;font-size:19px}
+#views #onlyRecurring{flex:0 0 auto;padding-inline:6px;border-left:1px solid var(--line)}
+#catalogList .heading{margin-top:20px}
+.rule-item,#seriesScope button{width:100%;padding:12px 4px;border-top:1px solid var(--line);margin-top:6px}
+.rule-item span{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
+#fields .tag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#fields .tag-list label{border:1px solid var(--tag);border-radius:8px;display:flex;align-items:center;gap:5px;font-size:13px;margin:0;padding:7px;cursor:pointer}
+#fields .tag-list input{width:16px;height:16px;margin:0;accent-color:var(--tag)}
+.link-fields{margin-top:14px}
+.link-fields summary{cursor:pointer;color:var(--brand)}
+#times input{min-width:0}
+#times button{padding:10px}
+.palette #tagPalette{background:var(--soft);color:var(--brand);border:1px solid var(--line)}
+@media(max-width:370px){body[data-tab=tasks] #views button{font-size:11px;padding:0}#views #rules{flex-basis:22px}}
+.distribution :is(.dimensions,.periods){margin:10px 0}
+.distribution .pills button{padding-inline:3px}
+.usage,.hour-scale,.usage-filter,.custom-dates{margin-top:15px}
+.usage .heading{font-size:14px;overflow-wrap:anywhere;margin-bottom:6px}
+.usage>div:last-child{height:11px;background:var(--soft);border-radius:4px;overflow:hidden}
+.usage i{display:block;height:100%}
+.usage .hour-density{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:20px!important}
+.usage-filter,.custom-dates{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.usage-filter button{padding:5px 8px;background:var(--soft);border-radius:9px;font-size:13px}
+.usage-filter button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.custom-dates input{flex:1;min-width:0;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px}
+@media(max-width:480px){.distribution .pills button{font-size:11px;padding-inline:0}.distribution .scopes{gap:1px}}

@@ -61,7 +61,8 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   if(!policies.includes(policy))policy='ask'
   const day=()=>Number(panel.querySelector('.calendar')?.dataset.day)
   // Resolve collisions before sending one versioned, undoable operation.
-  function commitRange(s,source,category){
+  function commitRange(s,source,category,tag){
+    const links=tag?{tagIds:[tag]}:{}
     const {start,end,planned,version}=s
     if(source?.startTs===start && source.endTs===end) return
     const records=planned?read().todos:read().entries
@@ -72,14 +73,14 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       if(read().version!==version) return message(new Error('记录已更新，请重新选择时段'))
       if(s.task){
         const {id,text,notes='',category:cat}=s.task
-        return send({type:'seriesPlan',editing:true,id,text,notes,category:category??cat,
+        return send({...links,type:'seriesPlan',editing:true,id,text,notes,category:category??cat,
           slots:[[id,startTs,endTs,crypto.randomUUID()]],endTs,overwrite,stack,extraSplits})
       }
       // Keep the original block ID and notes when repainting its entire range.
       if(exact && overwrite)
-        return send({type:'reclassify',id:hits[0].id,planned,category})
+        return send({...links,type:'reclassify',id:hits[0].id,planned,category})
       const type=source?(planned?'movePlan':'move'):(planned?'paintPlan':'paint')
-      send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite,stack,extraSplits})
+      send({...links,type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite,stack,extraSplits})
     }
     if(!hits.length) return applyRange(start,end)
     if(!source && policy==='overwrite')return applyRange(start,end,true)
@@ -88,7 +89,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       if(s.task || gaps.length===1)return applyRange(...gaps[0])
       if(gaps.length>90)return message(new Error('空白时段过多，请缩小范围'))
       const slots=gaps.map(([a,b])=>[crypto.randomUUID(),a,b,crypto.randomUUID()])
-      return send({type:planned?'seriesPlan':'series',slots,id:slots[0][0],endTs:slots.at(-1)[2],
+      return send({...links,type:planned?'seriesPlan':'series',slots,id:slots[0][0],endTs:slots.at(-1)[2],
         category,notes:'',text:read().categories.find(c=>c.id===category).name})
     }
     const range=(a,b)=>rangeLabel(a,b,s.day,true)
@@ -517,11 +518,11 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       if(selection){
         const range=selection
         cancel()
-        commitRange(range,null,category)
+        commitRange(range,null,category,b.dataset.tag)
       }else{
         if(grid()?.matches('.ledger') && tool==='edit')return true
         const active=read().entries.find(r=>!r.endTs)
-        if(active?.category!==category) send({type:'start',category,at:Date.now(),id:crypto.randomUUID(),target:active?.id??null})
+        if(active?.category!==category || (active.tagIds??[]).join()!==(b.dataset.tag??'')) send({tagIds:b.dataset.tag?[b.dataset.tag]:[],type:'start',category,at:Date.now(),id:crypto.randomUUID(),target:active?.id??null})
       }
       return true
     }

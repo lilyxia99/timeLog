@@ -2,7 +2,7 @@ import {wall,instant,localLabel} from './calendar.mjs'
 import {dayStart,shiftDay,slices,goalKinds} from './model.mjs'
 import {colors,duration,esc,pad,stamp,weekDays} from './timeline.mjs'
 
-export const scopes={actual:'当天实际',planned:'当天计划',target:'目标分配',month:'当月平均'}
+export const scopes={actual:'当天实际',planned:'当天计划',target:'目标分配',month:'当月平均',history:'历史累计'}
 const presentations={desc:'降序',asc:'升序',clock:'实际分布'}
 export const clock=m=>pad(Math.floor(m/60))+':'+pad(m%60)
 export const ymd=ms=>stamp(ms,true).slice(0,10)
@@ -103,8 +103,89 @@ function pieLabels(parts,total,capacity,rotation){
   return `<svg class="pie-labels" viewBox="-212 ${-height/2} 424 ${height}">${labels}</svg>`
 }
 
+const periods={all:'全部',day:'当天',week:'当周',month:'当月',year:'当年',custom:'自定义'}
+const dimensions={category:'分类',tags:'标签',routines:'重复任务'}
+function periodBounds(day,range,options){
+  if(range==='week'){
+    const first=weekDays(day)[0]
+    return [first,shiftDay(first,7)]
+  }
+  if(range==='month')return monthBounds(day)
+  if(range==='year'){
+    const year=wall(day).getUTCFullYear()
+    return [instant(Date.UTC(year,0,1)),instant(Date.UTC(year+1,0,1))]
+  }
+  if(range==='custom'){
+    const start=instant(Date.parse(options.from||ymd(day)))
+    const end=instant(Date.parse(options.to||ymd(day)))
+    return [start,shiftDay(end,1)]
+  }
+  return range==='day'?[day,shiftDay(day,1)]:[0,Infinity]
+}
+// Count real elapsed time. The same row can contribute once to each selected tag.
+export function breakdown(state,day,now,options){
+  const {scope,dimension='category'}=options
+  const range=scope==='history'?options.period:scope==='month'?'month':'day'
+  const [start,end]=periodBounds(day,range,options)
+  const divisor=scope==='month'?wall(end-1).getUTCDate():1
+  const groups=new Map()
+  const names=new Map((state[dimension==='category'?'categories':dimension]??[]).map(r=>[r.id,r]))
+  const source=scope==='target'?state.allocations??[]:scope==='planned'?state.todos:state.entries
+  for(const row of source){
+    let a=scope==='target'?row.startMin*60000:Math.max(start,row.startTs)
+    const b=scope==='target'?row.endMin*60000:Math.min(end,row.endTs??now)
+    if(!(a<b))continue
+    const keys=dimension==='tags'?row.tagIds:dimension==='routines'?[row.routine]:[row.category]
+    const buckets=(keys?.length?keys:['none']).map(k=>{
+      const id=k||'none'
+      if(!groups.has(id)){
+        const item=names.get(id)
+        const cat=dimension==='category'?item:state.categories.find(c=>c.id===item?.category)
+        groups.set(id,{id,name:item?.name??(dimension==='tags'?'无标签':'未关联'),color:cat?.colorHex??'#909c99',ms:0,hours:Array(24).fill(0)})
+      }
+      return groups.get(id)
+    })
+    for(const g of buckets)g.ms+=(b-a)/divisor
+    while(a<b){
+      const d=scope==='target'?new Date(a):wall(a)
+      const next=Math.min(b,a+3600000-(+d%3600000+3600000)%3600000)
+      for(const g of buckets)g.hours[d.getUTCHours()]+=next-a
+      a=next
+    }
+  }
+  return [...groups.values()].sort((a,b)=>b.ms-a.ms)
+}
+function insight(state,day,now,options,header){
+  const {scope,dimension='category',period='all',hidden}=options
+  const history=scope==='history'
+  const custom=history && period==='custom'
+  const groups=breakdown(state,day,now,options)
+  const visible=groups.filter(g=>!hidden.has(g.id))
+  const max=visible[0]?.ms||1
+  const filter=groups.map(g=>`<button data-hide="${g.id}" aria-pressed="${!hidden.has(g.id)}"><i class="dot" style="background:${g.color}"></i>${esc(g.name)}</button>`).join('')
+  const bars=visible.map(g=>`<div class="usage"><div class="heading"><span>${esc(g.name)}</span><b>${duration(Math.round(g.ms))}</b></div>
+    <div><i style="width:${100*g.ms/max}%;background:${g.color}"></i></div></div>`).join('')
+  const hours=visible.map(g=>{
+    const peak=Math.max(...g.hours),h=g.hours.indexOf(peak)
+    return `<div class="usage"><div class="heading"><span>${esc(g.name)}</span><small>最常在 ${pad(h)} 时</small></div>
+      <div class="hour-density">${g.hours.map((ms,i)=>`<i title="${pad(i)} 点 · 累计 ${duration(ms)}" style="background:${g.color};opacity:${ms?0.25+.75*ms/peak:0}"></i>`).join('')}</div></div>`
+  }).join('')
+  const window=history?`<div class="pills periods">${switches('period',periods,period)}</div>${custom?`<div class="custom-dates"><input type="date" aria-label="统计起始" data-bound="from" value="${options.from||ymd(day)}">至<input type="date" aria-label="统计截止" data-bound="to" value="${options.to||ymd(day)}"></div>`:''}`:''
+  return `<section class="distribution">${header}${window}
+    <div class="heading"><h2>${({history:'历史累计',month:'当月日均',planned:'当天计划',target:'目标分配',actual:'当天实际'})[scope]}</h2><button class="link" data-recompute>重新计算</button></div>
+    <div class="usage-filter">${filter}</div>
+    ${bars||'<p class="hint">当前范围没有可显示的时段。</p>'}
+    <p class="hint">${dimension==='tags'?'每个标签分别计入整段时长，多标签的时长会重复计入。':''}${scope==='month'?'按所选月份的全部自然日计算。':''}${dimension==='routines'?'实际时长只计入明确关联的记录。':''}</p>
+    ${scope==='target'?'<button class="link" data-allocate="">＋ 分配时间</button>':''}</section>
+    ${hours?`<section><h2>${scope==='target'||scope==='planned'?'时段分布':'实际分布'}</h2><p class="hint">每格一小时。同一行颜色越深，表示在该小时投入的时间越多。</p>
+      <div class="heading hour-scale"><small>00</small><small>06</small><small>12</small><small>18</small><small>24</small></div>${hours}</section>`:''}`
+}
+
 export function distributionView(state,day,now,options) {
   const {scope,hidden}=options
+  const header=`<div class="pills scopes">${switches('scope',options.scopes??scopes,scope)}</div><div class="pills dimensions">${switches('dimension',dimensions,options.dimension??'category')}</div>`
+  if(scope==='history' || (options.dimension && options.dimension!=='category') || (scope==='month' && options.order.month==='clock'))
+    return insight(state,day,now,options,header)+(scope==='month' && options.dimension==='category'?'<section><button class="link" data-order="desc">返回平均占比</button></section>':'')
   const order=options.order[scope]??(scope==='target'?'clock':'desc')
   const {items,rows,total,capacity,divisor}=distribution(state,day,now,scope)
   const useClock=order==='clock'
@@ -126,7 +207,7 @@ export function distributionView(state,day,now,options) {
     pos+=c.ms/amount*100
     return `${c.colorHex} ${start}% ${pos}%`
   })
-  const choices=scope==='month'?{desc:'降序',asc:'升序'}:presentations
+  const choices=presentations
   const target=scope==='target'
   const label=scope==='month'?`全月 ${divisor} 天日均`:target?'每日已分配':scope==='planned'?'已计划':'已记录'
   const shown=hidden.size?visible.filter(c=>c.id!=='free').reduce((s,c)=>s+c.ms,0):total
@@ -138,9 +219,9 @@ export function distributionView(state,day,now,options) {
     ${allocations.map(a=>`<button class="statrow" data-allocate="${a.id}"><i class="dot" style="background:${byId.get(a.category).colorHex}"></i>
     <span>${esc(byId.get(a.category).name)}</span>${clock(a.startMin)} – ${clock(a.endMin)} ›</button>`).join('')||
     '<p class="hint">设置理想的一天。每个时段每天通用，不会写入实际记录。</p>'}</section>`:''
-  return `<section class="distribution"><div class="pills scopes">${switches('scope',options.scopes??scopes,scope)}</div>
+  return `<section class="distribution">${header}
     <div class="pills sort">${switches('order',choices,order)}</div>
-    <div class="dist-body"><div class="wheel ${useClock?'dial':'labeled'}">
+    ${scope==='month'?'<button class="link" data-recompute>重新计算</button>':''}<div class="dist-body"><div class="wheel ${useClock?'dial':'labeled'}">
     ${useClock?'<span>00</span><span>06</span><span>12</span><span>18</span>':''}
     ${useClock?'':pieLabels(sectors,amount,capacity,rotation)}
     <div class="donut" style="--gap:${hidden.has('free')?'#f7f9f8':'#e4ebe8'};background:${stops.length?'conic-gradient(from '+rotation+'deg, '+stops.join(',')+')':'var(--gap)'}">
@@ -299,5 +380,5 @@ export function editAllocation(edit,state,id,minute) {
   edit(row?'编辑时间分配':'分配时间',categorySelect(state.categories,row?.category)+
     `<label>开始<input name="start" type="time" value="${clock(row?.startMin??start)}" required></label>
     <label>结束（00:00 代表当天结束）<input name="end" type="time" value="${clock((row?.endMin??end)%1440)}" required></label>`,
-    f=>({type:'allocate',id:id||crypto.randomUUID(),category:f.category,startMin:minutes(f.start),endMin:minutes(f.end)||1440}),id)
+    f=>({type:'allocate',id:id||crypto.randomUUID(),category:f.category,startMin:minutes(f.start),endMin:minutes(f.end)||1440}),id,row??null)
 }
