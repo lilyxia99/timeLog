@@ -1,5 +1,5 @@
 import {dayStart, shiftDay, slices, neighbors} from './model.mjs'
-import {tools,repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
+import {flowNotes,tools,repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
 import {scopes,switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
 import {notionSettings} from './notion-ui.mjs'
@@ -414,6 +414,7 @@ function draw() {
     panel.innerHTML='<section class="empty">首页暂时没有内容，点「编辑首页」选择要显示的项目。</section>'
   }
   controls.refresh()
+  flowNotes(panel,state)
   if(order>=0 && !dialog.open) {
     const next=panel.querySelectorAll('button,input')[order]
     if(next && next!==focused && next.outerHTML===focused.outerHTML) {
@@ -438,7 +439,7 @@ function dayView(now) {
       const c=category(e.category)
       const active=!e.endTs && live
       return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times" title="修改模式下长按时间拖动排序">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
-        <span class="block"><b>${esc(c.name)}</b><small data-quick-note>${esc(e.notes||'添加备注')}</small></span>
+        <span class="block" title="${esc(c.name)}"><b ${e.notes?.trim()?'hidden':''}>${esc(c.name)}</b><small data-quick-note>${esc(drafts.get(e.id)?.failed?'未保存 · '+drafts.get(e.id).value:e.notes||'添加备注')}</small></span>
         <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}`
   if(!isHome)return `<section class="history ledger" data-day="${day}"><div>${history}</div>${tools(state.categories,false,icon)}</section>`
@@ -612,9 +613,14 @@ function edit(title,html,handler,remove) {
     catch(err){$('#formError').textContent=err.message}
   }
   const note=$('#fields textarea[name=notes]')
-  const changingBlock=$('.daily[data-tool=edit]') && $('#fields .category-picker')
-  if(note && !changingBlock && (title==='编辑时间块' || !$('#fields input:not([type=hidden])'))) note.autofocus=true
+  const block=note && $('#fields .category-picker')
+  const quiet=block && $('#panel :is(.daily,.weekly,.ledger)[data-tool=edit]') && matchMedia('(pointer:coarse)').matches
+  if(quiet){
+    $('#form h2').tabIndex=-1
+    $('#form h2').autofocus=true
+  }else if(note && ((block && (remove || $('#fields .finish-timer'))) || !$('#fields input:not([type=hidden])'))) note.autofocus=true
   dialog.showModal()
+  $('#form h2').autofocus=false
   if(note?.autofocus){
     note.focus()
     note.setSelectionRange(note.value.length,note.value.length)
@@ -948,6 +954,8 @@ function editSummary(kind,row) {
     f=>({type:'summary',id:row?.id??crypto.randomUUID(),kind,date:row?.date??date.getTime(),notes:f.notes}),row?.id)
 }
 let inlineNote
+let noteWrites=Promise.resolve()
+const drafts=new Map()
 function writeInline(entry){
   const id=entry.dataset.entry
   const original=state.entries.find(r=>r.id===id)
@@ -962,7 +970,8 @@ function writeInline(entry){
   editor.innerHTML=`<textarea name="notes" rows="5" maxlength="10000" aria-label="流水账备注" placeholder="添加备注"></textarea>
     <div class="note-actions"><button hidden type="button" class="note-discard">放弃修改</button><button type="button" class="note-grip" aria-label="拖动调整输入框高度" title="拖动调整高度">═</button>
     <button type="button" class="note-save">保存</button></div>`
-  card.querySelector('[data-quick-note]').replaceWith(editor)
+  const label=card.querySelector('[data-quick-note]')
+  label.replaceWith(editor)
   entry.replaceWith(card)
   const input=editor.querySelector('textarea'), grip=editor.querySelector('.note-grip')
   const events=new AbortController(),{signal}=events
@@ -989,27 +998,46 @@ function writeInline(entry){
     }
   }
   let saving=false
-  async function save(){
+  function save(next){
     if(saving) return
     saving=true
-    input.readOnly=true
-    try{
-      if(input.value!==original.notes){
+    const value=input.value
+    const previous=drafts.get(id)
+    const expected=previous?.failed?original.notes:previous?.value??original.notes
+    // Keep focus changes inside the tap event so iOS retains its keyboard.
+    if(next){
+      events.abort()
+      label.textContent=value||'添加备注'
+      card.querySelector('.block b').hidden=!!value.trim()
+      editor.replaceWith(label)
+      entry.replaceChildren(...card.children)
+      card.replaceWith(entry)
+      inlineNote=null
+      writeInline(next)
+    }else input.readOnly=true
+    const draft={value}
+    drafts.set(id,draft)
+    noteWrites=noteWrites.then(async()=>{
+      if(value!==expected || previous?.failed){
         const current=state.entries.find(r=>r.id===id)
-        if(!current || current.notes!==original.notes) throw Error('这条备注已在其他设备修改，请复制文字后放弃修改，再重新编辑。')
-        await client.send({type:'note',id,notes:input.value},state.version)
+        if(!current || current.notes!==expected) throw Error('这条备注已在其他设备修改，请复制文字后放弃修改，再重新编辑。')
+        await client.send({type:'note',id,notes:value},state.version)
       }
-      close()
-    }catch(err){
+      if(drafts.get(id)===draft) drafts.delete(id)
+      if(!next) close()
+    }).catch(err=>{
+      draft.failed=true
+      message(err)
+      if(next){label.textContent='未保存 · '+value;return}
       saving=false
       input.readOnly=false
       editor.querySelector('.note-discard').hidden=false
-      message(err)
       input.focus()
-    }
+    })
   }
   function close(){
     events.abort()
+    drafts.delete(id)
     inlineNote=null
     draw()
   }
@@ -1021,9 +1049,9 @@ function writeInline(entry){
       e.preventDefault()
       e.stopPropagation()
     }
-    save()
+    save(e.target.closest('[data-quick-note]')?.closest('button.entry'))
   },{capture:true,signal})
-  editor.querySelector('.note-save').onclick=save
+  editor.querySelector('.note-save').onclick=()=>save()
   editor.querySelector('.note-discard').onclick=close
   input.onkeydown=e=>{
     if(e.isComposing || saving) return
@@ -1031,7 +1059,7 @@ function writeInline(entry){
     if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){e.preventDefault();save()}
   }
   viewport?.addEventListener('resize',position,{signal})
-  input.value=original.notes
+  input.value=drafts.get(id)?.value??original.notes
   input.focus({preventScroll:true})
   input.setSelectionRange(input.value.length,input.value.length)
   input.scrollTop=input.scrollHeight

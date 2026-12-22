@@ -93,7 +93,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     const lookup=dateMode==='end'?end:start
     const idFilter={property:f.id,rich_text:{equals:key}}
     // Multiple tasks can share a day or start alongside a tracked block.
-    const filter=key.startsWith('todo:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
+    const filter=key.startsWith('todo:') || key.startsWith('note:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
     let linked
     const move=row.move
     if(move){
@@ -145,6 +145,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     const properties={
       [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
     }
+    if(key.startsWith('note:') && matches.length) delete properties[f.title]
     if(linked || (row.onlyStatus && matches.length)){
       // A completion change must not rewrite a Notion-authored title or deadline.
       delete properties[f.id]
@@ -213,10 +214,12 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     throw new Invalid(fieldError)
   const remote=destination(config,http,spacing)
   const identity=[source,read().store,f]
+  const notes=config.kind==='notes'
+  if(notes) identity.push('notes')
   const plans=config.kind==='plans'
   const tasks=plans || config.kind==='todos'
   const collection=tasks?'todos':'entries'
-  const prefix=tasks?'todo:':'web:'
+  const prefix=notes?'note:':tasks?'todo:':'web:'
   const calendar=tasks?new Intl.DateTimeFormat('sv-SE',{timeZone:config.timeZone}):null
   if(tasks) identity.push(config.kind,config.timeZone)
   if(config.exclude) identity.push('exclude')
@@ -224,6 +227,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   if(filter) identity.push(filter)
   if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
   const accepts=row=>{
+    if(notes) return !!row?.notes?.trim() && row.startTs>0 && (!filter || filter.includes(row.category))
     const original=row && config.origin?.(row.id)
     if(original) return original.source===source && (tasks || row.endTs>row.startTs)
     if(plans && row){
@@ -287,8 +291,14 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     for(const row of patch[collection]??[]){
       const key=prefix+row.id
       if(!accepts(row)) drop.run(scope,key)
-      else if(on || exists.get(scope,key)) queue(row)
+      else if(notes){
+        const old=read().entries.find(e=>e.id===row.id)
+        const known=exists.get(scope,key)
+        if((on && row.notes!==old?.notes) || (known && (row.notes!==old?.notes ||
+           row.startTs!==old?.startTs || (f.category && row.category!==old?.category)))) queue(row)
+      }else if(on || exists.get(scope,key)) queue(row)
     }
+    if(notes && !f.category) return
     for(const cat of patch.categories??[]){
       for(const row of read()[collection]) if(row.category===cat.id && accepts(row) && exists.get(scope,prefix+row.id))
         queue(row)
@@ -338,6 +348,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
         if(!accepts(entry)){drop.run(scope,job.key);return}
         const {move,onlyStatus,onlyCategory,skipCategory,pageId:boundPage}=JSON.parse(job.payload)
         row={...entry,move,boundPage:plans && boundPage,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        if(notes) row.endTs=row.startTs
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
       const pageId=await remote.send(job.key,row,valid,move=>{
@@ -372,10 +383,11 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       if(!enabled()) throw new Invalid('请先开启 Notion 同步')
       transaction(()=>{
         if(action==='backfill'){
+          if(notes) return
           for(const r of read()[collection]) if(!config.origin?.(r.id) && accepts(r) && !exists.get(scope,prefix+r.id))
             queue(r)
         }else if(action==='legacy' && Array.isArray(body.rows)){
-          if(tasks) return
+          if(tasks || notes) return
           for(const item of body.rows){
             const row=validateRow(item),key='ios:'+row.id
             if(filter && !read().categories.some(c=>filter.includes(c.id)&&c.name===row.category)) continue

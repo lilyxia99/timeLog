@@ -71,7 +71,7 @@ function tag(row,cat,planned,day) {
   const label=details+(row.notes?'  '+row.notes:'')
   return {
     attrs:`data-${planned?'plan':'entry'}="${row.id}" title="${esc(label)}" aria-label="${esc(label)}"`,
-    name:esc(name), range:stamp(row.from)+'–'+end
+    name:esc(row.notes?.trim()||name), range:stamp(row.from)+'–'+end
   }
 }
 function track(data,cats,now,planned=false) {
@@ -83,7 +83,7 @@ function track(data,cats,now,planned=false) {
     for(const [index,{key,a,b}] of parts.entries()) {
       byHour.get(key).push(`<button class="tile${!index && row.from===row.startTs?' grip-left':''}${index===parts.length-1 && row.to===row.endTs?' grip-right':''}${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};left:${100*a}%;width:${100*(b-a)}%">
-        <span>${label.name}${row.notes?' · '+esc(row.notes):''}</span></button>`)
+        <span${row.notes?.trim()?' class="flow-note"':''}>${index && row.notes?.trim()?'':label.name}</span></button>`)
     }
   }
   return data.slots.map(s=>{
@@ -122,7 +122,7 @@ function weekly(days,cats,day,now,planned,from,until) {
       }
       return segments.map(({from,to})=>`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};top:${pct*from}%;height:${pct*(to-from)}%">
-        <span>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span></button>`).join('')
+        <span${row.notes?.trim()?' class="flow-note"':''}>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span></button>`).join('')
     }).join('')
     const current=data.slots.find(s=>s.start<=now && now<s.end)
     const marker=current?`<i class="needle" style="top:${pct*(keys.indexOf(current.key)+current.offset+(now-current.start)/hour)}%"></i>`:''
@@ -228,4 +228,40 @@ export function repeatRanges(start,end,frequency,count,direction){
   ranges.sort((a,b)=>a[0]-b[0])
   if(ranges.some(([a,b],i)=>a>=b || (i && a<ranges[i-1][1]))) throw Error('重复的时间块相互重叠，请缩短时长')
   return ranges
+}
+
+// An hour is a separate button. Lay out one continuous note across those buttons.
+let noteLayout
+export function flowNotes(panel,state){
+  noteLayout?.disconnect()
+  const grid=panel.querySelector('.daily')
+  if(!grid?.querySelector('.flow-note')) return
+  const context=document.createElement('canvas').getContext('2d')
+  const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+  noteLayout=new ResizeObserver(()=>{
+    const remaining=new Map()
+    for(const span of grid.querySelectorAll('.flow-note')){
+      const {plan,entry}=span.parentElement.dataset
+      const key=plan??entry
+      if(!remaining.has(key)){
+        const row=(plan?state.todos:state.entries).find(r=>r.id===key)
+        remaining.set(key,row.notes.trim())
+      }
+      const text=remaining.get(key)
+      if(!text || !span.clientWidth){span.textContent='';continue}
+      const css=getComputedStyle(span)
+      context.font=css.fontWeight+' '+css.fontSize+' '+css.fontFamily
+      const width=span.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)-1
+      let line='',used=0
+      for(const {segment} of segmenter.segment(text)){
+        if(segment.includes('\n')){used+=segment.length;break}
+        if(context.measureText(line+segment).width>width)break
+        line+=segment
+        used+=segment.length
+      }
+      span.textContent=line
+      remaining.set(key,text.slice(used))
+    }
+  })
+  for(const node of grid.querySelectorAll('.flow-note')) noteLayout.observe(node.parentElement)
 }

@@ -15,14 +15,18 @@ function sourceId(value){
 function route(input,categories){
   const dataSourceId=sourceId(input?.dataSourceId)
   const kind=input.kind??'entries'
-  if(!['entries','todos','plans'].includes(kind)) throw new Invalid('请选择实际时间块或待办')
+  if(!['entries','todos','plans','notes'].includes(kind)) throw new Invalid('请选择实际时间块或待办')
   const fields={}
   for(const key of Object.keys(types)){
     const name=input.fields?.[key]
     if(name!=null && typeof name==='string' && name.trim()) fields[key]=name
   }
-  if(kind==='entries') delete fields.done
-  const mode=input.dateMode??(fields.end && fields.end!==fields.start?'split':'range')
+  if(kind==='entries'||kind==='notes') delete fields.done
+  if(kind==='notes'){
+    if(!fields.notes) throw new Invalid('请选择备注文本列')
+    delete fields.minutes
+  }
+  const mode=kind==='notes'?'start':input.dateMode??(fields.end && fields.end!==fields.start?'split':'range')
   if(!['range','split','start','end'].includes(mode) || (mode==='split' && !fields.end))
     throw new Invalid('请选择时间写入方式和对应日期列')
   if(mode!=='split') delete fields.end
@@ -111,7 +115,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     // A transfer changes ownership in the same SQLite transaction as the edit.
     const planOwner=id=>config.routes.find((route,i)=>route.kind==='plans' &&
       workers[i]?.binding(id)?.pageId)?.dataSourceId
-    return notionSync(db,{...r,timeZone:zone,token,rule,planOwner,origin:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+    return notionSync(db,{...r,timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
   }
   function routePlan(row){
     const old=read().todos.find(x=>x.id===row.id)
@@ -221,6 +225,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     const routes=body.routes.map(r=>route(r,read().categories))
     for(const [i,r] of routes.entries()){
       const other=routes.slice(0,i).find(x=>x.dataSourceId===r.dataSourceId)
+      if(other && [other.kind,r.kind].includes('notes')) throw new Invalid('备注请使用独立的数据库')
       if(other && (other.kind==='entries')===(r.kind==='entries')) throw new Invalid('同一数据源的同类内容请合并选择分类')
       if(other && other.fields.id!==r.fields.id) throw new Invalid('同一数据源请使用相同的唯一编号列')
     }

@@ -679,3 +679,6 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
 @media(max-width:370px){
   body[data-view=weekTodo] .actionline:has([data-undo]) .hour-window select{max-width:39px}
 }
+.weekcol .tile .flow-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.lane .tile .flow-note{white-space:pre;text-overflow:clip}
+.entry .block [data-quick-note]{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}

@@ -52,7 +52,7 @@ export function notionSettings(categories){
     toggle.checked=data.enabled
     toggle.disabled=!data.enabled && !data.verified
     $('#notionHistory').hidden=!data.enabled
-    $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>['todos','plans'].includes(r.kind))
+    $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>['todos','plans','notes'].includes(r.kind))
     $('[data-notion=retry]').hidden=!data.failed
     $('#notionInfo').textContent=(data.verified?'字段检查通过。':data.enabled?'':'请先检查连接与字段。')+
       (data.inbound?'新页面会导入，任务完成状态双向同步。':'按各库规则单向写入 Notion。')+
@@ -154,13 +154,14 @@ function routeEditor($,categories,status,display){
   function render(){
     cards.replaceChildren()
     for(const r of routes){
+      const notes=r.kind==='notes'
       const plans=r.kind==='plans'
       const tasks=plans || r.kind==='todos'
       const card=document.createElement('div')
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
-        <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
-        <p class="hint">${plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
+        <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="notes">实际时间块备注（独立库）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
+        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，首次标题使用分类名。清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
         ${plans && r.categories?`<label>分类筛选<select data-filter><option value="include">只同步所选分类</option><option value="exclude">同步所选以外的分类</option></select></label>`:''}
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`
@@ -170,7 +171,12 @@ function routeEditor($,categories,status,display){
         r.kind=kind.value
         delete r.exclude
         if(r.kind!=='todos' && r.categories) r.categories=r.categories.filter(id=>id!=='uncategorized')
-        if(r.kind==='entries') delete r.fields.done
+        if(['entries','notes'].includes(r.kind)) delete r.fields.done
+        if(r.kind==='notes'){
+          r.dateMode='start'
+          delete r.fields.end
+          delete r.fields.minutes
+        }
         dirty=true
         render()
       }
@@ -208,7 +214,8 @@ function routeEditor($,categories,status,display){
       const mode=r.dateMode??(r.fields.end?'split':'range')
       for(const [field,label] of Object.entries(labels)){
         if(field==='done' && !tasks) continue
-        if(field==='start'){
+        if(notes && field==='minutes') continue
+        if(field==='start' && !notes){
           const choice=document.createElement('label')
           choice.textContent='时间写入方式'
           const picker=document.createElement('select')
@@ -229,7 +236,7 @@ function routeEditor($,categories,status,display){
         }
         if(field==='end' && mode!=='split') continue
         const wrapper=document.createElement('label')
-        const required=['title','start','id','end'].includes(field)
+        const required=(notes && field==='notes') || ['title','start','id','end'].includes(field)
         wrapper.textContent=(field==='start' && mode!=='split'?'日期属性':label)+(required?' *':'')
         const select=document.createElement('select')
         select.dataset.field=field
