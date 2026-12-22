@@ -396,3 +396,50 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   await act('pull')
   assert.ok(!db.read().snapshot.todos.some(t=>t.id===id))
 })
+
+test('plan category changes patch the linked page across filters and reuse existing select aliases',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-category-'))
+  const settingsPath=join(dir,'private.json'),path=join(dir,'db')
+  let db=openStore(path)
+  const [a,b,c]=db.read().snapshot.categories
+  db.close()
+  const tags=[randomUUID(),randomUUID(),randomUUID()]
+  const fields={title:'标题',id:'ID',start:'时间'}
+  const routes=[false,true].map(exclude=>({dataSourceId:randomUUID(),kind:'plans',categories:[a.id,b.id],fields,exclude}))
+  const rules=routes.map(({dataSourceId,exclude})=>({source:dataSourceId,kind:'plans',category:'分类',
+    labels:exclude?{'别名':c.id}:{[tags[0]]:a.id,[tags[1]]:b.id,[tags[2]]:c.id}}))
+  writeFileSync(settingsPath,JSON.stringify({routes,token:config.token,timeZone:'UTC',inbound:{rules,since:0}}))
+  const pages=[],updates=[]
+  const http=async(url,{method,body})=>{
+    if(method==='GET') return Response.json({properties:{...properties,分类:url.endsWith(routes[0].dataSourceId)?
+      {type:'relation'}:{type:'select',select:{options:[{name:'别名'}]}}}})
+    const data=JSON.parse(body)
+    if(url.endsWith('/query'))return Response.json({results:pages.filter(p=>
+      url.includes(p.parent.data_source_id)&&p.properties.ID.rich_text[0].plain_text===data.filter.rich_text.equals)})
+    if(method==='PATCH'){
+      updates.push([url.split('/').at(-1),data.properties])
+      return Response.json({})
+    }
+    const page={...data,id:randomUUID()}
+    page.properties.ID.rich_text=[{plain_text:page.properties.ID.rich_text[0].text.content}]
+    pages.push(page)
+    return Response.json(page)
+  }
+  db=openStore(path,null,{settingsPath,http,auto:false,spacing:0})
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  await enable(db)
+  const send=writer(db),id=randomUUID()
+  const plan={id,text:'测试',startTs:1000,endTs:2000}
+  send({...plan,type:'plan',category:a.id})
+  await db.notion.run()
+  assert.deepEqual(pages[0].properties.分类,{relation:[{id:tags[0]}]})
+  for(const [i,category] of [b.id,c.id].entries()){
+    send({...plan,type:'replan',category})
+    await db.notion.run()
+    assert.deepEqual(updates[i],[pages[0].id,{分类:{relation:[{id:tags[i+1]}]}}])
+  }
+  assert.equal(pages.length,1)
+  send({type:'plan',text:'日常',startTs:3000,endTs:4000,category:c.id})
+  await db.notion.run()
+  assert.deepEqual(pages[1].properties.分类,{select:{name:'别名'}})
+})

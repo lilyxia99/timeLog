@@ -108,7 +108,10 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   }
   function worker(r,token,zone){
     const rule=config.inbound?.rules.find(x=>x.source===r.dataSourceId && x.kind===r.kind)
-    return notionSync(db,{...r,timeZone:zone,token,rule,origin:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+    // A linked plan keeps its original page even across routing boundaries.
+    const planOwner=id=>config.routes.find((route,i)=>route.kind==='plans' &&
+      workers[i]?.binding(id)?.pageId)?.dataSourceId
+    return notionSync(db,{...r,timeZone:zone,token,rule,planOwner,origin:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
   }
   function initialize(){
     workers=config.routes.map(r=>worker(r,credential(),config.timeZone))

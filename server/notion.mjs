@@ -21,6 +21,8 @@ function validateRow(row){
 
 // Only validated source IDs and page IDs can be used as path components.
 export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule},http,spacing){
+  // Reuse the import mapping without changing the persistent queue identity.
+  const categoryField=f?.category || rule?.category
   let schema,last=0
   async function call(path,body,method=body?'POST':'GET',valid){
     const wait=last+spacing-Date.now()
@@ -47,6 +49,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     for(const [key,name] of Object.entries(f)){
       if(!Object.hasOwn(types,key) || !types[key].includes(properties?.[name]?.type)) throw problem(fieldError)
     }
+    if(categoryField && !types.category.includes(properties[categoryField]?.type)) throw problem(fieldError)
     if(rule?.status && (properties[rule.status]?.type!=='status' ||
        ![rule.complete,rule.reopen].every(name=>properties[rule.status].status.options.some(o=>o.name===name)) ||
        (rule.done && properties[rule.done]?.type!=='checkbox'))) throw problem(fieldError)
@@ -78,6 +81,8 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       return !id.startsWith('todo:') || !uuid(id.slice(5))
     })))
       throw problem('已有同时间或重复 ID 的页面，已跳过以避免覆盖',-1)
+    if(row.boundPage && matches[0]?.id!==row.boundPage)
+      throw problem('原计划页面编号已改变，未重复创建或覆盖',-1)
     const existing=matches[0]?.properties?.[f.start]?.date
     const dates={start}
     if(row.day){
@@ -94,7 +99,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     const properties={
       [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
     }
-    if(linked){
+    if(linked || (row.onlyStatus && matches.length)){
       // A completion change must not rewrite a Notion-authored title or deadline.
       delete properties[f.id]
       if(row.onlyStatus || !row.text) delete properties[f.title]
@@ -110,13 +115,22 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     if(f.end) properties[f.end]={date:row.day?null:{start:end}}
     if(f.minutes) properties[f.minutes]={number:row.day?null:(row.endTs-row.startTs)/60000}
     if(f.notes) properties[f.notes]={rich_text:rich(row.notes)}
-    if(f.category){
-      const type=schema[f.category].type
-      if(type==='relation'){
-        const id=categoryPages[row.categoryId]
+    if(categoryField && !row.onlyStatus && (f.category || row.categoryId) && (!row.skipCategory || !matches.length)){
+      const field=schema[categoryField]
+      const aliases=Object.keys(rule?.labels??{}).filter(key=>rule.labels[key]===row.categoryId)
+      if(field.type==='relation'){
+        const id=categoryPages[row.categoryId]??aliases.find(uuid)
         if(!uuid(id)) throw problem('请在同步设置中关联分类页面：'+row.category,-1)
-        properties[f.category]={relation:[{id}]}
-      }else properties[f.category]=type==='select'?{select:{name:row.category}}:{rich_text:rich(row.category)}
+        properties[categoryField]={relation:[{id}]}
+      }else if(field.type==='select'){
+        const choices=field.select?.options??[]
+        const name=choices.find(o=>o.name===row.category)?.name??
+          choices.find(o=>aliases.includes(o.name))?.name??row.category
+        properties[categoryField]={select:{name}}
+      }else properties[categoryField]={rich_text:rich(row.category)}
+      if(row.onlyCategory && matches.length){
+        for(const name of Object.keys(properties)) if(name!==categoryField) delete properties[name]
+      }
     }
     if(!valid()) return
     const page=matches[0]
@@ -152,6 +166,10 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const accepts=row=>{
     const original=row && config.origin?.(row.id)
     if(original) return original.source===source && (tasks || row.endTs>row.startTs)
+    if(plans && row){
+      const owner=config.planOwner?.(row.id)
+      if(owner) return owner===source
+    }
     return !!row && ((tasks && !plans) || (row.startTs>0 && row.endTs>row.startTs)) &&
     (!filter || filter.includes(row.category??'uncategorized')!==!!config.exclude)
   }
@@ -180,10 +198,15 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const binding=id=>db.prepare("SELECT status,json_extract(payload,'$.pageId') AS pageId FROM notion_jobs WHERE scope=? AND key=?").get(scope,prefix+id)
   function queue(row){
     const key=prefix+row.id
-    const old=tasks && config.origin?.(row.id) && read()[collection].find(r=>r.id===row.id)
+    const old=tasks && read()[collection].find(r=>r.id===row.id)
+    const bound=tasks && binding(row.id)
+    const clean=plans && (config.origin?.(row.id) || bound?.pageId) && (!bound || bound.status==='done')
+    const skipCategory=!!(clean && old && old.category===row.category)
+    const onlyCategory=!!(clean && old && old.category!==row.category && old.done===row.done &&
+      old.text===row.text && old.notes===row.notes && old.startTs===row.startTs && old.endTs===row.endTs && old.date===row.date)
     const onlyStatus=tasks && old && old.done!==row.done && old.text===row.text && old.startTs===row.startTs &&
-      old.endTs===row.endTs && old.date===row.date && binding(row.id)?.status!=='pending'
-    put.run(scope,key,randomUUID(),JSON.stringify({onlyStatus,startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
+      old.endTs===row.endTs && old.date===row.date && skipCategory
+    put.run(scope,key,randomUUID(),JSON.stringify({onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -244,7 +267,8 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
-        row={...entry,imported:!!config.origin?.(entry.id),onlyStatus:JSON.parse(job.payload).onlyStatus,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        const {onlyStatus,onlyCategory,skipCategory,pageId:boundPage}=JSON.parse(job.payload)
+        row={...entry,boundPage:plans && boundPage,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
       const pageId=await remote.send(job.key,row,valid)
