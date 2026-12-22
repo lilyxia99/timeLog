@@ -90,7 +90,8 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     if(!valid()) return
     // An unlinked record at this start time may predate TimeLog IDs.
     // Never adopt it by title, category, or time alone.
-    const start=row.day??iso(row.startTs),end=row.day??iso(row.endTs)
+    const running=key.startsWith('web:') && row.endTs===null
+    const start=row.day??iso(row.startTs),end=running?null:row.day??iso(row.endTs)
     const lookup=dateMode==='end'?end:start
     // Jobs keep their old namespace. Both databases use the actual block's ID.
     const note=key.startsWith('note:')
@@ -124,11 +125,11 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
         if(!valid()) return
         checkpoint(move)
       }
-    }else if(row.imported){
-      linked=await call('pages/'+row.id)
+    }else if(row.imported || (key.startsWith('web:') && row.boundPage)){
+      linked=await call('pages/'+(row.boundPage||row.id))
       const owner=linked.parent?.data_source_id
       const remoteKey=linked.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')
-      if(linked.archived || linked.in_trash || owner!==source || (remoteKey && remoteKey!==key))
+      if(linked.archived || linked.in_trash || owner!==source || (remoteKey!==key && (remoteKey || !row.imported)))
         throw problem('原页面已移除或关联改变，未覆盖',-1)
     }
     const result=linked?{results:[linked]}:await call('data_sources/'+source+'/query',{page_size:10,filter})
@@ -151,7 +152,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       throw problem('原计划页面编号已改变，未重复创建或覆盖',-1)
     const existing=matches[0]?.properties?.[f.start]?.date
     const dates={start}
-    if(row.day){
+    if(row.day || running){
       dates.end=null
     }else if(dateMode==='start'){
       if(existing?.end) dates.end=existing.end
@@ -181,8 +182,10 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       if(rule.done) properties[rule.done]={checkbox:row.done}
     }
     if(f.done) properties[f.done]={checkbox:row.done}
-    if(f.end) properties[f.end]={date:row.day?null:{start:end}}
-    if(f.minutes) properties[f.minutes]={number:row.day?null:(row.endTs-row.startTs)/60000}
+    if(key.startsWith('web:') && schema['正在进行']?.type==='checkbox')
+      properties['正在进行']={checkbox:running}
+    if(f.end) properties[f.end]={date:row.day || running?null:{start:end}}
+    if(f.minutes) properties[f.minutes]={number:row.day || running?null:(row.endTs-row.startTs)/60000}
     if(f.notes) properties[f.notes]={rich_text:rich(row.notes)}
     if(categoryField && !row.onlyStatus && (f.category || row.categoryId) && (!row.skipCategory || !matches.length)){
       const field=schema[categoryField]
@@ -262,6 +265,13 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const filter=config.categories
   if(filter) identity.push(filter)
   if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
+  // Single-endpoint mappings retain their existing closed-only behavior.
+  const live=config.kind==='entries' && ['range','split'].includes(config.dateMode)
+  function enqueueRunning(){
+    if(!live || !enabled())return
+    const row=read().entries.find(r=>r.endTs===null)
+    if(row && accepts(row) && !binding(row.id))queue(row)
+  }
   const accepts=row=>{
     if(notes) return !!row?.notes?.trim() && row.startTs>0 && (!filter || filter.includes(row.category))
     const original=row && config.origin?.(row.id)
@@ -270,7 +280,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       const owner=config.planOwner?.(row.id)
       if(owner) return owner===source
     }
-    return !!row && ((tasks && !plans) || (row.startTs>0 && row.endTs>row.startTs)) &&
+    return !!row && ((tasks && !plans) || (row.startTs>0 && (row.endTs>row.startTs || (live && row.endTs===null)))) &&
     (!filter || filter.includes(row.category??'uncategorized')!==!!config.exclude)
   }
   const scope=createHash('sha256').update(JSON.stringify(identity)).digest('hex')
@@ -342,7 +352,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       old.text===row.text && old.notes===row.notes && old.startTs===row.startTs && old.endTs===row.endTs && old.date===row.date)
     const onlyStatus=tasks && old && old.done!==row.done && old.text===row.text && old.startTs===row.startTs &&
       old.endTs===row.endTs && old.date===row.date && skipCategory
-    put.run(scope,key,randomUUID(),JSON.stringify({move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
+    put.run(scope,key,randomUUID(),JSON.stringify({move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -421,7 +431,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
         const {move,onlyStatus,onlyCategory,skipCategory,linkOnly,pageId:boundPage}=JSON.parse(job.payload)
-        row={...entry,move,boundPage:(plans || notes) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        row={...entry,move,boundPage:(plans || notes || live) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(notes){
           row.endTs=row.startTs
           row.text=noteTitle(config.getNoteTitle?.()??defaultNoteTitle,row.startTs,config.timeZone,row.category)
@@ -437,13 +447,13 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       },()=>{created=true})
       // An edit can supersede an in-flight create before Notion indexes the page.
       // Keep the new revision pending but pin it to the page we just created.
-      if(created && notes && !stopped && !valid() && uuid(pageId)){
+      if(created && (notes || live) && !stopped && !valid() && uuid(pageId)){
         db.prepare(`UPDATE notion_jobs SET payload=json_set(payload,'$.pageId',?)
           WHERE scope=? AND key=? AND status='pending' AND json_extract(payload,'$.pageId') IS NULL`)
           .run(pageId,scope,job.key)
       }
       if(valid()) transaction(()=>{
-        const payload={pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date}
+        const payload={pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs}
         if(created && plans && row.occurrence && !f.end && config.dateMode==='range'){
           db.prepare("UPDATE notion_jobs SET payload=?,due=?,attempts=0,error=NULL WHERE scope=? AND key=? AND revision=?")
             .run(JSON.stringify({...payload,verifyDeadline:true}),Date.now()+30000,...args)
@@ -474,6 +484,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     }else if(action==='enable'||action==='disable'){
       if(action==='enable'&&!verified) throw new Invalid('请先检查连接与字段')
       db.prepare('UPDATE notion_settings SET enabled=? WHERE scope=?').run(Number(action==='enable'),scope)
+      if(action==='enable')enqueueRunning()
     }else{
       if(!enabled()) throw new Invalid('请先开启 Notion 同步')
       transaction(()=>{
@@ -496,6 +507,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     wake()
     return status()
   }
+  enqueueRunning()
   wake()
   return {capture,linkNote,status,control,wake,run,peek,assignId,accepts,collection,binding,transfer,payload,isEnabled:enabled,
     pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),

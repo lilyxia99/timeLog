@@ -209,8 +209,8 @@ function routeEditor($,categories,status,display){
       const card=document.createElement('div')
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
-        <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="notes">实际时间块备注（独立库）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
-        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，首次标题按「情绪备注页面标题」模板生成。清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
+        <label>同步内容<select data-kind><option value="entries">实际时间块</option><option value="notes">实际时间块备注（独立库）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
+        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，首次标题按「情绪备注页面标题」模板生成。清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'时间范围或分列模式下，开始计时就建页，停止时补上结束时间。「正在进行」复选框会同步更新。只写开始或结束时，停表后同步。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
         ${plans && r.categories?`<label>分类筛选<select data-filter><option value="include">只同步所选分类</option><option value="exclude">同步所选以外的分类</option></select></label>`:''}
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`

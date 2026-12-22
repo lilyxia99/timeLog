@@ -23,7 +23,7 @@ function mock(schema=properties){
       p.properties.时间.date.start===body.filter.or?.[1]?.date?.equals))})
     const page=method==='PATCH'?pages.find(p=>url.endsWith(p.id)):{id:randomUUID(),parent:body.parent}
     page.properties={...page.properties,...body.properties}
-    page.properties.ID.rich_text=[{plain_text:body.properties.ID.rich_text[0].text.content}]
+    if(body.properties.ID)page.properties.ID.rich_text=[{plain_text:body.properties.ID.rich_text[0].text.content}]
     if(method==='POST') pages.push(page)
     return Response.json(page)
   }
@@ -152,7 +152,7 @@ test('editable routes keep credentials private, send today first across database
     assert.equal(opts.headers.Authorization,'Bearer '+config.token)
     if(url.endsWith('/search')) return Response.json({results:[]})
     if(url.includes('/databases/')) return Response.json({data_sources:sources.map((id,i)=>({id,name:'库'+i}))})
-    if(opts.method==='GET') return Response.json({properties,id:url.split('/').at(-1),name:'记录'})
+    if(opts.method==='GET' && !url.includes('/pages/')) return Response.json({properties,id:url.split('/').at(-1),name:'记录'})
     return remote.http(url,opts)
   }}
   let db=openStore(path,null,options)
@@ -596,10 +596,10 @@ test('note page names use the block start in the configured time zone',async()=>
   assert.equal(noteTitle('{HH}:{mm} · {分类}',Date.parse('2026-12-22T20:47Z'),'America/New_York','创作'),'15:47 · 创作')
 })
 
-test('running note reuses legacy binding, links after stop and keeps its title and text',async t=>{
+test('running note links immediately and remains attached to the same page after stop',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'timelog-link-'))
   const source=randomUUID(),notes=randomUUID()
-  const remote=mock({...properties,实际时间:{type:'relation',relation:{data_source_id:source}}})
+  const remote=mock({...properties,正在进行:{type:'checkbox'},实际时间:{type:'relation',relation:{data_source_id:source}}})
   const db=openStore(':memory:',null,{...remote,settingsPath:join(dir,'private.json')})
   t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
   const fields={title:'标题',id:'ID',start:'时间'}
@@ -610,19 +610,26 @@ test('running note reuses legacy binding, links after stop and keeps its title a
   const id=randomUUID(),write=writer(db)
   write({type:'start',id,at:3000,target:null,notes:'初稿'})
   await db.notion.run()
-  const page=remote.pages[0]
+  await db.notion.run()
+  const [block,page]=remote.pages
+  assert.equal(block.parent.data_source_id,source)
+  assert.deepEqual(block.properties.时间.date,{start:new Date(3000).toISOString(),end:null})
+  assert.equal(block.properties.正在进行.checkbox,true)
+  assert.deepEqual(page.properties.实际时间.relation,[{id:block.id}])
   assert.equal(page.properties.ID.rich_text[0].plain_text,'web:'+id)
   page.properties.ID.rich_text[0].plain_text='note:'+id
   write({type:'note',id,notes:'新内容'})
+  await db.notion.run()
   await db.notion.run()
   assert.equal(page.properties.备注.rich_text[0].text.content,'新内容')
   write({type:'stop',target:id,at:8000})
   await db.notion.run()
   await db.notion.run()
   assert.equal(remote.pages.length,2)
-  assert.deepEqual(page.properties.实际时间.relation,[{id:remote.pages[1].id}])
-  assert.deepEqual(page.properties.ID,remote.pages[1].properties.ID)
-  assert.equal(remote.calls.at(-1).body.properties.备注,undefined)
+  assert.deepEqual(page.properties.实际时间.relation,[{id:block.id}])
+  assert.deepEqual(page.properties.ID,block.properties.ID)
+  assert.equal(block.properties.正在进行.checkbox,false)
+  assert.equal(block.properties.时间.date.end,new Date(8000).toISOString())
   write({type:'note',id,notes:'结束后修改'})
   await db.notion.run()
   await db.notion.run()
@@ -653,4 +660,34 @@ test('a second device editing during a note POST updates that page even before i
   assert.equal(remote.pages.length,1)
   assert.equal(remote.pages[0].properties.备注.rich_text[0].text.content,'菜单栏修改')
   assert.equal(db.notion.status().pending,0)
+})
+
+test('enabling live sync picks up an active timer, switches close the right page, restart is idempotent',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-live-'))
+  const path=join(dir,'db'),remote=mock({...properties,正在进行:{type:'checkbox'}})
+  const options={...remote,settingsPath:join(dir,'settings.json')}
+  let db=openStore(path,null,options)
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  const id=randomUUID(),next=randomUUID()
+  writer(db)({type:'start',id,at:3000,target:null})
+  await db.notion.control({action:'save',token:config.token,timeZone:'UTC',routes:[
+    {kind:'entries',dataSourceId:randomUUID(),fields:config.fields,categories:null,dateMode:'range'}]})
+  await enable(db)
+  await db.notion.run()
+  const page=remote.pages[0]
+  assert.equal(page.properties.正在进行.checkbox,true)
+  assert.equal(page.properties.分钟.number,null)
+  assert.equal(page.properties.时间.date.end,null)
+  db.close()
+  db=openStore(path,null,options)
+  assert.equal(db.notion.status().pending,0)
+  writer(db)({type:'start',id:next,at:63000,target:id,category:db.read().snapshot.categories[1].id})
+  await db.notion.run()
+  await db.notion.run()
+  assert.equal(remote.pages.length,2)
+  assert.equal(page.properties.正在进行.checkbox,false)
+  assert.equal(page.properties.时间.date.end,new Date(63000).toISOString())
+  assert.equal(page.properties.分钟.number,1)
+  assert.equal(remote.pages[1].properties.正在进行.checkbox,true)
+  assert.equal(remote.pages[1].properties.时间.date.end,null)
 })

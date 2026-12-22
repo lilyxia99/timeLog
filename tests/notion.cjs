@@ -12,10 +12,18 @@ const assert=require('node:assert/strict')
   const config={token:'fixture-only',dataSourceId:randomUUID(),fields:{title:'Title',id:'Key',start:'Start',end:'End'}}
   const db=openStore(':memory:',null,{settingsPath:folder+'/notion.private.json',spacing:0,http:async(url,{method,body})=>{
     if(url.endsWith('/search')) return Response.json({results:[{id:config.dataSourceId,name:'时间记录'}]})
+    if(url.includes('/pages/')){
+      const page=remote.find(p=>url.endsWith(p.id))
+      if(method==='PATCH')Object.assign(page.properties,JSON.parse(body).properties)
+      return Response.json(page)
+    }
     if(method==='GET') return Response.json({id:config.dataSourceId,name:'时间记录',properties:{Title:{type:'title'},Key:{type:'rich_text'},Start:{type:'date'},End:{type:'date'},Done:{type:'checkbox'},Memo:{type:'rich_text'}}})
     if(url.endsWith('/query')) return Response.json({results:[]})
-    remote.push(JSON.parse(body))
-    return Response.json({id:randomUUID()})
+    const created={id:randomUUID(),...JSON.parse(body)}
+    const key=created.properties.Key.rich_text[0]
+    key.plain_text=key.text.content
+    remote.push(created)
+    return Response.json(created)
   }})
   const api=service(db)
   api.listen(0)
@@ -60,6 +68,8 @@ const assert=require('node:assert/strict')
     assert.equal(remote.length,0)
     await page.click('nav [data-tab=home]')
     await page.locator('#categories button').first().click()
+    for(let i=0;i<50 && !remote.length;i++)await page.waitForTimeout(20)
+    assert.equal(remote[0].properties.End.date,null)
     await page.click('#stop')
     await page.waitForSelector('#sync.live')
     await page.click('nav [data-tab=settings]')
