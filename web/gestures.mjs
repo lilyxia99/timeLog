@@ -18,8 +18,11 @@ export function availability(records,id,start,end){
   return {hits,gaps}
 }
 
-export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅使用空白时段'){
+export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅使用空白时段',onStack){
   const dialog=document.querySelector('#overlap')
+  const stack=dialog.querySelector('#stackPlans')
+  stack.hidden=!onStack
+  stack.onclick=()=>{dialog.close();onStack?.()}
   const gap=dialog.querySelector('#gap')
   dialog.querySelector('#collision').textContent=description
   gap.replaceChildren(...choices.map((label,i)=>new Option(label,i)))
@@ -54,18 +57,19 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     const records=planned?read().todos:read().entries
     const {hits,gaps}=availability(records,source?.id,start,end)
     const exact=!s.task && !source && hits.length===1 && hits[0].startTs===start && hits[0].endTs===end
-    function applyRange(startTs,endTs,overwrite=false){
+    function applyRange(startTs,endTs,overwrite=false,stack=false){
+      const extraSplits=planned && overwrite?hits.slice(1).map(()=>crypto.randomUUID()):[]
       if(read().version!==version) return message(new Error('记录已更新，请重新选择时段'))
       if(s.task){
         const {id,text,notes='',category:cat}=s.task
         return send({type:'seriesPlan',editing:true,id,text,notes,category:category??cat,
-          slots:[[id,startTs,endTs,crypto.randomUUID()]],endTs,overwrite})
+          slots:[[id,startTs,endTs,crypto.randomUUID()]],endTs,overwrite,stack,extraSplits})
       }
       // Keep the original block ID and notes when repainting its entire range.
       if(exact && overwrite)
         return send({type:'reclassify',id:hits[0].id,planned,category})
       const type=source?(planned?'movePlan':'move'):(planned?'paintPlan':'paint')
-      send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite})
+      send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite,stack,extraSplits})
     }
     if(!hits.length) return applyRange(start,end)
     if(!source && policy==='overwrite')return applyRange(start,end,true)
@@ -84,7 +88,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       (gaps.length?'仅使用空白会将时长调整为所选区间。':'目标时段没有空白。')+
       (hits.some(r=>!r.endTs)?'覆盖后，正在计时的记录将从覆盖结束处继续。':'')
     askOverlap(description,gaps.map(([a,b])=>range(a,b)),gaps.length?i=>applyRange(...gaps[i]):null,
-      ()=>applyRange(start,end,true))
+      ()=>applyRange(start,end,true),undefined,planned?()=>applyRange(start,end,false,true):null)
   }
   function paintPreview(){
     const rail=panel.querySelector('.workbench')
@@ -340,6 +344,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       if(!tile) return
       d.row=(planned?read().todos:read().entries).find(r=>r.id===(tile.dataset.plan??tile.dataset.entry))
       if(!d.row) return
+      if(planned)d.candidates=plansAt(e.clientX,e.clientY)
       if(!d.row.endTs) d.blocked='请先停止计时'
       else if(!d.edge && (d.row.startTs<d.first || d.row.endTs>until)) d.blocked='超出显示范围，请点按编辑'
       const bounds=tile.getBoundingClientRect()
@@ -395,7 +400,8 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     }else if(d.row && selection){
       const range=selection
       cancel()
-      commitRange(range,d.row)
+      if(d.candidates?.length>1)choosePlan(d.candidates)
+      else commitRange(range,d.row)
     }
   })
   for(const type of ['pointercancel','lostpointercapture']){
@@ -423,6 +429,34 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     const menu=panel.querySelector('.all-day[open]')
     if(menu && !menu.contains(e.target))menu.open=false
   })
+  function plansAt(x,y){
+    return [...new Set(document.elementsFromPoint(x,y).filter(el=>el.matches('.tile[data-plan]')).map(el=>el.dataset.plan))]
+  }
+  function choosePlan(ids){
+    const modal=document.querySelector('#planPicker')
+    const done=tool==='done'
+    modal.querySelector('h2').textContent=done?'选择要切换完成状态的计划':'选择要修改的计划'
+    modal.querySelector('button').onclick=()=>modal.close()
+    const rows=read().todos.filter(t=>ids.includes(t.id)).sort((a,b)=>a.startTs-b.startTs)
+    modal.querySelector('.plan-list').replaceChildren(...rows.map(t=>{
+      const c=read().categories.find(c=>c.id===t.category)
+      const button=document.createElement('button')
+      button.style.borderLeftColor=c.colorHex
+      const title=document.createElement('b'),detail=document.createElement('small')
+      title.textContent=(t.done?'✓ ':'')+t.text
+      detail.textContent=stamp(t.startTs)+' – '+stamp(t.endTs)+' · '+c.name+(t.notes?' · '+t.notes:'')
+      button.append(title,detail)
+      button.onclick=()=>{
+        modal.close()
+        const row=read().todos.find(r=>r.id===t.id)
+        if(!row)return message(new Error('计划已移除'))
+        if(done)send({type:'check',id:row.id,done:!row.done})
+        else scheduleTask(row)
+      }
+      return button
+    }))
+    modal.showModal()
+  }
   function click(e) {
     const b=e.target.closest('button')
     if(ignore!=null && e.target.closest('.daily,.weekly,.all-day,.ledger .entry')){
@@ -481,6 +515,10 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       return true
     }
     if(!e.target.closest('.daily,.weekly')) return false
+    if(!selection && b?.dataset.plan && e.detail){
+      const ids=plansAt(e.clientX,e.clientY)
+      if(ids.length>1){choosePlan(ids);return true}
+    }
     if(tool==='done'){
       const row=read().todos.find(t=>t.id===b?.dataset.plan)
       if(row) send({type:'check',id:row.id,done:!row.done})

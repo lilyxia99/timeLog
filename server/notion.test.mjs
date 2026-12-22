@@ -325,7 +325,7 @@ test('plan rules partition scheduled tasks only and actuals use related pages wi
   }
 })
 
-test('Notion imports use local dates, survive restart, sync status without echoes and never overwrite overlaps',async t=>{
+test('Notion imports preserve overlapping plans, wait for dates and backfill only missing IDs',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'timelog-pull-'))
   const settingsPath=join(dir,'private.json'),path=join(dir,'store')
   const sid=randomUUID(),id=randomUUID(),second=randomUUID(),third=randomUUID()
@@ -335,12 +335,14 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   }})
   const task=make(id,'2026-12-22',null)
   const plan=make(second,'2026-12-22T11:00:00-05:00','2026-12-22T11:30:00-05:00')
-  const overlap={...plan,id:third}
+  const overlap={...structuredClone(plan),id:third}
   const old=make(randomUUID(),'2099-12-24',null)
   old.created_time='2020-01-01'
   const other=make(randomUUID(),'2099-12-25',null)
   other.created_time=old.created_time
-  const writes=[]
+  const undated=make(randomUUID(),null,null)
+  undated.properties.时间.date=null
+  const ids=[],writes=[]
   const http=async(url,{method,body})=>{
     if(url.endsWith('/query')){
       const query=JSON.parse(body)
@@ -349,14 +351,23 @@ test('Notion imports use local dates, survive restart, sync status without echoe
         return Response.json(query.start_cursor?{results:[other,old]}:{results:[old],next_cursor:'again'})
       }
       assert.ok(query.filter.and)
-      return Response.json({results:[task,plan,overlap,old]})
+      return Response.json({results:[task,plan,overlap,old,undated]})
     }
-    if(url.endsWith('/pages/'+id)){
+    const page=[task,plan,overlap,old,other,undated].find(p=>url.endsWith('/pages/'+p.id))
+    if(page){
+      if(method==='PATCH' && JSON.parse(body).properties.ID){
+        const patch=JSON.parse(body).properties
+        assert.deepEqual(Object.keys(patch),['ID'])
+        assert.equal(patch.ID.rich_text[0].text.content,'todo:'+page.id)
+        ids.push(page.id)
+        page.properties.ID.rich_text=[{plain_text:'todo:'+page.id}]
+        return Response.json(page)
+      }
       if(method==='PATCH'){
         writes.push(JSON.parse(body).properties)
         Object.assign(task.properties,writes.at(-1))
       }
-      return Response.json(task)
+      return Response.json(page)
     }
     return Response.json({properties:{...properties,状态:{type:'status',status:{options:[{name:'完成'},{name:'待办'}]}}}})
   }
@@ -378,20 +389,24 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   db.subscribe(v=>versions.push(v))
   const result=await act('pull')
   assert.equal(result.inbound.error,null)
-  assert.equal(result.inbound.count,2)
-  assert.equal(result.inbound.skipped,1)
-  assert.equal(result.pending,0)
-  assert.deepEqual(versions,[1,2])
+  assert.equal(result.inbound.count,3)
+  assert.equal(result.inbound.skipped,0)
+  assert.equal(result.pending,3)
+  assert.deepEqual(versions,[1,2,3])
   assert.equal(db.read().snapshot.todos[0].date,Date.parse('2026-12-22T05:00:00Z'))
   assert.ok(db.read().snapshot.todos.every(r=>r.done))
   assert.equal(db.notion.links(id).length,1)
   db.close()
   db=openStore(path,null,options)
   await act('pull')
-  assert.equal(db.version,2)
+  assert.equal(db.version,3)
+  overlap.properties.ID.rich_text=[{plain_text:'manual'}]
+  for(let i=0;i<3;i++)await db.notion.run()
+  assert.deepEqual(new Set(ids),new Set([id,second]))
+  assert.equal(db.notion.status().pending,0)
   writer(db)({type:'check',id,done:false})
   await act('pull')
-  assert.equal(db.version,3)
+  assert.equal(db.version,4)
   await db.notion.run()
   assert.deepEqual(writes[0],{状态:{status:{name:'待办'}},完成:{checkbox:false}})
   writer(db)({type:'check',id,done:true})
@@ -406,12 +421,28 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   assert.ok(!db.read().snapshot.todos.some(t=>t.id===id))
   const imported=await act('futureTasks')
   assert.equal(imported.inbound.future.added,2)
-  assert.equal(imported.pending,0)
+  assert.equal(imported.pending,2)
+  await db.notion.run()
+  await db.notion.run()
   assert.equal((await act('futureTasks')).inbound.future.known,2)
   assert.equal(db.read().snapshot.todos.find(t=>t.id===old.id).done,true)
   old.properties.状态.status.name='待办'
   await act('pull')
   assert.equal(db.read().snapshot.todos.find(t=>t.id===old.id).done,false)
+  // Notion may publish the title before the user assigns a date.
+  old.last_edited_time=date
+  old.properties.时间.date={start:'2099-12-26'}
+  await act('pull')
+  assert.equal(db.read().snapshot.todos.find(t=>t.id===old.id).date,Date.parse('2099-12-26T05:00:00Z'))
+  assert.equal(db.notion.status().pending,0)
+  assert.ok(!db.read().snapshot.todos.some(t=>t.id===undated.id))
+  undated.created_time='2021-01-01'
+  undated.last_edited_time=date
+  undated.properties.时间.date={start:'2099-12-30'}
+  await act('pull')
+  await db.notion.run()
+  assert.ok(ids.includes(undated.id))
+  assert.equal(db.read().snapshot.todos.filter(t=>t.id===undated.id).length,1)
 })
 
 test('plan category changes move the same page across filters, retain properties and reuse aliases',async t=>{

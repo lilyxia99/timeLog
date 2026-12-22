@@ -51,14 +51,21 @@ export function changes(state, op) {
     requireValue(time(op.at) >= current.startTs, '结束不能早于开始')
     return {...current, endTs:op.at}
   }
+  let extraSplit=0,reserveExtra
   function replaceRange(plan,row,source,affected,splitId){
+    let split=false
     const key=plan?'todos':'entries',start=row.startTs,end=row.endTs??Infinity
     const updated=[row],deleted=[],inserted=source?[]:[row.id]
     for(const old of affected){
       const left=old.startTs<start, right=old.endTs===null || old.endTs>end
       // Preserve the active timer's ID on its continuing right-hand segment.
       if(left && right){
-        requireValue(uuid(splitId) && splitId!==row.id &&
+        if(split){
+          splitId=op.extraSplits?.[extraSplit++]
+          if(plan && op.type==='seriesPlan') reserveExtra(splitId)
+        }
+        split=true
+        requireValue(!inserted.includes(splitId) && uuid(splitId) && splitId!==row.id &&
           !collections.some(k=>state[k]?.some(r=>r.id===splitId)), '拆分编号无效')
         inserted.push(splitId)
       }
@@ -127,7 +134,7 @@ export function changes(state, op) {
         row.date=start
         if(!source) Object.assign(row,{text:categories.find(c=>c.id===row.category).name,done:false})
       }else if(!source) row.notes=''
-      const affected=state[key].filter(r=>r.id!==row.id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
+      const affected=plan && op.stack===true?[]:state[key].filter(r=>r.id!==row.id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
       requireValue(!moving || !affected.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
       return replaceRange(plan,row,source,affected,op.splitId)
     }
@@ -144,6 +151,7 @@ export function changes(state, op) {
       const template={category:category(),notes:text(op.notes)}
       const used=new Set(collections.flatMap(k=>(state[k]??[]).map(r=>r.id)))
       const reserve=id=>{requireValue(uuid(id) && !used.has(id),'重复编号无效');used.add(id)}
+      reserveExtra=reserve
       const original=new Map(state[key].map(r=>[r.id,r]))
       const records=new Map(original)
       records.delete(op.id)
@@ -160,7 +168,7 @@ export function changes(state, op) {
         last=endTs
         const row={...template,id,startTs,endTs}
         if(plan) Object.assign(row,{date:startTs,text:title,done:id===op.id && completion(source)})
-        const hits=[...records.values()].filter(r=>r.startTs && r.startTs<endTs && (r.endTs??Infinity)>startTs)
+        const hits=plan && op.stack===true?[]:[...records.values()].filter(r=>r.startTs && r.startTs<endTs && (r.endTs??Infinity)>startTs)
         requireValue(!hits.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
         const patch=replaceRange(plan,row,null,hits,splitId)
         for(const r of patch[key]){records.set(r.id,r);touched.add(r.id)}
@@ -220,7 +228,7 @@ export function changes(state, op) {
       else requireValue(previous, '找不到原待办')
       const startTs = time(op.startTs), endTs = time(op.endTs)
       requireValue(startTs < endTs, '结束时间必须晚于开始时间')
-      requireValue(todos.every(t => !t.startTs || t.id === op.id || t.endTs <= startTs || t.startTs >= endTs),
+      requireValue(op.stack===true || todos.every(t => !t.startTs || t.id === op.id || t.endTs <= startTs || t.startTs >= endTs),
         '与已有计划重叠，请调整时间')
       const title = text(op.text,300).trim()
       requireValue(title, '请填写计划名称')

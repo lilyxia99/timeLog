@@ -302,7 +302,15 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   initialize()
   wake()
   return {control,status,links,run,wake,calendarZone:()=>config.timeZone,
-    bind(patch,origin){if(!origin.statusOnly) inbound.bind((patch.todos??patch.entries)[0],origin.source)},
+    bind(patch,origin){
+      if(origin.statusOnly)return
+      const row=(patch.todos??patch.entries)[0]
+      inbound.bind(row,origin.source)
+      if(origin.assignId){
+        const index=config.routes.findIndex(r=>r.dataSourceId===origin.source && r.kind===(patch.todos?'plans':'entries'))
+        workers[index]?.assignId(row.id)
+      }
+    },
     capture(patch){
       for(const row of patch.todos??[]) routePlan(row)
       for(const w of workers) w.capture(patch)

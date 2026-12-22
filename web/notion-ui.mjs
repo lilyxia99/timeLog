@@ -62,7 +62,7 @@ export function notionSettings(categories){
     $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>['todos','plans','notes'].includes(r.kind))
     $('[data-notion=retry]').hidden=!data.failed
     $('#notionInfo').textContent=(data.verified?'字段检查通过。':data.enabled?'':'请先检查连接与字段。')+
-      (data.inbound?'新页面会导入，任务完成状态双向同步。':'按各库规则单向写入 Notion。')+
+      (data.inbound?'任务填写截止日期后导入，自动补齐空编号。完成状态双向同步。':'按各库规则单向写入 Notion。')+
       '暂停后保留队列。删除记录不会删除已写入的页面。'
     $('#notionError').textContent=data.error??''
   }

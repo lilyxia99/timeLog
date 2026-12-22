@@ -75,13 +75,28 @@ function tag(row,cat,planned,day) {
     name:esc(row.notes?.trim()||name), range:stamp(row.from)+'–'+end
   }
 }
+// Blend only the shared interval. Keeping it above the buttons avoids multiplying
+// the label text and the dark theme background into the category colours.
+function planLayers(parts,vertical=false){
+  if(parts.length<2)return ''
+  const stops=[...new Set(parts.flatMap(p=>[p.a,p.b]))].sort((a,b)=>a-b)
+  return stops.slice(1).map((b,i)=>{
+    const a=stops[i], active=parts.filter(p=>p.a<b && p.b>a)
+    if(active.length<2)return ''
+    const layers=active.map(({color})=>`linear-gradient(${color},${color})`).join(',')
+    const position=vertical?`top:${a}%;height:${b-a}%`:`left:${a}%;width:${b-a}%`
+    return `<i class="plan-layer" aria-hidden="true" style="${position};background-image:${layers}">${active.length}</i>`
+  }).join('')
+}
 function track(data,cats,now,planned=false) {
+  const layers=new Map(data.slots.map(s=>[s.key,[]]))
   const byHour=new Map(data.slots.map(s=>[s.key,[]]))
   for (const row of data.rows) {
     const c=cats.get(row.category)
     const label=tag(row,c,planned,data.date)
     const parts=fragments(row,data.slots)
     for(const [index,{key,a,b}] of parts.entries()) {
+      if(planned)layers.get(key).push({a:100*a,b:100*b,color:c.colorHex})
       byHour.get(key).push(`<button class="tile${!index && row.from===row.startTs?' grip-left':''}${index===parts.length-1 && row.to===row.endTs?' grip-right':''}${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};left:${100*a}%;width:${100*(b-a)}%">
         <span${row.notes?.trim()?' class="flow-note"':''}>${index && row.notes?.trim()?'':label.name}</span></button>`)
@@ -90,7 +105,7 @@ function track(data,cats,now,planned=false) {
   return data.slots.map(s=>{
     const current=!planned && now>=s.start && now<s.end
     const marker=current?`<i class="needle" style="left:${100*(s.offset+(now-s.start)/hour)}%"></i>`:''
-    return `<div class="lane ${current?'current':''}" data-slot="${s.start}" data-offset="${s.offset}" data-type="${planned?'plan':'entry'}">${byHour.get(s.key).join('')}${marker}</div>`
+    return `<div class="lane ${current?'current':''}" data-slot="${s.start}" data-offset="${s.offset}" data-type="${planned?'plan':'entry'}">${byHour.get(s.key).join('')}${planLayers(layers.get(s.key))}${marker}</div>`
   })
 }
 function daily(data,plans,cats,now,compare) {
@@ -111,6 +126,7 @@ function weekly(days,cats,day,now,planned,from,until) {
       const slot=data.slots.find(s=>s.key===key)
       return slot?`<div class="cell vslot" data-slot="${slot.start}" data-offset="${slot.offset}" data-type="${planned?'plan':'entry'}"></div>`:'<div class="cell skipped"></div>'
     }).join('')
+    const layers=[]
     const blocks=data.rows.map(row=>{
       const c=cats.get(row.category)
       const label=tag(row,c,planned,data.date)
@@ -121,6 +137,7 @@ function weekly(days,cats,day,now,planned,from,until) {
         if(prev && prev.to===index+part.a) prev.to=index+part.b
         else segments.push({from:index+part.a,to:index+part.b})
       }
+      if(planned)for(const {from,to} of segments)layers.push({a:pct*from,b:pct*to,color:c.colorHex})
       const first=data.slots[0],last=data.slots.at(-1)
       const canStart=row.endTs && row.startTs>=first?.start
       const canEnd=row.endTs && row.endTs<=last?.end
@@ -132,7 +149,7 @@ function weekly(days,cats,day,now,planned,from,until) {
     }).join('')
     const current=data.slots.find(s=>s.start<=now && now<s.end)
     const marker=current?`<i class="needle" style="top:${pct*(keys.indexOf(current.key)+current.offset+(now-current.start)/hour)}%"></i>`:''
-    return `<div data-date="${data.date}" class="weekcol ${data.date===day?'selected':''}">${background}${blocks}${marker}</div>`
+    return `<div data-date="${data.date}" class="weekcol ${data.date===day?'selected':''}">${background}${blocks}${planLayers(layers,true)}${marker}</div>`
   }).join('')
   return `<div class="weekly" data-end="${pad(until)}" style="--count:${keys.length}"><div class="hours">${axis}</div>${columns}</div>`
 }

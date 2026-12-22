@@ -700,3 +700,17 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
 @container (height > 24px){
   .weekly[data-tool=edit] .tile:has([data-resize=start]) span:first-child{padding-top:9px}
 }
+.plan-layer{
+  position:absolute;z-index:3;display:grid;place-items:center;overflow:hidden;
+  pointer-events:none;background-color:white;background-blend-mode:multiply;
+  color:white;text-shadow:0 1px 3px #000,0 0 2px #000;font:700 11px/1 system-ui;
+  border-radius:3px;box-shadow:inset 0 0 0 1px #fff6
+}
+.lane .plan-layer{top:.5px;bottom:1.5px}
+.weekcol .plan-layer{left:0;right:0}
+#planPicker .plan-list{display:grid;gap:8px;margin-top:12px}
+#planPicker .plan-list button{
+  display:grid;gap:5px;text-align:left;padding:10px 12px;border:1px solid var(--hair);
+  border-left:6px solid;border-radius:8px;white-space:normal;overflow-wrap:anywhere
+}
+#planPicker small{color:var(--muted)}

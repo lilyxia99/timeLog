@@ -262,6 +262,22 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const binding=id=>db.prepare("SELECT status,json_extract(payload,'$.pageId') AS pageId FROM notion_jobs WHERE scope=? AND key=?").get(scope,prefix+id)
   const queued=db.prepare('SELECT payload FROM notion_jobs WHERE scope=? AND key=?')
   const payload=id=>JSON.parse(queued.get(scope,prefix+id)?.payload??'{}')
+  // The ID job shares retries and rate limiting, but never replaces a pending user edit.
+  function assignId(id){
+    put.run(scope,'id:'+id,randomUUID(),'{}')
+  }
+  async function fillId(id,valid){
+    const linked=()=>valid() && config.origin?.(id)?.source===source && read()[collection].some(r=>r.id===id)
+    if(!uuid(id) || !linked())return
+    const path='pages/'+id
+    const page=await remote.call(path)
+    if(page.id!==id || page.parent?.data_source_id!==source || page.archived || page.in_trash)return
+    const field=page.properties?.[f.id]
+    if(!Array.isArray(field?.rich_text)) throw problem(fieldError,-1)
+    if(field.rich_text.length)return
+    const properties={[f.id]:{rich_text:rich(prefix+id)}}
+    await remote.call(path,{properties},'PATCH',linked)
+  }
   function transfer(id,pageId,from,category,prior){
     const move={from,category,fresh:!prior}
     if(prior?.carry) move.carry=prior.carry
@@ -338,6 +354,11 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     const valid=()=>!stopped && enabled() && !!current.get(...args)
     busy=true
     try{
+      if(job.key.startsWith('id:')){
+        await fillId(job.key.slice(3),valid)
+        if(valid())drop.run(scope,job.key)
+        return
+      }
       let row
       if(job.key.startsWith('ios:')){
         row=JSON.parse(job.payload)
@@ -402,7 +423,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     return status()
   }
   wake()
-  return {capture,status,control,wake,run,peek,accepts,collection,binding,transfer,payload,isEnabled:enabled,
+  return {capture,status,control,wake,run,peek,assignId,accepts,collection,binding,transfer,payload,isEnabled:enabled,
     pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),
     verifiedMapping(){verified=true},
     pageId:id=>page.get(scope,prefix+id)?.id,

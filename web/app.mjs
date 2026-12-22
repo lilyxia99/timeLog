@@ -707,6 +707,10 @@ function prepareBlocks({ranges,...command},commit){
   const items=ranges.map(([a,b])=>({a,b,...availability(records,command.id,a,b)}))
   const conflicts=items.filter(x=>x.hits.length)
   if(!conflicts.length && items.length===1) return command
+  if(planned && editing && items.length===1){
+    const old=records.find(r=>r.id===command.id)
+    if(old?.startTs===command.startTs && old.endTs===command.endTs)return {...command,stack:true}
+  }
   if(command.type==='editRunning'){
     const [{a,b,hits,gaps}]=items
     const live=command.endTs===null
@@ -720,19 +724,21 @@ function prepareBlocks({ranges,...command},commit){
   }
   function batch(selected,overwrite){
     const slots=selected.map(({a,b,id})=>[id,a,b,crypto.randomUUID()])
-    return {...command,type:planned?'seriesPlan':'series',editing,overwrite,slots,endTs:slots.at(-1)[2]}
+    const extraSplits=planned && overwrite?conflicts.flatMap(x=>x.hits.slice(1).map(()=>crypto.randomUUID())):[]
+    return {...command,extraSplits,type:planned?'seriesPlan':'series',editing,overwrite,slots,endTs:slots.at(-1)[2]}
   }
   for(const item of items) item.id=item.a===command.startTs?command.id:crypto.randomUUID()
   if(!conflicts.length) return batch(items,false)
   const live=conflicts.some(x=>x.hits.some(r=>!r.endTs))
   const warning=live?' 覆盖后，当前计时从覆盖结束处继续。':''
   const fmt=t=>stamp(t,true).replace('T',' ')
+  const stack=planned?()=>commit({...batch(items,false),stack:true}):null
   const replace=()=>commit(batch(items,true))
   if(items.length===1){
     const [{a,b,hits,gaps}]=items
     askOverlap(`${fmt(a)} 至 ${fmt(b)}，与 ${hits.length} 个${planned?'计划':'时间块'}重叠。${warning}`,
       gaps.map(([from,to])=>fmt(from)+' — '+fmt(to)),
-      gaps.length?i=>commit(batch([{id:command.id,a:gaps[i][0],b:gaps[i][1]}],false)):null,replace)
+      gaps.length?i=>commit(batch([{id:command.id,a:gaps[i][0],b:gaps[i][1]}],false)):null,replace,undefined,stack)
   }else{
     const free=items.filter(x=>x.gaps.length).map(item=>{
       const [a,b]=item.gaps.reduce((best,g)=>g[1]-g[0]>best[1]-best[0]?g:best)
@@ -743,7 +749,7 @@ function prepareBlocks({ranges,...command},commit){
     const dates=conflicts.slice(0,4).map(x=>ymd(x.a)).join('、')+(conflicts.length>4?' 等':'')
     const hint=canUse?`仅用空白会保留每次最长的空档，写入 ${free.length} 条，跳过 ${items.length-free.length} 条。`:'原时段没有可用空白。'
     askOverlap(`共 ${items.length} 次，${dates} 有 ${conflicts.length} 次重叠。${hint}${warning}`,[],
-      canUse?()=>commit(batch(free,false)):null,replace,'仅用每次最长空档')
+      canUse?()=>commit(batch(free,false)):null,replace,'仅用每次最长空档',stack)
   }
 }
 function editEntry(row,slot,planned=false) {

@@ -173,9 +173,11 @@
 <p id="collision"></p>
 <label id="gapLabel">可用空白时段<select id="gap"></select></label>
 <button id="useGap" class="primary">仅使用空白时段</button>
+<button id="stackPlans" hidden>保留重叠计划</button>
 <button id="overwrite">覆盖重叠部分</button>
 <button id="keepOriginal">取消</button>
 </dialog>
+<dialog id="planPicker" aria-labelledby="planQuestion"><div class="heading"><h2 id="planQuestion"></h2><button aria-label="取消" type="button">×</button></div><div class="plan-list"></div></dialog>
 <dialog id="chooseDialog"><div class="heading"><h2>选择分类计时</h2><button aria-label="关闭"><i data-icon="close"></i></button></div><div class="choices"></div></dialog>
 <dialog id="dialog"><form id="form"><div class="heading"><h2></h2><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button></div>
 <div id="fields"></div><p role="alert" id="formError"></p>

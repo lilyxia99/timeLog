@@ -53,17 +53,18 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
       }
     }
     if(key && !prior) return
-    // Only promote an untouched date-only task if a time range was added later.
+    // A task can be seen between typing its title and assigning its deadline.
+    // Follow the later date only while the local task is still untouched.
     if(prior && (!plan || prior.source!==r.dataSourceId || !current || prior.original.startTs ||
        JSON.stringify({...current,done:false})!==JSON.stringify({...prior.original,done:false}))) return
-    const dates=p[f.start]?.date??(plan?{start:page.created_time}:null)
+    const dates=p[f.start]?.date
+    if(plan && !dates?.start)return
     const title=text(p[f.title]?.title)
     const label=category(p,rule)
     const categoryId=Object.hasOwn(rule.labels,label)?rule.labels[label]:rule.fallback
     const cat=read().categories.find(c=>c.id===categoryId)
     if(!dates?.start || !cat || (plan && !title)) return 'skip'
     const range=dates.start.includes('T') && dates.end?.includes('T')
-    if(!range && prior) return
     const startTs=Date.parse(dates.start),endTs=Date.parse(dates.end)
     const fields={id,category:cat.id,notes:'',deviceId:r.dataSourceId,operationId:randomUUID(),
       store:read().store,version:read().version}
@@ -71,12 +72,14 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
     else if(title!==cat.name) fields.notes=title
     if(range){
       if(!(startTs<endTs) || (!plan && endTs>Date.now())) return 'skip'
-      Object.assign(fields,{type:plan?(prior?'replan':'plan'):'add',startTs,endTs})
+      Object.assign(fields,{type:plan?(prior?'replan':'plan'):'add',startTs,endTs,stack:plan})
     }else if(plan){
       const day=dates.start.includes('T')?new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(startTs):dates.start
-      Object.assign(fields,{type:'todo',date:midnight(day,zone)})
+      const date=midnight(day,zone)
+      if(prior && date===current.date)return
+      Object.assign(fields,{type:prior?'retodo':'todo',date})
     }else return 'skip'
-    try{write(fields,{source:r.dataSourceId,done});return prior?'known':'added'}
+    try{write(fields,{source:r.dataSourceId,done,assignId:!prior && !key});return prior?'known':'added'}
     catch(e){if(e instanceof Invalid) return 'skip';throw e}
   }
   // Manual requests join the active poll rather than racing the same cursor.
@@ -143,8 +146,9 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
           if(!valid()) return
           if(before!==read().version){retry=true;break}
           for(const page of result.results){
-            // Older tasks are eligible for status updates only once explicitly imported.
-            if(!(Date.parse(page.created_time)>=inbound.since) && !(route.kind==='plans' && find(page.id))) continue
+            // Assigning a deadline to a pre-existing page changes last_edited_time, not created_time.
+            if(!(Date.parse(page.created_time)>=inbound.since) && !(route.kind==='plans' &&
+              (find(page.id) || Date.parse(page.last_edited_time)>=inbound.since))) continue
             if(ingest(page,route,rule,config.timeZone)==='skip'){
               skipped++
               if(route.kind==='entries' && Date.parse(page.properties[route.fields.start]?.date?.end)>now) retry=true
