@@ -281,3 +281,46 @@ test('todo and actual rules share a source without merging pages or crossing fil
   await db.notion.run()
   assert.equal(remote.pages.at(-1).properties.标题.title[0].text.content,'今天')
 })
+
+test('plan rules partition scheduled tasks only and actuals use related pages with a single date range',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-plans-'))
+  const targets=[randomUUID(),randomUUID(),randomUUID()],tags=randomUUID(),tag=randomUUID()
+  const writes=[]
+  const http=async(url,{method,body})=>{
+    if(method==='GET') return Response.json({id:url.split('/').at(-1),properties:{
+      ...properties,Tags:{type:'relation',relation:{data_source_id:tags}}}})
+    if(url.endsWith(tags+'/query')) return Response.json({results:[{id:tag,properties:{Name:{type:'title',title:[{plain_text:'tag'}]}}}]})
+    if(url.endsWith('/query')) return Response.json({results:[]})
+    writes.push(JSON.parse(body))
+    return Response.json({id:randomUUID()})
+  }
+  const db=openStore(':memory:',null,{settingsPath:join(dir,'settings.json'),http,auto:false,spacing:0})
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  const [a,b]=db.read().snapshot.categories
+  const send=writer(db)
+  const fields={title:'标题',id:'ID',start:'时间'}
+  const routes=targets.map((dataSourceId,i)=>i===2?
+    {dataSourceId,fields:{...fields,category:'Tags'},kind:'entries',categories:[b.id],categoryPages:{[b.id]:tag}}:
+    {dataSourceId,fields,kind:'plans',categories:[a.id],exclude:i===1})
+  const save=()=>db.notion.control({action:'save',token:config.token,routes,timeZone:'UTC'})
+  routes[2].categoryPages[b.id]=randomUUID()
+  await assert.rejects(save())
+  routes[2].categoryPages[b.id]=tag
+  await save()
+  await db.notion.control({action:'enable'})
+  send({type:'todo',date:1000,text:'unscheduled'})
+  send({type:'plan',startTs:1000,endTs:2000,text:'A'})
+  send({type:'plan',startTs:2000,endTs:3000,text:'B',category:b.id})
+  send({type:'add',startTs:2000,endTs:3000,category:b.id})
+  await db.notion.control({action:'backfill'})
+  assert.equal(db.notion.status().pending,3)
+  for(let i=0;i<3;i++) await db.notion.run()
+  const rows=targets.map(id=>writes.find(w=>w.parent.data_source_id===id).properties)
+  assert.equal(rows[0].标题.title[0].text.content,'A')
+  assert.equal(rows[1].标题.title[0].text.content,'B')
+  assert.deepEqual(rows[2].Tags.relation,[{id:tag}])
+  for(const [i,row] of rows.entries()){
+    assert.equal(Date.parse(row.时间.date.start),i?2000:1000)
+    assert.equal(Date.parse(row.时间.date.end),i?3000:2000)
+  }
+})

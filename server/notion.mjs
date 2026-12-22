@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {Invalid,uuid} from '../web/model.mjs'
 
 const iso=t=>new Date(t).toISOString()
-export const types={id:['rich_text'],title:['title'],start:['date'],end:['date'],category:['rich_text','select'],minutes:['number'],notes:['rich_text'],done:['checkbox']}
+export const types={id:['rich_text'],title:['title'],start:['date'],end:['date'],category:['rich_text','select','relation'],minutes:['number'],notes:['rich_text'],done:['checkbox']}
 const fieldError='请检查 Notion 数据源和字段映射'
 function problem(message,retry=0){
   return Object.assign(new Error(message),{safe:message,retry})
@@ -20,7 +20,7 @@ function validateRow(row){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f,dateMode},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={}},http,spacing){
   let schema,last=0
   async function call(path,body,method=body?'POST':'GET',valid){
     const wait=last+spacing-Date.now()
@@ -87,8 +87,14 @@ export function destination({dataSourceId:source,token,fields:f,dateMode},http,s
     if(f.end) properties[f.end]={date:row.day?null:{start:end}}
     if(f.minutes) properties[f.minutes]={number:row.day?null:(row.endTs-row.startTs)/60000}
     if(f.notes) properties[f.notes]={rich_text:rich(row.notes)}
-    if(f.category) properties[f.category]=schema[f.category].type==='select'?
-      {select:{name:row.category}}:{rich_text:rich(row.category)}
+    if(f.category){
+      const type=schema[f.category].type
+      if(type==='relation'){
+        const id=categoryPages[row.categoryId]
+        if(!uuid(id)) throw problem('请在同步设置中关联分类页面：'+row.category,-1)
+        properties[f.category]={relation:[{id}]}
+      }else properties[f.category]=type==='select'?{select:{name:row.category}}:{rich_text:rich(row.category)}
+    }
     if(!valid()) return
     const page=matches[0]
     if(page){
@@ -110,15 +116,18 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     throw new Invalid(fieldError)
   const remote=destination(config,http,spacing)
   const identity=[source,read().store,f]
-  const tasks=config.kind==='todos'
+  const plans=config.kind==='plans'
+  const tasks=plans || config.kind==='todos'
   const collection=tasks?'todos':'entries'
   const prefix=tasks?'todo:':'web:'
   const calendar=tasks?new Intl.DateTimeFormat('sv-SE',{timeZone:config.timeZone}):null
-  if(tasks) identity.push('todos',config.timeZone)
+  if(tasks) identity.push(config.kind,config.timeZone)
+  if(config.exclude) identity.push('exclude')
   const filter=config.categories
   if(filter) identity.push(filter)
   if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
-  const accepts=row=>!!row && (!filter || filter.includes(row.category??'uncategorized')) && (tasks || row.endTs>row.startTs)
+  const accepts=row=>!!row && ((tasks && !plans) || (row.startTs>0 && row.endTs>row.startTs)) &&
+    (!filter || filter.includes(row.category??'uncategorized')!==!!config.exclude)
   const scope=createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   db.exec(`CREATE TABLE IF NOT EXISTS notion_settings(scope TEXT PRIMARY KEY,enabled INTEGER DEFAULT 0,lastSuccess INTEGER);
     CREATE TABLE IF NOT EXISTS notion_jobs(scope TEXT,key TEXT,revision TEXT,payload TEXT,status TEXT,attempts INTEGER,due INTEGER,error TEXT,PRIMARY KEY(scope,key));
@@ -197,11 +206,14 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     busy=true
     try{
       let row
-      if(job.key.startsWith('ios:')) row=JSON.parse(job.payload)
+      if(job.key.startsWith('ios:')){
+        row=JSON.parse(job.payload)
+        row.categoryId=read().categories.find(c=>c.name===row.category)?.id
+      }
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
-        row={...entry,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        row={...entry,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
       const pageId=await remote.send(job.key,row,valid)

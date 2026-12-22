@@ -14,13 +14,13 @@ function sourceId(value){
 function route(input,categories){
   const dataSourceId=sourceId(input?.dataSourceId)
   const kind=input.kind??'entries'
-  if(!['entries','todos'].includes(kind)) throw new Invalid('请选择实际时间块或待办')
+  if(!['entries','todos','plans'].includes(kind)) throw new Invalid('请选择实际时间块或待办')
   const fields={}
   for(const key of Object.keys(types)){
     const name=input.fields?.[key]
     if(name!=null && typeof name==='string' && name.trim()) fields[key]=name
   }
-  if(kind!=='todos') delete fields.done
+  if(kind==='entries') delete fields.done
   const mode=input.dateMode??(fields.end && fields.end!==fields.start?'split':'range')
   if(!['range','split','start','end'].includes(mode) || (mode==='split' && !fields.end))
     throw new Invalid('请选择时间写入方式和对应日期列')
@@ -30,7 +30,13 @@ function route(input,categories){
   const ids=input.categories
   if(ids!==null && (!Array.isArray(ids)||!ids.length||ids.some(id=>!(kind==='todos' && id==='uncategorized') && !categories.some(c=>c.id===id))))
     throw new Invalid('请为每个库选择时间分类')
-  return {dataSourceId,kind,fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
+  if(input.exclude && (kind!=='plans'||!ids)) throw new Invalid('排除分类仅适用于计划时间块')
+  const categoryPages={}
+  for(const [id,page] of Object.entries(input.categoryPages??{})){
+    if(!categories.some(c=>c.id===id) || !uuid(page)) throw new Invalid('分类页面编号无效')
+    categoryPages[id]=page
+  }
+  return {dataSourceId,kind,...(Object.keys(categoryPages).length?{categoryPages}:{}),...(input.exclude?{exclude:true}:{}),fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
 }
 
 // All workers share one request budget, even during discovery and verification.
@@ -51,6 +57,20 @@ function paced(http,spacing){
 }
 function title(source){
   return source.title?.map(t=>t.plain_text).join('') || source.name || source.id
+}
+async function relationPages(call,property){
+  const id=sourceId(property?.relation?.data_source_id)
+  const pages=[]
+  let cursor
+  do{
+    const result=await call('data_sources/'+id+'/query',{page_size:100,start_cursor:cursor})
+    for(const row of result.results){
+      const name=Object.values(row.properties).find(p=>p.type==='title')?.title.map(t=>t.plain_text).join('')
+      if(name && uuid(row.id)) pages.push({id:row.id,name})
+    }
+    cursor=result.next_cursor
+  }while(cursor)
+  return pages
 }
 function midnight(zone,now=Date.now()){
   const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:zone})
@@ -148,12 +168,16 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
       }
       return {sources:results.map(s=>({dataSourceId:sourceId(s.id),name:title(s)})),cursor}
     }
+    if(body.action==='relation'){
+      const source=await call('data_sources/'+sourceId(body.dataSourceId))
+      return {pages:await relationPages(call,source.properties[body.field])}
+    }
     if(body.action==='schema'){
       const source=await call('data_sources/'+sourceId(body.dataSourceId))
       const options={}
       for(const [key,allowed] of Object.entries(types))
         options[key]=Object.keys(source.properties).filter(p=>allowed.includes(source.properties[p].type))
-      return {name:title(source),options}
+      return {name:title(source),options,relations:options.category.filter(k=>source.properties[k].type==='relation')}
     }
     if(body.action==='saveKey'){
       if(!body.token) throw new Invalid('请输入新密钥')
@@ -164,13 +188,21 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     const routes=body.routes.map(r=>route(r,read().categories))
     for(const [i,r] of routes.entries()){
       const other=routes.slice(0,i).find(x=>x.dataSourceId===r.dataSourceId)
-      if(other?.kind===r.kind) throw new Invalid('同一数据源的同类内容请合并选择分类')
+      if(other && (other.kind==='entries')===(r.kind==='entries')) throw new Invalid('同一数据源的同类内容请合并选择分类')
       if(other && other.fields.id!==r.fields.id) throw new Invalid('同一数据源请使用相同的唯一编号列')
     }
     try{new Intl.DateTimeFormat('en',{timeZone:body.timeZone})}catch{throw new Invalid('时区无效')}
     for(const r of routes){
       const schema=await client(token,r.dataSourceId,r.fields).verify()
       r.name=title(schema)||r.dataSourceId
+      const property=schema.properties[r.fields.category]
+      if(property?.type==='relation'){
+        const pages=await relationPages(call,property)
+        for(const c of read().categories){
+          if(r.categories && r.categories.includes(c.id)===!!r.exclude) continue
+          if(!pages.some(p=>p.id===r.categoryPages?.[c.id])) throw new Invalid('请选择分类关联页面：'+c.name)
+        }
+      }else delete r.categoryPages
     }
     if(closed) throw new Invalid('服务正在关闭')
     const updated={token:body.token||config.token,timeZone:body.timeZone,routes}
@@ -209,7 +241,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
         config={routes:[]}
         return status()
       }
-      if(['discover','schema','save','saveKey'].includes(action)) return await configure(body)
+      if(['discover','schema','relation','save','saveKey'].includes(action)) return await configure(body)
       if(!workers.length) throw new Invalid('请先设置 Notion 数据源')
       if(action==='enable' && !status().verified) throw new Invalid('请先检查连接与字段')
       for(const w of workers) await w.control(body)

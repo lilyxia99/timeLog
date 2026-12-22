@@ -43,7 +43,7 @@ export function notionSettings(categories){
     toggle.checked=data.enabled
     toggle.disabled=!data.enabled && !data.verified
     $('#notionHistory').hidden=!data.enabled
-    $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>r.kind==='todos')
+    $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>['todos','plans'].includes(r.kind))
     $('[data-notion=retry]').hidden=!data.failed
     $('#notionInfo').textContent=(data.verified?'字段检查通过。':data.enabled?'':'请先检查连接与字段。')+
       '按各库规则单向写入 Notion。暂停后保留队列。删除记录或移出分类不会删除已写入的页面。'
@@ -144,29 +144,35 @@ function routeEditor($,categories,status,display){
   function render(){
     cards.replaceChildren()
     for(const r of routes){
-      const tasks=r.kind==='todos'
+      const plans=r.kind==='plans'
+      const tasks=plans || r.kind==='todos'
       const card=document.createElement('div')
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
-        <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="todos">待办（含计划）</option></select></label>
-        <p class="hint">${tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
+        <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
+        <p class="hint">${plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
+        ${plans && r.categories?`<label>分类筛选<select data-filter><option value="include">只同步所选分类</option><option value="exclude">同步所选以外的分类</option></select></label>`:''}
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`
       const kind=card.querySelector('[data-kind]')
       kind.value=r.kind??'entries'
       kind.onchange=()=>{
         r.kind=kind.value
-        if(r.kind==='entries'){
-          delete r.fields.done
-          if(r.categories) r.categories=r.categories.filter(id=>id!=='uncategorized')
-        }
+        delete r.exclude
+        if(r.kind!=='todos' && r.categories) r.categories=r.categories.filter(id=>id!=='uncategorized')
+        if(r.kind==='entries') delete r.fields.done
         dirty=true
         render()
       }
       card.querySelector('button').onclick=()=>{routes=routes.filter(item=>item!==r);dirty=true;render()}
-      card.querySelector('input').onchange=e=>{r.categories=e.target.checked?null:[];dirty=true;render()}
+      card.querySelector('input').onchange=e=>{r.categories=e.target.checked?null:[];delete r.exclude;dirty=true;render()}
+      const filter=card.querySelector('[data-filter]')
+      if(filter){
+        filter.value=r.exclude?'exclude':'include'
+        filter.onchange=()=>{r.exclude=filter.value==='exclude';dirty=true;render()}
+      }
       const choices=[...categories()]
-      if(tasks) choices.push({id:'uncategorized',name:'未分类',colorHex:'#98a4a1'})
+      if(r.kind==='todos') choices.push({id:'uncategorized',name:'未分类',colorHex:'#98a4a1'})
       if(r.categories) for(const c of choices){
         const b=document.createElement('button')
         b.textContent=c.name
@@ -176,6 +182,7 @@ function routeEditor($,categories,status,display){
           dirty=true
           r.categories=r.categories.includes(c.id)?r.categories.filter(id=>id!==c.id):[...r.categories,c.id]
           b.setAttribute('aria-pressed',r.categories.includes(c.id))
+          if(r.pages) render()
         }
         card.querySelector('.route-choices').append(b)
       }
@@ -221,9 +228,37 @@ function routeEditor($,categories,status,display){
           select.add(new Option(name,name))
         select.value=r.fields[field]??''
         select.disabled=!r.options
-        select.onchange=()=>{dirty=true;r.fields[field]=select.value}
+        select.onchange=()=>{
+          dirty=true
+          r.fields[field]=select.value
+          if(field==='category'){
+            delete r.categoryPages
+            delete r.pages
+            render()
+            if(r.relations?.includes(select.value)) work(()=>loadPages(r))
+          }
+        }
         wrapper.append(select)
         card.append(wrapper)
+      }
+      if(r.categoryPages || r.relations?.includes(r.fields.category)){
+        const button=document.createElement('button')
+        button.className='link'
+        button.textContent=r.pages?'刷新分类关联':'查看分类关联'
+        button.onclick=()=>work(()=>loadPages(r))
+        card.append(button)
+        if(r.pages) for(const c of categories()){
+          if(r.categories && r.categories.includes(c.id)===!!r.exclude) continue
+          const label=document.createElement('label')
+          label.textContent=c.name
+          const select=document.createElement('select')
+          select.add(new Option('请选择关联页面',''))
+          for(const page of r.pages) select.add(new Option(page.name,page.id))
+          select.value=r.categoryPages[c.id]??''
+          select.onchange=()=>{dirty=true;r.categoryPages[c.id]=select.value}
+          label.append(select)
+          card.append(label)
+        }
       }
       cards.append(card)
     }
@@ -238,9 +273,22 @@ function routeEditor($,categories,status,display){
   function call(action,params){
     return request('notion',{action,token:key.value.trim()||undefined,...params})
   }
+  async function loadPages(r){
+    const {pages}=await call('relation',{dataSourceId:r.dataSourceId,field:r.fields.category})
+    r.pages=pages
+    r.categoryPages??={}
+    for(const c of categories()){
+      const matches=pages.filter(p=>p.name===c.name)
+      if(matches.length===1 && !r.categoryPages[c.id]) r.categoryPages[c.id]=matches[0].id
+    }
+    dirty=true
+    render()
+    return '请核对分类和关联页面后保存。'
+  }
   async function schema(r){
-    const {options}=await call('schema',{dataSourceId:r.dataSourceId})
+    const {options,relations}=await call('schema',{dataSourceId:r.dataSourceId})
     r.options=options
+    r.relations=relations
     dirty=true
     for(const field of Object.keys(labels)){
       if(!options[field]?.includes(r.fields[field])) delete r.fields[field]
@@ -268,7 +316,7 @@ function routeEditor($,categories,status,display){
   $('#addSource').onclick=()=>work(async()=>{
     const used=routes.filter(r=>r.dataSourceId===list.value)
     if(used.length>=2) throw Error('该库已有两条规则，请在已有规则中选择分类')
-    const kind=used.length && used[0].kind!=='todos'?'todos':'entries'
+    const kind=used.length && !['todos','plans'].includes(used[0].kind)?'todos':'entries'
     return schema({kind,name:list.selectedOptions[0].text,dataSourceId:list.value,fields:{},categories:[]})
   })
   function reset(){
@@ -297,7 +345,7 @@ function routeEditor($,categories,status,display){
   })
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind})=>({dataSourceId,fields,categories,dateMode,kind}))})
+      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages}))})
     display(data)
     reset()
     return routes.length?'已保存，字段验证通过。开启自动同步后开始发送新记录。':'密钥已保存，尚未选择数据库。'
