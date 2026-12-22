@@ -28,7 +28,7 @@ export function notionSettings(categories){
     editor.load(data)
     $('#notionActions').hidden=!data.configured
     if(!data.configured){
-      $('#notionState').textContent='未配置 · 同步已关闭'
+      $('#notionState').textContent=data.hasToken?'密钥已保存 · 尚未选择数据库':'未配置 · 同步已关闭'
       $('#notionInfo').textContent='选择已有数据库和对应字段后即可开启。当前不会上传任何记录。'
       return
     }
@@ -129,7 +129,10 @@ function routeEditor($,categories,status,display){
   function load(data,force=false){
     panel.hidden=!data.editable
     if(!data.editable) return
-    $('#saveSources').disabled=data.enabled
+    $('#saveKey').disabled=!!data.enabled
+    $('#saveKey').textContent=data.hasToken?'更新密钥':'保存密钥'
+    $('#keyState').textContent=data.hasToken?'服务器已保存 · 留空沿用':'验证后保存在服务器'
+    $('#saveSources').disabled=!!data.enabled
     $('#disconnectNotion').hidden=!data.removable
     $('#disconnectNotion').disabled=data.enabled
     key.placeholder=data.hasToken?'密钥已保存，留空沿用':'输入 API Key'
@@ -266,6 +269,13 @@ function routeEditor($,categories,status,display){
       return '已清除网页保存的连接。'
     })
   }
+  $('#saveKey').onclick=()=>work(async()=>{
+    if(!key.value.trim()) throw Error('请输入新密钥')
+    const data=await call('saveKey',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone})
+    key.value=''
+    display(data)
+    return '密钥已验证并保存到服务器。数据库和字段修改请另点「保存并验证」。'
+  })
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
       routes:routes.map(({dataSourceId,fields,categories,dateMode})=>({dataSourceId,fields,categories,dateMode}))})

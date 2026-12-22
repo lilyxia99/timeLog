@@ -144,6 +144,11 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
         options[key]=Object.keys(source.properties).filter(p=>allowed.includes(source.properties[p].type))
       return {name:title(source),options}
     }
+    if(body.action==='saveKey'){
+      if(!body.token) throw new Invalid('请输入新密钥')
+      body={token,routes:config.routes,timeZone:config.timeZone??body.timeZone}
+    }
+    if(body.token && !body.routes?.length) await call('search',{page_size:1})
     if(!Array.isArray(body.routes)||body.routes.length>12) throw new Invalid('最多配置 12 个数据源')
     const routes=body.routes.map(r=>route(r,read().categories))
     if(new Set(routes.map(r=>r.dataSourceId)).size!==routes.length) throw new Invalid('同一数据源请合并选择分类')
@@ -171,7 +176,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   async function control(body){
     if(changing) throw new Invalid('正在更新配置，请稍后再试')
     const action=body?.action
-    if(['save','disconnect'].includes(action) && (working||workers.some(w=>w.status().enabled))) throw new Invalid('请先关闭自动同步并等待当前请求结束')
+    if(['save','saveKey','disconnect'].includes(action) && (working||workers.some(w=>w.status().enabled))) throw new Invalid('请先关闭自动同步并等待当前请求结束')
     changing=true
     try{
       if(action==='disconnect'){
@@ -188,7 +193,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
         config={routes:[]}
         return status()
       }
-      if(['discover','schema','save'].includes(action)) return await configure(body)
+      if(['discover','schema','save','saveKey'].includes(action)) return await configure(body)
       if(!workers.length) throw new Invalid('请先设置 Notion 数据源')
       if(action==='enable' && !status().verified) throw new Invalid('请先检查连接与字段')
       for(const w of workers) await w.control(body)

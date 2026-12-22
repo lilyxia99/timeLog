@@ -1,9 +1,9 @@
 import {dayStart, shiftDay, slices, neighbors} from './model.mjs'
-import {calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
+import {repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
 import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
 import {notionSettings} from './notion-ui.mjs'
-import {gridControls} from './gestures.mjs'
+import {gridControls,availability,askOverlap} from './gestures.mjs'
 
 const $ = selector=>document.querySelector(selector)
 const paths={
@@ -450,7 +450,7 @@ function taskList(now) {
       <button class="link" data-new-on="${date}" aria-label="${title} 添加待办">${icon('plus')}</button></div>
       ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
   }).join('')+(count>visibleDays?'<button class="link" data-more-days>查看更多日期</button>':''):''
-  return `<section class="tasks"><div class="heading"><h2>待办事项</h2><span>${completed.length} / ${todos.length}</span></div>
+  return `<section class="tasks"><div class="heading"><h2>待办事项</h2>${list&&state.undo?.todos?'<button class="link" data-undo>撤销上次操作</button>':''}<span>${completed.length} / ${todos.length}</span></div>
     ${list?taskStrip(state.todos,day,now)+`<div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
       ${taskScope==='custom'?`<label class="days-input">从所选日期起 <input id="daysCount" type="number" min="1" value="${customDays}"> 天</label>`:''}`:''}
     <div class="row"><button class="link" id="newTask">${icon('plus')}添加待办</button>
@@ -511,6 +511,11 @@ function edit(title,html,handler,remove) {
   $('#remove').hidden=!remove
   async function commit(command) {
     try {
+      if(command.ranges){
+        if(version!==state.version) throw Error('记录已更新，请重新打开详情')
+        command=prepareBlocks(command,commit)
+        if(!command) return
+      }
       if(['add','edit'].includes(command.type) && command.endTs>Date.now()+60000)
         throw new Error('实际时间不能在未来，请在计划栏安排')
       $('#save').disabled=true
@@ -520,7 +525,11 @@ function edit(title,html,handler,remove) {
     finally {$('#save').disabled=false}
   }
   $('#remove').onclick=()=>{if(confirm('确定删除这条记录？')) commit({type:'delete',id:remove})}
-  $('#form').onsubmit=e=>{e.preventDefault();commit(handler(Object.fromEntries(new FormData(e.target))))}
+  $('#form').onsubmit=e=>{
+    e.preventDefault()
+    try {commit(handler(Object.fromEntries(new FormData(e.target))))}
+    catch(err){$('#formError').textContent=err.message}
+  }
   const note=$('#fields textarea[name=notes]')
   if(note && (title==='编辑时间块' || !$('#fields input:not([type=hidden])'))) note.autofocus=true
   dialog.showModal()
@@ -570,6 +579,42 @@ function mergeActions(row,planned,commitMerge){
   })
   if(bar.childElementCount) $('#fields').append(bar)
 }
+function prepareBlocks({ranges,...command},commit){
+  const planned=['plan','replan'].includes(command.type)
+  const editing=['edit','replan'].includes(command.type)
+  const records=planned?state.todos:state.entries
+  if(!planned && ranges.at(-1)[1]>Date.now()+60000) throw Error('实际记录不能在未来，请减少次数、向前补录或改用计划')
+  const items=ranges.map(([a,b])=>({a,b,...availability(records,command.id,a,b)}))
+  const conflicts=items.filter(x=>x.hits.length)
+  if(!conflicts.length && items.length===1) return command
+  function batch(selected,overwrite){
+    const slots=selected.map(({a,b,id})=>[id,a,b,crypto.randomUUID()])
+    return {...command,type:planned?'seriesPlan':'series',editing,overwrite,slots,endTs:slots.at(-1)[2]}
+  }
+  for(const item of items) item.id=item.a===command.startTs?command.id:crypto.randomUUID()
+  if(!conflicts.length) return batch(items,false)
+  const live=conflicts.some(x=>x.hits.some(r=>!r.endTs))
+  const warning=live?' 覆盖后，当前计时从覆盖结束处继续。':''
+  const fmt=t=>stamp(t,true).replace('T',' ')
+  const replace=()=>commit(batch(items,true))
+  if(items.length===1){
+    const [{a,b,hits,gaps}]=items
+    askOverlap(`${fmt(a)} 至 ${fmt(b)}，与 ${hits.length} 个${planned?'计划':'时间块'}重叠。${warning}`,
+      gaps.map(([from,to])=>fmt(from)+' — '+fmt(to)),
+      gaps.length?i=>commit(batch([{id:command.id,a:gaps[i][0],b:gaps[i][1]}],false)):null,replace)
+  }else{
+    const free=items.filter(x=>x.gaps.length).map(item=>{
+      const [a,b]=item.gaps.reduce((best,g)=>g[1]-g[0]>best[1]-best[0]?g:best)
+      return {...item,a,b}
+    })
+    const canUse=free.length && (!editing || free.some(x=>x.id===command.id))
+    if(canUse && !editing && !free.some(x=>x.id===command.id)) free[0].id=command.id
+    const dates=conflicts.slice(0,4).map(x=>ymd(x.a)).join('、')+(conflicts.length>4?' 等':'')
+    const hint=canUse?`仅用空白会保留每次最长的空档，写入 ${free.length} 条，跳过 ${items.length-free.length} 条。`:'原时段没有可用空白。'
+    askOverlap(`共 ${items.length} 次，${dates} 有 ${conflicts.length} 次重叠。${hint}${warning}`,[],
+      canUse?()=>commit(batch(free,false)):null,replace,'仅用每次最长空档')
+  }
+}
 function editEntry(row,slot,planned=false) {
   const notes=`<label>备注<textarea name="notes" maxlength="10000" rows="5">${esc(row?.notes??'')}</textarea></label>`
   if(!planned && row && !row.endTs) return edit('计时备注',notes,f=>({type:'note',id:row.id,notes:f.notes}))
@@ -584,12 +629,43 @@ function editEntry(row,slot,planned=false) {
   const fields=`${categorySelect(state.categories,row?.category)}
     <div class="time-pair">${endpoint('start','开始',start)}${endpoint('end','结束',end)}</div>
     ${planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>`:''}
+    <div class="repeat-row"><label>重复<select name="repeat">
+      <option value="">不重复</option><option value="daily">每天</option><option value="weekday">工作日（周一至五）</option>
+      <option value="weekly">每周</option><option value="monthly">每月</option>
+    </select></label>
+    <label hidden>次数（含本次）<input type="number" inputmode="numeric" name="count" value="7" min="2" max="90" disabled></label>
+    <label hidden>方向<select name="direction"><option value="1">向后排</option><option value="-1" ${planned?'':'selected'}>向前补</option></select></label></div>
+    <div class="hint" id="repeatPreview" aria-live="polite" hidden></div>
     ${noteField(row)}`
   const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
   const title=planned?(row?(row.startTs?'编辑计划':'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
-  const commitMerge=edit(title,fields,f=>({type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
-    startTs:parse(f.startDate+'T'+f.start,row?.startTs),endTs:parse(f.endDate+'T'+f.end,row?.endTs),category:f.category,
-    notes:f.notes,...(planned?{text:f.text}:{})}),row?.startTs?row.id:null)
+  function ranges(f){
+    return repeatRanges(parse(f.startDate+'T'+f.start,row?.startTs),parse(f.endDate+'T'+f.end,row?.endTs),
+      f.repeat,Number(f.count),Number(f.direction))
+  }
+  const commitMerge=edit(title,fields,f=>{
+    const dates=ranges(f)
+    const [startTs,endTs]=Number(f.direction)<0?dates.at(-1):dates[0]
+    return {type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
+      startTs,endTs,category:f.category,notes:f.notes,ranges:dates,...(planned?{text:f.text}:{})}
+  },row?.startTs?row.id:null)
+  const form=$('#form'),preview=$('#repeatPreview')
+  function previewDates(){
+    const enabled=!!form.elements.repeat.value
+    for(const control of [form.elements.count,form.elements.direction]) control.parentElement.hidden=!enabled
+    form.elements.count.disabled=!enabled
+    preview.hidden=!enabled
+    $('#formError').textContent=''
+    if(!enabled) return
+    try{
+      const dates=ranges(Object.fromEntries(new FormData(form)))
+      const future=!planned && dates.at(-1)[1]>Date.now()+60000
+      preview.classList.toggle('invalid',future)
+      preview.textContent=`${ymd(dates[0][0])} 至 ${ymd(dates.at(-1)[0])} · 共 ${dates.length} 次，含本次。`+
+        (future?'实际记录不能在未来。':'各次可独立编辑，保存后可整批撤销。')
+    }catch(err){preview.classList.add('invalid');preview.textContent=err.message}
+  }
+  for(const el of form.querySelectorAll('.repeat-row select,.repeat-row input,.time-pair input')) el.oninput=previewDates
   if(row?.endTs) mergeActions(row,planned,commitMerge)
   if(!planned && row?.endTs){
     const pages=document.createElement('div')

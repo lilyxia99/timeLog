@@ -86,7 +86,7 @@ export function openStore(path,config,notionOptions) {
           return {version:seen.version, repeated:true, patch:JSON.parse(seen.patch)}
         }
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
-        if (!['plan','replan','paintPlan','movePlan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
+        if (!['plan','replan','paintPlan','movePlan','seriesPlan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
         const patch = {...changes(state,op), version:state.version+1}
         for (const kind of collections) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))

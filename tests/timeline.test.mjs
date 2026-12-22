@@ -155,3 +155,36 @@ test('merge validates neighbors, keeps primary and both notes, supports undo and
     assert.equal(rows().length,3)
   }
 })
+
+test('local repeats handle DST, skip weekends and clamp month ends without drifting',async()=>{
+  const {repeatRanges}=await import('../web/timeline.mjs')
+  const friday=new Date(2026,2,6,9).getTime()
+  const days=repeatRanges(friday,friday+hour,'weekday',3,1)
+  assert.deepEqual(days.map(([t])=>new Date(t).getDate()),[6,9,10])
+  assert.ok(days.every(([t])=>new Date(t).getHours()===9))
+  const jan=new Date(2026,0,31,9).getTime()
+  assert.deepEqual(repeatRanges(jan,jan+hour,'monthly',3,1).map(([t])=>new Date(t).getDate()),[31,28,31])
+  assert.throws(()=>repeatRanges(jan,jan+26*hour,'daily',3,1))
+})
+
+test('repeat batch preserves split notes, validates all dates and undoes in a single revision',t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  const {store,categories}=db.read().snapshot
+  const deviceId=randomUUID(),base=Date.now()-120*hour
+  const send=op=>db.write({store,deviceId,version:db.version,operationId:randomUUID(),...op})
+  const id=randomUUID()
+  send({type:'add',id,category:categories[0].id,notes:'原备注',startTs:base,endTs:base+72*hour})
+  const slots=[1,25,49].map(n=>[randomUUID(),base+n*hour,base+(n+1)*hour,randomUUID()])
+  const batch={type:'series',id:slots[2][0],category:categories[1].id,notes:'批量',slots,endTs:slots[2][2]}
+  assert.throws(()=>send(batch),Invalid)
+  assert.throws(()=>send({...batch,overwrite:true,endTs:Date.now()+2*hour}),Invalid)
+  assert.equal(db.version,1)
+  send({...batch,overwrite:true})
+  const snapshot=db.read().snapshot
+  assert.equal(snapshot.entries.filter(r=>r.notes==='原备注').length,4)
+  assert.equal(snapshot.entries.filter(r=>r.notes==='批量').length,3)
+  send({type:'undoPaint',target:snapshot.undo.operationId})
+  assert.deepEqual(db.read().snapshot.entries.map(r=>r.id),[id])
+  assert.equal(db.read().snapshot.entries[0].endTs,base+72*hour)
+})

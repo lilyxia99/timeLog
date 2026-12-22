@@ -45,6 +45,23 @@ export function changes(state, op) {
     requireValue(time(op.at) >= current.startTs, '结束不能早于开始')
     return {...current, endTs:op.at}
   }
+  function replaceRange(plan,row,source,affected,splitId){
+    const key=plan?'todos':'entries',start=row.startTs,end=row.endTs
+    const updated=[row],deleted=[],inserted=source?[]:[row.id]
+    for(const old of affected){
+      const left=old.startTs<start, right=old.endTs===null || old.endTs>end
+      // Preserve the active timer's ID on its continuing right-hand segment.
+      if(left && right){
+        requireValue(uuid(splitId) && splitId!==row.id &&
+          !collections.some(k=>state[k]?.some(r=>r.id===splitId)), '拆分编号无效')
+        inserted.push(splitId)
+      }
+      if(left) updated.push({...old,id:right && !old.endTs?splitId:old.id,endTs:start})
+      if(right) updated.push({...old,id:left && old.endTs?splitId:old.id,startTs:end,...(plan?{date:end}:{})})
+      if(!left && !right) deleted.push(old.id)
+    }
+    return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
+  }
   switch(op.type) {
     case 'start': {
       if ((current?.id ?? null) !== op.target) throw new Conflict('计时已经改变')
@@ -85,20 +102,47 @@ export function changes(state, op) {
       }else if(!source) row.notes=''
       const affected=state[key].filter(r=>r.id!==row.id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
       requireValue(!moving || !affected.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
-      const updated=[row],deleted=[],inserted=source?[]:[row.id]
-      for(const old of affected){
-        const left=old.startTs<start, right=old.endTs===null || old.endTs>end
-        // Preserve the active timer's ID on its continuing right-hand segment.
-        if(left && right){
-          requireValue(uuid(op.splitId) && op.splitId!==op.id &&
-            !collections.some(k=>state[k]?.some(r=>r.id===op.splitId)), '拆分编号无效')
-          inserted.push(op.splitId)
-        }
-        if(left) updated.push({...old,id:right && !old.endTs?op.splitId:old.id,endTs:start})
-        if(right) updated.push({...old,id:left && old.endTs?op.splitId:old.id,startTs:end,...(plan?{date:end}:{})})
-        if(!left && !right) deleted.push(old.id)
+      return replaceRange(plan,row,source,affected,op.splitId)
+    }
+    case 'series':
+    case 'seriesPlan': {
+      const plan=op.type==='seriesPlan',key=plan?'todos':'entries'
+      const source=state[key].find(r=>r.id===op.id)
+      if(op.editing) requireValue(source && (plan || source.endTs),'原时间块不存在或仍在计时')
+      else fresh()
+      const slots=op.slots
+      requireValue(Array.isArray(slots) && slots.length && slots.length<=90,'一次最多生成 90 条')
+      const title=plan?text(op.text,300).trim():null
+      if(plan) requireValue(title,'请填写计划名称')
+      const template={category:category(),notes:text(op.notes)}
+      const used=new Set(collections.flatMap(k=>(state[k]??[]).map(r=>r.id)))
+      const reserve=id=>{requireValue(uuid(id) && !used.has(id),'重复编号无效');used.add(id)}
+      const original=new Map(state[key].map(r=>[r.id,r]))
+      const records=new Map(original)
+      records.delete(op.id)
+      const touched=new Set()
+      let last=0,found=false
+      // Explicit local-calendar timestamps keep server and offline replay identical.
+      for(const slot of slots){
+        requireValue(Array.isArray(slot) && slot.length===4)
+        const [id,startTs,endTs,splitId]=slot
+        if(id===op.id){requireValue(!found);found=true}
+        else reserve(id)
+        reserve(splitId)
+        requireValue(time(startTs)>=last && time(endTs)>startTs,'重复时段之间不能重叠，结束时间必须晚于开始时间')
+        last=endTs
+        const row={...template,id,startTs,endTs}
+        if(plan) Object.assign(row,{date:startTs,text:title,done:id===op.id && !!source?.done})
+        const hits=[...records.values()].filter(r=>r.startTs && r.startTs<endTs && (r.endTs??Infinity)>startTs)
+        requireValue(!hits.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
+        const patch=replaceRange(plan,row,null,hits,splitId)
+        for(const r of patch[key]){records.set(r.id,r);touched.add(r.id)}
+        for(const removed of patch.deleted){records.delete(removed);touched.add(removed)}
       }
-      return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
+      requireValue(found && last===op.endTs,'重复时间范围无效')
+      const ids=[...touched]
+      return {[key]:ids.map(id=>records.get(id)).filter(Boolean),deleted:ids.filter(id=>!records.has(id)),
+        undo:{[key]:ids.map(id=>original.get(id)).filter(Boolean),deleted:ids.filter(id=>!original.has(id)),operationId:op.operationId}}
     }
     case 'undoPaint': {
       if(!state.undo || op.target!==state.undo.operationId) throw new Conflict('记录已更新，无法撤销')

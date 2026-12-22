@@ -552,3 +552,11 @@ nav button{touch-action:manipulation}
 .note-actions{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:6px}
 .note-actions .note-grip{grid-column:2;touch-action:none;cursor:ns-resize;width:72px;font-size:24px;padding:0;line-height:1;opacity:.8}
 .note-actions .note-save{justify-self:end;background:var(--ink);color:var(--fill);font-weight:700;padding:6px 18px}
+
+.repeat-row{display:flex;gap:6px}
+.repeat-row label{min-width:0;flex:1;grid-template-columns:minmax(0,1fr);margin-top:10px;font-size:12px}
+.repeat-row :is(input,select){min-height:36px;padding:4px;font-size:14px}
+#repeatPreview{margin-top:7px;line-height:1.5;color:var(--muted);font-size:13px}
+#repeatPreview.invalid{color:#b62d29}
+[data-theme=dark] #repeatPreview.invalid{color:#ff9f9f}
+@media(max-width:420px){.repeat-row select{font-size:13px}}

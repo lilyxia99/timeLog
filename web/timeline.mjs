@@ -170,3 +170,35 @@ export function calendarView(state,day,now,mode,icon,tasks=false) {
   </section>`
   return {html,rows,live}
 }
+
+// Generate at local wall-clock times, then send absolute timestamps to the server.
+export function repeatRanges(start,end,frequency,count,direction){
+  if(!(end>start)) throw Error('结束时间必须晚于开始时间')
+  if(!frequency) return [[start,end]]
+  if(![1,-1].includes(direction)) throw Error('请选择重复方向')
+  if(!Number.isInteger(count) || count<2 || count>90) throw Error('请填写 2 至 90 次，含本次')
+  const ranges=[[start,end]]
+  const origin=new Date(start)
+  let offset=0
+  for(let i=1;i<count;i++){
+    if(frequency==='monthly'){
+      const d=new Date(start)
+      d.setMonth(origin.getMonth()+direction*i+1,0)
+      d.setDate(Math.min(origin.getDate(),d.getDate()))
+      offset=Math.round((dayStart(d)-dayStart(start))/86400000)
+    }else{
+      do { offset+=direction*(frequency==='weekly'?7:1) }
+      while(frequency==='weekday' && [0,6].includes(new Date(shiftDay(start,offset)).getDay()))
+    }
+    const pair=[start,end].map(ts=>{
+      const d=new Date(ts)
+      d.setDate(d.getDate()+offset)
+      if(!Number.isFinite(d.getTime()) || d.getHours()!==new Date(ts).getHours()) throw Error('重复时段遇到不存在的本地时间，请调整')
+      return d.getTime()
+    })
+    ranges.push(pair)
+  }
+  ranges.sort((a,b)=>a[0]-b[0])
+  if(ranges.some(([a,b],i)=>a>=b || (i && a<ranges[i-1][1]))) throw Error('重复的时间块相互重叠，请缩短时长')
+  return ranges
+}

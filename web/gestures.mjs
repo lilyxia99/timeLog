@@ -9,6 +9,35 @@ const hints={
   done:'点计划方块完成，再点可取消'
 }
 
+export function availability(records,id,start,end){
+  const hits=records.filter(r=>r.id!==id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
+    .sort((a,b)=>a.startTs-b.startTs)
+  const gaps=[]
+  let cursor=start
+  for(const r of hits){
+    if(cursor<r.startTs) gaps.push([cursor,r.startTs])
+    cursor=Math.max(cursor,r.endTs??Infinity)
+  }
+  if(cursor<end) gaps.push([cursor,end])
+  return {hits,gaps}
+}
+
+export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅使用空白时段'){
+  const dialog=document.querySelector('#overlap')
+  const gap=dialog.querySelector('#gap')
+  dialog.querySelector('#collision').textContent=description
+  gap.replaceChildren(...choices.map((label,i)=>new Option(label,i)))
+  dialog.querySelector('#gapLabel').hidden=!choices.length
+  const useGap=dialog.querySelector('#useGap')
+  useGap.textContent=gapLabel
+  useGap.disabled=!onGap
+  useGap.onclick=()=>{dialog.close();onGap(gap.selectedIndex)}
+  dialog.querySelector('#overwrite').onclick=()=>{dialog.close();onOverwrite()}
+  dialog.querySelector('#keepOriginal').onclick=()=>dialog.close()
+  dialog.showModal()
+  dialog.querySelector('#keepOriginal').focus()
+}
+
 export function gridControls(panel,{read,send,message}) {
   let tool='record',selection,drag,ignore,frame
   const bubble=document.createElement('output')
@@ -24,36 +53,19 @@ export function gridControls(panel,{read,send,message}) {
     const {start,end,planned,version}=s
     if(source?.startTs===start && source.endTs===end) return
     const records=planned?read().todos:read().entries
-    const hits=records.filter(r=>r.id!==source?.id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
-      .sort((a,b)=>a.startTs-b.startTs)
+    const {hits,gaps}=availability(records,source?.id,start,end)
     function applyRange(startTs,endTs,overwrite=false){
       if(read().version!==version) return message(new Error('记录已更新，请重新选择时段'))
       const type=source?(planned?'movePlan':'move'):(planned?'paintPlan':'paint')
       send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite})
     }
     if(!hits.length) return applyRange(start,end)
-    const gaps=[]
-    let cursor=start
-    for(const r of hits){
-      if(cursor<r.startTs) gaps.push([cursor,r.startTs])
-      cursor=Math.max(cursor,r.endTs??Infinity)
-    }
-    if(cursor<end) gaps.push([cursor,end])
-    const dialog=document.querySelector('#overlap')
-    const gap=dialog.querySelector('#gap')
     const range=(a,b)=>stamp(a,true).slice(11)+' – '+(b===shiftDay(s.day,1)?'24:00:00':stamp(b,true).slice(11))
-    dialog.querySelector('#collision').textContent=range(start,end)+' 与 '+hits.length+' 个'+(planned?'计划':'时间块')+'重叠。'+
+    const description=range(start,end)+' 与 '+hits.length+' 个'+(planned?'计划':'时间块')+'重叠。'+
       (gaps.length?'仅使用空白会将时长调整为所选区间。':'目标时段没有空白。')+
       (hits.some(r=>!r.endTs)?'覆盖后，正在计时的记录将从覆盖结束处继续。':'')
-    gap.replaceChildren(...gaps.map(([a,b],i)=>new Option(range(a,b),i)))
-    dialog.querySelector('#gapLabel').hidden=!gaps.length
-    const useGap=dialog.querySelector('#useGap')
-    useGap.disabled=!gaps.length
-    useGap.onclick=()=>{dialog.close();applyRange(...gaps[gap.selectedIndex])}
-    dialog.querySelector('#overwrite').onclick=()=>{dialog.close();applyRange(start,end,true)}
-    dialog.querySelector('#keepOriginal').onclick=()=>dialog.close()
-    dialog.showModal()
-    dialog.querySelector('#keepOriginal').focus()
+    askOverlap(description,gaps.map(([a,b])=>range(a,b)),gaps.length?i=>applyRange(...gaps[i]):null,
+      ()=>applyRange(start,end,true))
   }
   function paintPreview(){
     const rail=panel.querySelector('.workbench')
