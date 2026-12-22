@@ -145,6 +145,36 @@ const assert=require('node:assert/strict')
     assert.equal(await page.inputValue('#hourFrom'),'8')
     assert.equal(await page.inputValue('#hourUntil'),'20')
     assert.equal(await page.inputValue('#collisionMode'),'gaps')
+    // A three-day plan seen through a 06–24 window moves as a single task.
+    const longId=crypto.randomUUID(), monday=base+5*24*hour, finish=monday+70.25*hour
+    write({type:'plan',id:longId,category:categories[0].id,text:'跨天',startTs:monday,endTs:finish,notes:'保留'})
+    await page.reload()
+    await sync()
+    await tap('nav [data-tab=tasks]')
+    await tap('#views [data-view=weekTodo]')
+    await page.fill('#day','2025-12-23')
+    await page.selectOption('#weekKind','plan')
+    await page.selectOption('#hourFrom','6')
+    await page.selectOption('#hourUntil','24')
+    await tap('button[data-tool=edit]')
+    const tiles=page.locator('.weekly [data-plan="'+longId+'"]')
+    await tiles.nth(2).waitFor()
+    const checkLong=async(a,b)=>{
+      for(let retry=0;retry<60;retry++){
+        if(db.read().snapshot.todos.some(t=>t.id===longId && t.startTs===a && t.endTs===b))break
+        await page.waitForTimeout(30)
+      }
+      await sync()
+      const rows=db.read().snapshot.todos.filter(t=>t.id===longId)
+      assert.deepEqual(rows.map(t=>[t.startTs,t.endTs,t.notes]),[[a,b,'保留']])
+    }
+    await drag(await slot(6,.5),await slot(7,.5))
+    await checkLong(monday+hour,finish+hour)
+    await drag(await slot(6,.5),await pt(page.locator('.weekcol').nth(2).locator('.vslot').nth(6)))
+    await checkLong(monday+25*hour,finish+25*hour)
+    const handle=await pt(tiles.last().locator('[data-resize=end]'))
+    await drag(handle,{...handle,y:handle.y-hourHeight})
+    await checkLong(monday+25*hour,finish+24*hour)
     assert.deepEqual(errors,[])
     console.log('PASS all-day, weekly, gaps, ledger sort, pie labels and preferences')
   }finally{await browser.close();api.server.close();db.close()}

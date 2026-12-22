@@ -5,6 +5,16 @@ const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 const hour=3600000
 const policies=['ask','overwrite','gaps']
 
+function rangeLabel(a,b,day,seconds=false){
+  const next=shiftDay(day,1)
+  if(a<day || b>next){
+    const fmt=t=>stamp(t,true).slice(5,seconds?19:16).replace('T',' ')
+    return fmt(a)+' – '+fmt(b)
+  }
+  const clock=t=>seconds?stamp(t,true).slice(11):stamp(t)
+  return clock(a)+' – '+(b===next?(seconds?'24:00:00':'24:00'):clock(b))
+}
+
 export function availability(records,id,start,end){
   const hits=records.filter(r=>r.id!==id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
     .sort((a,b)=>a.startTs-b.startTs)
@@ -81,7 +91,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       return send({type:planned?'seriesPlan':'series',slots,id:slots[0][0],endTs:slots.at(-1)[2],
         category,notes:'',text:read().categories.find(c=>c.id===category).name})
     }
-    const range=(a,b)=>stamp(a,true).slice(11)+' – '+(b===shiftDay(s.day,1)?'24:00:00':stamp(b,true).slice(11))
+    const range=(a,b)=>rangeLabel(a,b,s.day,true)
     const name=id=>read().categories.find(c=>c.id===id)?.name??'未分类'
     const description=exact ? range(start,end)+' · '+name(hits[0].category)+' → '+name(category)+'，保留原备注。' :
       range(start,end)+' 与 '+hits.length+' 个'+(planned?'计划':'时间块')+'重叠。'+
@@ -97,7 +107,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     const s=selection
     panel.querySelector('[data-clear]').hidden=!s
     const status=panel.querySelector('#selection')
-    const label=s?`${s.planned?'计划':'实际'} ${stamp(s.start)} – ${s.end===shiftDay(s.day,1)?'24:00':stamp(s.end)}`:''
+    const label=s?`${s.planned?'计划':'实际'} ${rangeLabel(s.start,s.end,s.day)}`:''
     status.textContent=s?.invalid??label
     rail.classList.toggle('selecting',!!s)
     for(const lane of rail.querySelectorAll('.lane,.vslot')){
@@ -180,7 +190,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       if(lane)Object.assign(d,track(lane))
     }
     const at=point(d,x,y), unit=step*60000
-    const last=d.planned?d.until:Math.min(Date.now(),d.until)
+    const last=d.planned?(d.row?Infinity:d.until):Math.min(Date.now(),d.until)
     let start=Math.min(d.anchor,at),end=Math.max(d.anchor,at)
     let invalid=d.blocked
     if(d.row && !invalid){
@@ -199,7 +209,8 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
         end=clamp(row.endTs+delta,row.startTs+60000,d.until)
       }else{
         const length=row.endTs-row.startTs
-        start=clamp(row.startTs+delta,d.first,d.until-length)
+        // Visible hours constrain the pointer, not the extent of a plan.
+        start=d.planned?row.startTs+delta:clamp(row.startTs+delta,d.first,d.until-length)
         end=start+length
       }
     }else if(start===end){
@@ -346,7 +357,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       if(!d.row) return
       if(planned)d.candidates=plansAt(e.clientX,e.clientY)
       if(!d.row.endTs) d.blocked='请先停止计时'
-      else if(!d.edge && (d.row.startTs<d.first || d.row.endTs>until)) d.blocked='超出显示范围，请点按编辑'
+      else if(!planned && !d.edge && (d.row.startTs<d.first || d.row.endTs>until)) d.blocked='超出显示范围，请点按编辑'
       const bounds=tile.getBoundingClientRect()
       if(!d.week && bounds.width>=18 && d.row.endTs-d.row.startTs>=60000){
         const grip=Math.min(e.pointerType==='touch'?26:18,bounds.width*0.28)

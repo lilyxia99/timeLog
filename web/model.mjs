@@ -128,7 +128,7 @@ export function changes(state, op) {
       const source=moving?state[key].find(r=>r.id===op.id):null
       if(moving) requireValue(source?.endTs,'请选择已结束的记录或已排期的计划')
       const start=time(op.startTs), end=time(op.endTs)
-      requireValue(start<end && end-start<=26*3600000,'选区时间无效')
+      requireValue(start<end && (op.type==='movePlan' || end-start<=26*3600000),'选区时间无效')
       const row={...(source??{id:fresh(),category:category()}),startTs:start,endTs:end}
       if(plan){
         row.date=start
