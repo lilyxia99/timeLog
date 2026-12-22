@@ -510,6 +510,7 @@ dialog.addEventListener('cancel',e=>{
 function edit(title,html,handler,remove) {
   const version=state.version
   $('#form h2').textContent=title
+  $('#save').textContent='保存'
   $('#formError').textContent=''
   $('#fields').innerHTML=html
   $('#remove').hidden=!remove
@@ -592,6 +593,17 @@ function prepareBlocks({ranges,...command},commit){
   const items=ranges.map(([a,b])=>({a,b,...availability(records,command.id,a,b)}))
   const conflicts=items.filter(x=>x.hits.length)
   if(!conflicts.length && items.length===1) return command
+  if(command.type==='editRunning'){
+    const [{a,b,hits,gaps}]=items
+    const live=command.endTs===null
+    const choices=live?gaps.filter(([,to])=>to===b):gaps
+    const fmt=t=>stamp(t,true).replace('T',' ')
+    const range=([from,to])=>fmt(from)+' — '+(live?'现在':fmt(to))
+    askOverlap(range([a,b])+'，与 '+hits.length+' 个时间块重叠。',
+      choices.map(range),choices.length?i=>commit({...command,startTs:choices[i][0],endTs:live?null:choices[i][1]}):null,
+      ()=>commit({...command,overwrite:true}))
+    return
+  }
   function batch(selected,overwrite){
     const slots=selected.map(({a,b,id})=>[id,a,b,crypto.randomUUID()])
     return {...command,type:planned?'seriesPlan':'series',editing,overwrite,slots,endTs:slots.at(-1)[2]}
@@ -621,12 +633,6 @@ function prepareBlocks({ranges,...command},commit){
   }
 }
 function editEntry(row,slot,planned=false) {
-  const notes=`<label>备注<textarea name="notes" maxlength="10000" rows="5">${esc(row?.notes??'')}</textarea></label>`
-  if(!planned && row && !row.endTs){
-    return edit('编辑计时中的时间块',categorySelect(state.categories,row.category)+
-      '<div class="hint">修改分类会应用到整段计时，开始时间不变。</div>'+notes,
-      f=>({type:'reclassify',id:row.id,category:f.category,notes:f.notes}))
-  }
   const now=Date.now()
   const end=slot?.end ?? row?.endTs ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
   const start=slot?.start??row?.startTs??end-1800000
@@ -634,6 +640,34 @@ function editEntry(row,slot,planned=false) {
     const [date,time]=stamp(value,true).split('T')
     return `<div><label>${label}<input required type="date" name="${key}Date" value="${date}"></label>
       <input required aria-label="${label}时间" type="time" name="${key}" step="1" value="${time}"></div>`
+  }
+  const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
+  if(!planned && row && !row.endTs){
+    edit('编辑计时中的时间块',`${categorySelect(state.categories,row.category)}
+      <div class="time-pair">${endpoint('start','开始',row.startTs)}${endpoint('end','结束',now)}</div>
+      <label class="finish-timer"><input type="checkbox" name="finish">指定结束时间并停止计时</label>
+      <div class="hint">默认继续计时。修改会应用到整段记录，包括跨天部分。</div>
+      ${noteField(row)}`,f=>{
+        const at=Date.now()
+        const startTs=parse(f.startDate+'T'+f.start,row.startTs)
+        const endTs=f.finish?parse(f.endDate+'T'+f.end):null
+        if(startTs>at || endTs>at) throw Error('实际时间不能在未来')
+        if(endTs!==null && endTs<=startTs) throw Error('结束时间必须晚于开始时间')
+        return {type:'editRunning',id:row.id,category:f.category,notes:f.notes,startTs,endTs,at,
+          ranges:[[startTs,endTs??at]],splitId:crypto.randomUUID()}
+      })
+    const {finish,endDate,end:endTime}=$('#form').elements
+    finish.onchange=()=>{
+      endDate.disabled=endTime.disabled=!finish.checked
+      if(finish.checked){
+        const [date,time]=stamp(Date.now(),true).split('T')
+        endDate.value=date
+        endTime.value=time
+      }
+      $('#save').textContent=finish.checked?'保存并停止':'保存'
+    }
+    finish.onchange()
+    return
   }
   const fields=`${categorySelect(state.categories,row?.category)}
     <div class="time-pair">${endpoint('start','开始',start)}${endpoint('end','结束',end)}</div>
@@ -646,7 +680,6 @@ function editEntry(row,slot,planned=false) {
     <label hidden>方向<select name="direction"><option value="1">向后排</option><option value="-1" ${planned?'':'selected'}>向前补</option></select></label></div>
     <div class="hint" id="repeatPreview" aria-live="polite" hidden></div>
     ${noteField(row)}`
-  const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
   const title=planned?(row?(row.startTs?'编辑计划':'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
   function ranges(f){
     return repeatRanges(parse(f.startDate+'T'+f.start,row?.startTs),parse(f.endDate+'T'+f.end,row?.endTs),

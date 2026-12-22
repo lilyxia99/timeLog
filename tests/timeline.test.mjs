@@ -7,6 +7,26 @@ import {weekDays,hourSlots,fragments,sum,ink} from '../web/timeline.mjs'
 
 process.env.TZ='America/New_York'
 const hour=3600000
+test('editing a multi-day timer requires consent for overlap and can restore the original range',t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  const {store,categories}=db.read().snapshot
+  const deviceId=randomUUID(),id=randomUUID(),at=Date.now()
+  const send=op=>db.write({operationId:randomUUID(),version:db.version,deviceId,store,id,...op})
+  const previous=randomUUID()
+  send({type:'add',id:previous,category:categories[0].id,startTs:at-56*hour,endTs:at-54*hour,notes:'之前'})
+  send({type:'start',category:categories[1].id,at:at-53*hour,target:null})
+  const before=db.read().snapshot.entries
+  const op={type:'editRunning',startTs:at-55*hour,endTs:null,at,category:categories[2].id,notes:'跨天'}
+  assert.throws(()=>send(op),Invalid)
+  assert.throws(()=>send({...op,startTs:at+hour}),Invalid)
+  const {patch}=send({...op,overwrite:true})
+  const updated=db.read().snapshot.entries
+  assert.equal(updated.find(r=>r.id===previous).endTs,op.startTs)
+  assert.equal(updated.find(r=>r.id===id).endTs,null)
+  send({type:'undoPaint',target:patch.undo.operationId})
+  assert.deepEqual(db.read().snapshot.entries,before)
+})
 test('week begins Monday, midnight and hour splits conserve elapsed time',()=>{
   const monday=new Date(2026,11,28).getTime()
   const week=weekDays(new Date(2027,0,3,15))

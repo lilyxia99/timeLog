@@ -46,7 +46,7 @@ export function changes(state, op) {
     return {...current, endTs:op.at}
   }
   function replaceRange(plan,row,source,affected,splitId){
-    const key=plan?'todos':'entries',start=row.startTs,end=row.endTs
+    const key=plan?'todos':'entries',start=row.startTs,end=row.endTs??Infinity
     const updated=[row],deleted=[],inserted=source?[]:[row.id]
     for(const old of affected){
       const left=old.startTs<start, right=old.endTs===null || old.endTs>end
@@ -70,6 +70,17 @@ export function changes(state, op) {
       return {entries:current ? [close(),row] : [row]}
     }
     case 'stop': return {entries:[close()]}
+    case 'editRunning': {
+      if(!current || current.id!==op.id) throw new Conflict('计时已经改变，请重新打开详情')
+      const startTs=time(op.startTs), at=time(op.at)
+      const endTs=op.endTs===null ? null : time(op.endTs)
+      requireValue(startTs<=at && (endTs===null || endTs<=at),'实际时间不能在未来')
+      requireValue(endTs===null || startTs<endTs,'结束时间必须晚于开始时间')
+      const row={...current,startTs,endTs,category:category(),notes:text(op.notes)}
+      const hits=entries.filter(r=>r.id!==row.id && r.startTs<(endTs??Infinity) && r.endTs>startTs)
+      requireValue(!hits.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
+      return replaceRange(false,row,current,hits,op.splitId)
+    }
     case 'reclassify': {
       const key=op.planned?'todos':'entries'
       const old=state[key].find(r=>r.id===op.id)
