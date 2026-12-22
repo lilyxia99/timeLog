@@ -70,6 +70,16 @@ export function changes(state, op) {
       return {entries:current ? [close(),row] : [row]}
     }
     case 'stop': return {entries:[close()]}
+    case 'reclassify': {
+      const key=op.planned?'todos':'entries'
+      const old=state[key].find(r=>r.id===op.id)
+      requireValue(old?.startTs,'找不到原时间块')
+      const row={...old,category:category()}
+      if(op.notes!==undefined) row.notes=text(op.notes)
+      if(op.planned && old.text===categories.find(c=>c.id===old.category)?.name)
+        row.text=categories.find(c=>c.id===row.category).name
+      return {[key]:[row],undo:{[key]:[old],operationId:op.operationId}}
+    }
     case 'note':
       requireValue(target, '记录不存在')
       return {entries:[{...target, notes:text(op.notes)}]}

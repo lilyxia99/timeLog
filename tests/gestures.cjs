@@ -77,7 +77,14 @@ const assert=require('node:assert/strict')
     await page.tap('button[data-tool=edit]')
     await lane('plan',10).locator('.tile').tap()
     await page.waitForSelector('#dialog[open]')
-    await page.click('#cancel')
+    const cats=db.read().snapshot.categories
+    await page.tap('.category-picker summary')
+    await page.locator('[data-option]').nth(2).tap()
+    await page.tap('#save')
+    await page.waitForSelector('#dialog',{state:'hidden'})
+    await page.waitForSelector('#sync.live',{state:'attached'})
+    assert.equal(db.read().snapshot.todos[0].category,cats[2].id)
+    assert.equal((await lane('plan',10).locator('.tile').textContent()).trim(),cats[2].name)
     const a=await point('plan',10,30),b=await point('plan',11,30)
     await page.mouse.move(a.x,a.y)
     await page.mouse.down()
@@ -156,9 +163,77 @@ const assert=require('node:assert/strict')
     await page.waitForSelector('.tile[data-entry]')
     assert.equal(await page.locator('[data-tool=done]').count(),0)
     await shot('day-keys')
+    const currentTiles=page.locator('.tile[data-entry]')
+    const blockId=await currentTiles.first().getAttribute('data-entry')
+    const checkTiles=async (index,offline=false)=>{
+      const c=cats[index]
+      await page.waitForFunction(({name,colorHex})=> {
+        const tiles=[...document.querySelectorAll('.tile[data-entry]')]
+        return tiles.length===3 && tiles.every(b=>b.textContent.includes(name) && b.style.getPropertyValue('--fill')===colorHex)
+      },c)
+      assert.equal(await currentTiles.first().getAttribute('data-entry'),blockId)
+      if(offline) return
+      await page.waitForSelector('#sync.live')
+      const entries=db.read().snapshot.entries.filter(r=>r.startTs===new Date(pageDate+'T08:30').getTime())
+      assert.equal(entries.length,1)
+      assert.equal(entries[0].category,c.id)
+      assert.equal(await currentTiles.first().getAttribute('data-entry'),entries[0].id)
+    }
+    const pageDate=await page.inputValue('#day')
+    await page.waitForSelector('#sync.live')
+    await page.context().setOffline(true)
+    for(const index of [2,3]){
+      await drag('entry',8,30,10,30,true)
+      await palette.nth(index).tap()
+      await page.tap('#overwrite')
+      await checkTiles(index,true)
+    }
+    await page.waitForSelector('#sync:has-text("待同步 2")',{state:'attached'})
+    await page.context().setOffline(false)
+    await checkTiles(3)
+    await page.tap('[data-undo]')
+    await checkTiles(2)
+    await page.tap('button[data-tool=edit]')
+    await currentTiles.nth(1).tap()
+    await page.tap('.category-picker summary')
+    await page.locator('[data-option]').nth(4).tap()
+    await page.tap('#save')
+    await checkTiles(4)
+    await page.goto('http://127.0.0.1:'+api.server.address().port+'/?view=overlay')
+    await page.waitForSelector('.daily.compare')
+    await page.fill('#day',pageDate)
+    await checkTiles(4)
+    await page.tap('button[data-tool=record]')
+    // Split the long entry, then repaint the middle while the first request is in flight.
+    await cdp.send('Network.enable')
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:850,downloadThroughput:-1,uploadThroughput:-1})
+    const pieces=lane('entry',9).locator('.tile')
+    const middle=lane('entry',9).locator('.tile[title*="09:15–09:45"]')
+    for(const index of [5,6]){
+      await drag('entry',9,15,9,45,true)
+      await palette.nth(index).tap()
+      if(index===6) assert.ok((await page.textContent('#collision')).includes(cats[5].name+' → '+cats[6].name))
+      await page.tap('#overwrite')
+      await middle.filter({hasText:cats[index].name}).waitFor()
+      assert.equal(await pieces.count(),3)
+      assert.equal(await middle.evaluate(el=>el.style.getPropertyValue('--fill')),cats[index].colorHex)
+    }
+    await page.waitForSelector('#sync.live')
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1})
+    const at=time=>new Date(pageDate+'T'+time).getTime()
+    const split=db.read().snapshot.entries.filter(r=>r.startTs>=at('08:30') && r.startTs<at('10:30')).sort((a,b)=>a.startTs-b.startTs)
+    assert.deepEqual(split.map(r=>[r.startTs,r.endTs,r.category]),[
+      [at('08:30'),at('09:15'),cats[4].id],[at('09:15'),at('09:45'),cats[6].id],[at('09:45'),at('10:30'),cats[4].id]
+    ])
+    assert.equal(await middle.getAttribute('data-entry'),split[1].id)
+    assert.equal((await middle.textContent()).trim(),cats[6].name)
     for(const view of ['overlay','goals','home']){
       await page.goto('http://127.0.0.1:'+api.server.address().port+'/?view='+view)
       await page.waitForSelector({overlay:'.daily.compare',goals:'.goals-top',home:'#categories'}[view])
+      if(view==='overlay'){
+        await page.fill('#day',pageDate)
+        await middle.filter({hasText:cats[6].name}).waitFor()
+      }
     }
     assert.deepEqual(errors,[])
     console.log('PASS touch, mouse, drag, edit, completion, paint, undo, agenda, week jumps and dark mode')

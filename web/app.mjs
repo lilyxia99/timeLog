@@ -192,7 +192,8 @@ $('#offlineAccess').onchange=async e=>{
   finally {box.disabled=false;offlineStatus()}
 }
 function render(data,status) {
-  const unchanged=state?.store===data.store && state?.version===data.version && !status.conflict && $('#conflict').hidden
+  const unchanged=state?.store===data.store && state?.version===data.version &&
+    state?.undo?.operationId===data.undo?.operationId && !status.conflict && $('#conflict').hidden
   const storeChanged=data.store!==state?.store
   state=data
   if(storeChanged){
@@ -487,6 +488,9 @@ dialog.addEventListener('click',e=>{
   const option=e.target.closest('[data-option]')
   if(option){
     const summary=picker.querySelector('summary')
+    const title=$('#fields [name=text]')
+    if($('#fields .time-pair') && title && title.value===summary.querySelector('span').textContent)
+      title.value=option.textContent
     $('#fields [name=category]').value=option.dataset.option
     summary.style.cssText=option.style.cssText
     summary.querySelector('span').textContent=option.textContent
@@ -531,7 +535,8 @@ function edit(title,html,handler,remove) {
     catch(err){$('#formError').textContent=err.message}
   }
   const note=$('#fields textarea[name=notes]')
-  if(note && (title==='编辑时间块' || !$('#fields input:not([type=hidden])'))) note.autofocus=true
+  const changingBlock=$('.daily[data-tool=edit]') && $('#fields .category-picker')
+  if(note && !changingBlock && (title==='编辑时间块' || !$('#fields input:not([type=hidden])'))) note.autofocus=true
   dialog.showModal()
   if(note?.autofocus){
     note.focus()
@@ -617,7 +622,11 @@ function prepareBlocks({ranges,...command},commit){
 }
 function editEntry(row,slot,planned=false) {
   const notes=`<label>备注<textarea name="notes" maxlength="10000" rows="5">${esc(row?.notes??'')}</textarea></label>`
-  if(!planned && row && !row.endTs) return edit('计时备注',notes,f=>({type:'note',id:row.id,notes:f.notes}))
+  if(!planned && row && !row.endTs){
+    return edit('编辑计时中的时间块',categorySelect(state.categories,row.category)+
+      '<div class="hint">修改分类会应用到整段计时，开始时间不变。</div>'+notes,
+      f=>({type:'reclassify',id:row.id,category:f.category,notes:f.notes}))
+  }
   const now=Date.now()
   const end=slot?.end ?? row?.endTs ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
   const start=slot?.start??row?.startTs??end-1800000
@@ -705,7 +714,7 @@ $('#categories').onclick=chooser.querySelector('.choices').onclick=e=>{
   if(id) send({type:'start',id:crypto.randomUUID(),category:id,at:Date.now(),target:running?.id??null})
 }
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
-$('#runningNote').onclick=()=>editEntry(running)
+$('#runningNote').onclick=()=>editNote(running.id)
 $('#cancel').onclick=()=>dialog.close()
 function editCategory(row){
   edit(row?'编辑分类':'新建分类',`<label>名称<input required maxlength="24" name="name" value="${esc(row?.name??'')}"></label>

@@ -54,14 +54,20 @@ export function gridControls(panel,{read,send,message}) {
     if(source?.startTs===start && source.endTs===end) return
     const records=planned?read().todos:read().entries
     const {hits,gaps}=availability(records,source?.id,start,end)
+    const exact=!source && hits.length===1 && hits[0].startTs===start && hits[0].endTs===end
     function applyRange(startTs,endTs,overwrite=false){
       if(read().version!==version) return message(new Error('记录已更新，请重新选择时段'))
+      // Keep the original block ID and notes when repainting its entire range.
+      if(exact && overwrite)
+        return send({type:'reclassify',id:hits[0].id,planned,category})
       const type=source?(planned?'movePlan':'move'):(planned?'paintPlan':'paint')
       send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite})
     }
     if(!hits.length) return applyRange(start,end)
     const range=(a,b)=>stamp(a,true).slice(11)+' – '+(b===shiftDay(s.day,1)?'24:00:00':stamp(b,true).slice(11))
-    const description=range(start,end)+' 与 '+hits.length+' 个'+(planned?'计划':'时间块')+'重叠。'+
+    const name=id=>read().categories.find(c=>c.id===id)?.name??'未分类'
+    const description=exact ? range(start,end)+' · '+name(hits[0].category)+' → '+name(category)+'，保留原备注。' :
+      range(start,end)+' 与 '+hits.length+' 个'+(planned?'计划':'时间块')+'重叠。'+
       (gaps.length?'仅使用空白会将时长调整为所选区间。':'目标时段没有空白。')+
       (hits.some(r=>!r.endTs)?'覆盖后，正在计时的记录将从覆盖结束处继续。':'')
     askOverlap(description,gaps.map(([a,b])=>range(a,b)),gaps.length?i=>applyRange(...gaps[i]):null,
