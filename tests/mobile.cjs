@@ -124,7 +124,7 @@ const {randomUUID}=require('node:crypto')
       if(view==='overlay') assert.ok((await page.locator('.lane[data-type=plan]').first().boundingBox()).x>=30)
       if(view!=='week'){
         assert.equal(await page.locator('[data-paint]:visible').count(),10)
-        assert.equal(await page.locator('.tool-tabs button:visible').count(),view==='overlay'?3:2)
+        assert.equal(await page.locator('.tool-tabs button:visible').count(),view==='overlay'?4:2)
       }
     }
     for(const [width,height] of [[605,767],[390,844],[320,568],[375,667],[430,932],[768,1024],[844,390],[667,375]]){

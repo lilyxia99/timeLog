@@ -36,7 +36,7 @@ export function changes(state,op){
     for(const row of [...(patch[key]??[])]){
       if(!edited.has(row.id))continue
       const old=state[key]?.find(t=>t.id===row.id)
-      for(const field of ['tagIds','routine','slotIndex','occurrence','exception'])
+      for(const field of ['linkedTodoIds','tagIds','routine','slotIndex','occurrence','exception'])
         if(old?.[field]!==undefined && row[field]===undefined)row[field]=old[field]
       if(op.routine!==undefined){
         const rule=state.routines?.find(r=>r.id===op.routine)
@@ -133,6 +133,16 @@ function transition(state, op) {
     return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
   }
   switch(op.type) {
+    case 'linkTodo':{
+      const todo=todos.find(t=>t.id===op.todoId)
+      requireValue(todo && target,'待办或时间块已移除')
+      const rule=state.routines?.find(r=>r.id===todo.routine)
+      const linked=new Set(target.linkedTodoIds??[])
+      const notes=[target.notes,linked.has(todo.id)?null:todo.notes].filter(Boolean).join('\n')
+      linked.add(todo.id)
+      const tagIds=checkedTags(state,[...new Set([...(target.tagIds??[]),...(todo.tagIds??[]),...(rule?.tagIds??[])])])
+      return {entries:[{...target,notes:text(notes),linkedTodoIds:[...linked],tagIds,...(rule?{routine:rule.id}:{})}]}
+    }
     case 'links':{
       const todo=todos.find(t=>t.id===op.id)
       requireValue(todo||target,'找不到记录')

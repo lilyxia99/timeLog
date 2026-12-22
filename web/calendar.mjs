@@ -62,3 +62,20 @@ export function shiftDay(ms,n){
   return value
 }
 export const dayStart=ms=>shiftDay(ms,0)
+
+// Shared by the settings preview and the Notion notes worker.
+export const defaultNoteTitle='{h}:{mm} {A} ---> {YYYY}-{MM}-{DD}'
+export function noteTitle(template,start,zone,category){
+  if(typeof template!=='string' || !template.trim() || template.length>160 || /[\r\n]/.test(template))
+    throw Error('请填写 1 至 160 个字符的单行标题模板')
+  const d=wall(start,zone),h=d.getUTCHours()
+  const pad=n=>String(n).padStart(2,'0')
+  const values={YYYY:d.getUTCFullYear(),MM:pad(d.getUTCMonth()+1),DD:pad(d.getUTCDate()),
+    h:h%12||12,hh:pad(h%12||12),HH:pad(h),mm:pad(d.getUTCMinutes()),ss:pad(d.getUTCSeconds()),
+    A:h<12?'AM':'PM',分类:category}
+  return template.trim().replace(/\{[^{}]*\}|[{}]/g,token=>{
+    const key=token.slice(1,-1)
+    if(!Object.hasOwn(values,key))throw Error('无法识别的时间代码：'+token)
+    return values[key]
+  })
+}

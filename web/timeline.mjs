@@ -161,12 +161,13 @@ function strip(days,day,now,todos) {
 export function taskStrip(todos,day,now) {
   return strip(weekDays(day).map(date=>({date,rows:[]})),day,now,todos)
 }
-export function tools(categories,compare,icon) {
+export function tools(categories,compare,icon,link=false) {
   const modes=compare?{record:'记录',edit:'修改',done:'完成'}:{record:'记录',edit:'修改'}
+  if(link)modes.link='关联'
   return `<div class="tools">
     <div class="palette">${categories.map(c=>`<button data-paint="${c.id}" style="${colors(c)}" title="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>
     <div class="tool-tabs" role="group" aria-label="方块交互模式">${Object.entries(modes).map(([id,name])=>
-      `<button data-tool="${id}">${icon({record:'grid',edit:'note',done:'check'}[id])}${name}</button>`).join('')}</div>
+      `<button data-tool="${id}">${icon({record:'grid',edit:'note',done:'check',link:'link'}[id])}${name}</button>`).join('')}</div>
   </div>`
 }
 export const snapOptions=[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟</option>`).join('')
@@ -214,7 +215,7 @@ export function calendarView(state,day,now,mode,icon,tasks=false,windowHours={fr
       ${agenda?`<div class="hour-window">${hoursPicker('hourFrom',from,0,23,'显示开始小时')}–${hoursPicker('hourUntil',until,1,24,'显示结束小时')}</div>`:''}
       <span id="selection" aria-live="polite"></span><button data-clear hidden>取消</button>
       ${state.undo?'<button data-undo aria-label="撤销上次操作">撤销</button>':''}</div>
-    <div class="workbench">${grid}${tools(state.categories,compare||planned,icon)}</div>
+    <div class="workbench">${grid}${tools(state.categories,compare||planned,icon,compare)}</div>
     <div class="chartfoot"><span>${week?'全周':'当日'}已记录 <b ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</b></span>
       <span>${agenda?'显示 '+pad(from)+':00 – '+pad(until)+':00':compare?'计划 '+duration(sum(plans)):week?'点日期查看当天':'每行 1 小时'}</span></div>
   </section>`

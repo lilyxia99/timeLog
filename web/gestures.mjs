@@ -48,7 +48,7 @@ export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅�
 }
 
 export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
-  let sorting
+  let sorting,linkSource
   let tool='record',selection,drag,ignore,frame
   const bubble=document.createElement('output')
   bubble.className='range-preview'
@@ -144,12 +144,14 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     if(frame) cancelAnimationFrame(frame)
     drag=null
     selection=null
+    linkSource=null
     paintPreview()
   }
   function refresh(){
     const el=grid()
     if(!el || el.matches('.ledger') || (selection && (selection.viewDay!==day() || selection.week!==el.matches('.weekly') || selection.store!==read().store ||
        selection.compare!==el.classList.contains('compare')))) cancel()
+    if(tool==='link' && !panel.querySelector('button[data-tool=link]'))tool='record'
     if(!el) return
     if(selection && !selection.move){
       if(selection.task){
@@ -168,6 +170,16 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     }
     for(const b of panel.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tool)
     paintPreview()
+    const source=tool==='link' && linkSource?.day===day() && read().todos.find(t=>t.id===linkSource.id)
+    if(!source)linkSource=null
+    for(const tile of panel.querySelectorAll('.tile[data-plan],.task-title'))
+      tile.classList.toggle('link-source',!!source && (tile.dataset.plan??tile.dataset.memo)===source.id)
+    const foot=panel.querySelector('.calendar .chartfoot span:last-child')
+    if(foot){
+      foot.dataset.normal??=foot.textContent
+      foot.textContent=tool==='link'?(source?'点实际块关联 · '+source.text:'先点待办，再点实际块'):foot.dataset.normal
+    }
+    for(const b of panel.querySelectorAll('button[data-paint]'))b.disabled=tool==='link'
   }
   function point(d,x,y){
     const rect=d.lanes[0].getBoundingClientRect()
@@ -327,7 +339,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   }
   panel.addEventListener('pointerdown',e=>{
     ignore=null
-    if(e.button!==0 || !e.isPrimary || tool==='done')return
+    if(e.button!==0 || !e.isPrimary || tool==='link' || tool==='done')return
     const base={pointer:e.pointerId,x0:e.clientX,y0:e.clientY,version:read().version}
     const item=e.target.closest('[data-all]')
     if(item && tool==='record'){
@@ -444,10 +456,14 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   function plansAt(x,y){
     return [...new Set(document.elementsFromPoint(x,y).filter(el=>el.matches('.tile[data-plan]')).map(el=>el.dataset.plan))]
   }
+  function pickSource(id){
+    linkSource=linkSource?.id===id?null:{id,day:day()}
+    refresh()
+  }
   function choosePlan(ids){
     const modal=document.querySelector('#planPicker')
     const done=tool==='done'
-    modal.querySelector('h2').textContent=done?'选择要切换完成状态的计划':'选择要修改的计划'
+    modal.querySelector('h2').textContent=tool==='link'?'选择要关联的待办':done?'选择要切换完成状态的计划':'选择要修改的计划'
     modal.querySelector('button').onclick=()=>modal.close()
     const rows=read().todos.filter(t=>ids.includes(t.id)).sort((a,b)=>a.startTs-b.startTs)
     modal.querySelector('.plan-list').replaceChildren(...rows.map(t=>{
@@ -462,7 +478,8 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
         modal.close()
         const row=read().todos.find(r=>r.id===t.id)
         if(!row)return message(new Error('计划已移除'))
-        if(done)send({type:'check',id:row.id,done:!row.done})
+        if(tool==='link')pickSource(row.id)
+        else if(done)send({type:'check',id:row.id,done:!row.done})
         else scheduleTask(row)
       }
       return button
@@ -490,7 +507,8 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     if(b?.dataset.all){
       const task=read().todos.find(t=>t.id===b.dataset.all)
       b.closest('details').open=false
-      if(tool==='done')send({type:'check',id:task.id,done:!task.done})
+      if(tool==='link')pickSource(task.id)
+      else if(tool==='done')send({type:'check',id:task.id,done:!task.done})
       else if(tool==='edit') editTask(task)
       else if(selection?.planned && !selection.invalid){
         const range={...selection,task}
@@ -526,10 +544,28 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       }
       return true
     }
+    if(tool==='link' && b?.matches('.task-title')){
+      pickSource(b.dataset.plan??b.dataset.memo)
+      return true
+    }
     if(!e.target.closest('.daily,.weekly')) return false
     if(!selection && b?.dataset.plan && e.detail){
       const ids=plansAt(e.clientX,e.clientY)
       if(ids.length>1){choosePlan(ids);return true}
+    }
+    if(tool==='link'){
+      if(b?.dataset.plan)pickSource(b.dataset.plan)
+      else if(b?.dataset.entry){
+        const todo=read().todos.find(t=>t.id===linkSource?.id)
+        const entry=read().entries.find(t=>t.id===b.dataset.entry)
+        if(!todo || !entry){message(new Error('请先选择待办'));return true}
+        if(todo.routine && entry.routine && todo.routine!==entry.routine &&
+          !confirm('此时间块已关联其他重复任务，是否替换？原标签和备注都会保留。'))return true
+        send({type:'linkTodo',id:entry.id,todoId:todo.id})
+        linkSource=null
+        refresh()
+      }else if(linkSource)pickSource(linkSource.id)
+      return true
     }
     if(tool==='done'){
       const row=read().todos.find(t=>t.id===b?.dataset.plan)

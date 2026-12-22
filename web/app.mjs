@@ -21,7 +21,7 @@ const paths={
   stop:'M6 6h12v12H6z',note:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
   calendar:'M3 6h18v15H3zM3 11h18M8 3v5M16 3v5',plus:'M12 5v14M5 12h14',
   left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',close:'M6 6l12 12M6 18L18 6',
-  play:'M8 5l11 7-11 7z',check:'M4 13l5 5L20 6'
+  link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',play:'M8 5l11 7-11 7z',check:'M4 13l5 5L20 6'
 }
 const icon = id=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="${['play','stop'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
@@ -85,7 +85,7 @@ const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记�
 let homeCalendar
 
 let home,hiddenSummary
-const views={tasks:{overlay:'计划与变化',todo:'一个个来',weekTodo:'周待办'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
+const views={tasks:{overlay:'计划与变化',todo:'一个个来',weekTodo:'周待办',catalog:'重复和 tag'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const sections={home:homeCalendars,day:{grid:'日方块',week:'周视图',list:'流水账'},...views}
 const sectionLabels={home:'首页方块',day:'时间轴',tasks:'待办',stats:'统计'}
@@ -286,7 +286,7 @@ syncNow.onclick=async ()=>{
     }
     const result=await request('notion',{action:'pull'})
     if(!await client.sync()) throw Error($('#sync').textContent)
-    if(result.inbound?.error) throw Error(result.inbound.error)
+    if(result.inbound?.error || result.catalog?.error) throw Error(result.inbound?.error || result.catalog.error)
     message({message:result.inbound.skipped?'已读取 Notion · 跳过 '+result.inbound.skipped+' 条重叠或字段不全的记录':'已读取 Notion 最新数据'})
   }catch(e){message(e)}
   finally{syncNow.disabled=false;syncNow.removeAttribute('aria-busy')}
@@ -403,7 +403,7 @@ function draw() {
   const now=Date.now()
   const isHome=tab==='home'
   const timeline=!mini && tab==='day'
-  document.body.classList.toggle('slim-clock',!mini && ((timeline && mode==='list') || (tab==='tasks' && selected.tasks!=='todo')))
+  document.body.classList.toggle('slim-clock',!mini && ((timeline && mode==='list') || (tab==='tasks' && ['overlay','weekTodo'].includes(selected.tasks))))
   document.body.dataset.tab=tab
   if(!mini){
     const last=timeline?mode:selected[tab]??tab
@@ -414,7 +414,7 @@ function draw() {
   $('.groups').hidden=isHome && !home.has('groups')
   $('aside').hidden=isHome && !home.has('timer') && !home.has('groups')
   const weekly=weekMode()
-  const blocks=(timeline && mode!=='list') || (tab==='tasks' && selected.tasks!=='todo')
+  const blocks=(timeline && mode!=='list') || (tab==='tasks' && ['overlay','weekTodo'].includes(selected.tasks))
   const fit=blocks && (compact.matches || document.body.classList.contains('focus-grid'))
   document.body.classList.toggle('block-view',blocks)
   document.body.classList.toggle('fit',fit)
@@ -429,7 +429,8 @@ function draw() {
   $('#views').hidden=mini || timeline || settings || isHome
   $('#settings').hidden=!settings
   notion.visible(settings)
-  $('.columns').hidden=$('.datebar').hidden=settings
+  $('.columns').hidden=settings
+  $('.datebar').hidden=settings || tab==='tasks' && selected.tasks==='catalog'
   if(settings){
     document.body.dataset.view='settings'
     $('#panel').replaceChildren()
@@ -455,7 +456,7 @@ function draw() {
   $('#syncState').textContent=''
   if(!mini && !timeline && !isHome){
     $('#views').setAttribute('aria-label',tab==='tasks'?'待办视图':'统计视图')
-    $('#views').innerHTML=switches('view',views[tab],selected[tab])+(tab==='tasks'?`<button id="onlyRecurring" aria-pressed="${onlyRecurring}" title="仅显示重复待办">仅重复</button><button id="rules" aria-label="管理重复待办与标签" title="管理重复待办与标签">↻</button>`:'')
+    $('#views').innerHTML=switches('view',views[tab],selected[tab])
   }
   $('#today').textContent=weekly?'本周':'今天'
   $('#prev').setAttribute('aria-label',weekly?'上一周':'前一天')
@@ -473,9 +474,10 @@ function draw() {
   const order=focused?[...panel.querySelectorAll('button,input')].indexOf(focused):-1
   const expanded=[...panel.querySelectorAll('[data-expand-note][aria-expanded=true]')].map(b=>b.dataset.expandNote)
   if(mini) panel.innerHTML=taskList(now)
+  else if(tab==='tasks' && selected.tasks==='catalog') panel.innerHTML=catalogView()
   else if(tab==='tasks') {
     const calendar=selected.tasks==='overlay'?'compare':selected.tasks==='weekTodo'?'weekTodo':null
-    panel.innerHTML=(calendar?calendarView({...state,todos:visibleTodos()},day,now,calendar,icon,true,weekWindow).html:'')+(fit||calendar==='weekTodo'?'':taskList(now))
+    panel.innerHTML=(calendar?calendarView(state,day,now,calendar,icon,true,weekWindow).html:'')+(fit||calendar==='weekTodo'?'':taskList(now))
   } else if(tab==='stats') {
     const renderStats={pie:distributionView,waterfall:waterfallView,goals:goalsView}
     // Keep the search field (including IME composition and selection) live during sync.
@@ -578,15 +580,12 @@ $('#homeChoices').onchange=e=>{
   else home.delete(id)
   saveSet('home',home)
 }
-function visibleTodos(){
-  return onlyRecurring && tab==='tasks'?state.todos.filter(t=>t.routine):state.todos
-}
 function taskList(now) {
   const list=tab==='tasks' && selected.tasks==='todo'
   const all=list && taskScope==='all'
   const count=list && !all?(taskScope==='custom'?customDays:Number(taskScope)||1):1
   const until=shiftDay(day,count)
-  const todos=visibleTodos().filter(t=>all || (t.startTs?t.startTs<until&&t.endTs>day:t.date>=day && t.date<until))
+  const todos=state.todos.filter(t=>all || (t.startTs?t.startTs<until&&t.endTs>day:t.date>=day && t.date<until))
     .sort((a,b)=>a.date-b.date)
   const item=t=>{
     const date=ymd(t.date), multi=t.startTs && date!==ymd(t.endTs)
@@ -610,7 +609,7 @@ function taskList(now) {
       ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
   }).join('')+(count>visibleDays?'<button class="link" data-more-days>查看更多日期</button>':''):''
   return `<section class="tasks"><div class="heading"><h2>待办事项</h2>${list&&state.undo?.todos?'<button class="link" data-undo>撤销上次操作</button>':''}<span>${completed.length} / ${todos.length}</span></div>
-    ${list?taskStrip(visibleTodos(),day,now)+`<div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
+    ${list?taskStrip(state.todos,day,now)+`<div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
       ${taskScope==='custom'?`<label class="days-input">从所选日期起 <input id="daysCount" type="number" min="1" value="${customDays}"> 天</label>`:''}`:''}
     <div class="row"><button class="link" id="newTask">${icon('plus')}添加待办</button>
     ${tab==='tasks'?`<button class="link" data-schedule>${icon('plus')}时间块</button>`:''}</div>
@@ -647,28 +646,42 @@ function editTask(row,date=day) {
   if(row) notionPages(row)
 }
 
-let onlyRecurring=false,tagPalette=false
-const catalogDialog=$('#catalog')
-function showCatalog(){
-  const list=(key,label)=>`<div class="heading"><h3>${label}</h3><button class="link" data-kind="${key}">＋ 新建</button></div>`+
-    (state[key]??[]).map(r=>`<button class="rule-item" data-kind="${key}" data-id="${r.id}">
-      <i class="dot" style="background:${category(r.category).colorHex}"></i>
-      <span>${esc(r.name)}<small>${esc(category(r.category).name)}${r.times?' · '+(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):''}</small></span>›</button>`).join('')
-  $('#catalogList').innerHTML=list('routines','重复待办')+list('tags','标签')
-  catalogDialog.showModal()
+let tagPalette=false,linkCatalog=false,chosenRule
+function catalogView(){
+  const rule=state.routines.find(r=>r.id===chosenRule)
+  function list(key,label){
+    const rules=key==='routines'
+    const items=state[key].map(r=>{
+      const active=rules?r===rule:rule?.tagIds.includes(r.id)
+      const related=rules?state.tags.filter(t=>r.tagIds.includes(t.id)):state.routines.filter(t=>t.tagIds.includes(r.id))
+      const info=rules?(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):esc(category(r.category).name)
+      return `<button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
+        <i class="dot" style="background:${category(r.category).colorHex}"></i>
+        <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>`
+    }).join('')
+    return `<section><div class="heading"><h3>${label} · ${state[key].length}</h3><button class="link" data-kind="${key}">＋ 新建</button></div>${items||'<p class="hint">暂无'+label+'</p>'}</section>`
+  }
+  return `<div class="catalog-bar"><span>${linkCatalog?(rule?'已选 '+esc(rule.name)+' · 点击标签关联或取消':'先选择重复任务，再选择标签'):'重复和 tag'}</span><button class="link" id="catalogMode" aria-pressed="${linkCatalog}">${linkCatalog?'结束关联':'关联模式'}</button></div>
+    <div class="catalog-grid">${list('routines','重复任务')}${list('tags','标签')}</div>`
 }
-catalogDialog.onclick=e=>{
-  const b=e.target.closest('button')
-  if(!b)return
-  catalogDialog.close()
-  if(b.dataset.kind)editDefinition(b.dataset.kind,state[b.dataset.kind]?.find(t=>t.id===b.dataset.id))
+function catalogClick({kind,id}){
+  const row=state[kind].find(t=>t.id===id)
+  if(!linkCatalog || !row)return editDefinition(kind,row)
+  if(kind==='routines'){chosenRule=id;draw();return}
+  const rule=state.routines.find(r=>r.id===chosenRule)
+  if(!rule)return message(new Error('请先选择重复任务'))
+  const tagIds=new Set(rule.tagIds)
+  if(!tagIds.delete(id))tagIds.add(id)
+  send({...rule,type:'routine',tagIds:[...tagIds]})
 }
 function tagChecks(row){
   return `<div class="tag-list">${(state.tags??[]).map(t=>`<label style="--tag:${category(t.category).colorHex}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
 }
 function linkFields(row){
-  if(!state.tags?.length && !state.routines?.length)return ''
-  return `<details class="link-fields" ${row?.routine||row?.tagIds?.length?'open':''}><summary>标签与重复任务</summary>
+  const names=state.todos.filter(t=>row?.linkedTodoIds?.includes(t.id)).map(t=>esc(t.text))
+  const linked=names.length?'<p class="hint">已关联待办 · '+names.join('、')+'</p>':''
+  if(!state.tags?.length && !state.routines?.length)return linked
+  return linked+`<details class="link-fields" ${row?.routine||row?.tagIds?.length?'open':''}><summary>标签与重复任务</summary>
     <label>关联任务<select name="routine"><option value="">无</option>${state.routines.map(r=>`<option value="${r.id}" ${r.id===row?.routine?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
     ${tagChecks(row)}</details>`
 }
@@ -727,7 +740,7 @@ function askSeries(op,submit){
   return true
 }
 
-$('#manageRules').onclick=showCatalog
+$('#manageRules').onclick=()=>{selectView('catalog');window.scrollTo(0,0);draw()}
 const dialog=$('#dialog')
 for(const modal of document.querySelectorAll('dialog:not(#login)')){
   function outside(e){
@@ -1051,8 +1064,6 @@ $('#modes').onclick=e=>{
   if(b) setMode(b.dataset.mode)
 }
 $('#views').onclick=e=>{
-  if(e.target.id==='rules')return showCatalog()
-  if(e.target.id==='onlyRecurring'){onlyRecurring=!onlyRecurring;controls.cancel();draw();return}
   const b=e.target.closest('[data-view]')
   if(!b) return
   document.body.classList.remove('focus-grid')
@@ -1105,6 +1116,8 @@ $('#panel').onclick=e=>{
     if(lane?.matches('.lane')) fillSlot(lane,e.clientX)
     return
   }
+  if(b.id==='catalogMode'){linkCatalog=!linkCatalog;chosenRule=null;draw();return}
+  if(b.dataset.kind && b.closest('.catalog-grid'))return catalogClick(b.dataset)
   if(b.dataset.summaryId){
     const id=b.dataset.summaryId
     if(hiddenSummary.has(id)) hiddenSummary.delete(id)
@@ -1362,10 +1375,10 @@ $('#next').onclick=()=>{day=weekMode()?jumpWeek(7):shiftDay(day,1);draw()}
 $('#day').onchange=e=>{if(e.target.value){day=parseClock(e.target.value+'T00:00');draw()}}
 for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   if(tab===b.dataset.tab){
-    const selector={day:'#modes [data-mode]',home:'.homeCalendar [data-calendar]',tasks:'#views [data-view]',stats:'#views [data-view]'}[tab]
+    const selector={day:'#modes [data-mode]',home:'.homeCalendar [data-calendar]',tasks:'#views [data-view]:not([data-view=catalog])',stats:'#views [data-view]'}[tab]
     const options=selector?[...document.querySelectorAll(selector)]:[]
     const index=options.findIndex(option=>option.getAttribute('aria-pressed')==='true')
-    if(index>=0 && options.length>1){
+    if((index>=0 || tab==='tasks') && options.length>1){
       controls.cancel()
       options[(index+1)%options.length].click()
       if(tab==='home') $('.homeCalendar')?.scrollIntoView({block:'nearest'})

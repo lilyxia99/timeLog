@@ -1,5 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
+import {defaultNoteTitle,noteTitle} from '../web/calendar.mjs'
 import {Invalid,uuid} from '../web/model.mjs'
 
 const iso=t=>new Date(t).toISOString()
@@ -382,7 +383,10 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
         if(!accepts(entry)){drop.run(scope,job.key);return}
         const {move,onlyStatus,onlyCategory,skipCategory,pageId:boundPage}=JSON.parse(job.payload)
         row={...entry,move,boundPage:plans && boundPage,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
-        if(notes) row.endTs=row.startTs
+        if(notes){
+          row.endTs=row.startTs
+          row.text=noteTitle(config.getNoteTitle?.()??defaultNoteTitle,row.startTs,config.timeZone,row.category)
+        }
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
       let created=false

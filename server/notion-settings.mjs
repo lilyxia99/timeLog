@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
+import {defaultNoteTitle,noteTitle} from '../web/calendar.mjs'
 import {Invalid,uuid} from '../web/model.mjs'
 import {catalog} from './catalog.mjs'
 import {join,dirname} from 'node:path'
@@ -117,7 +118,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     // A transfer changes ownership in the same SQLite transaction as the edit.
     const planOwner=id=>config.routes.find((route,i)=>route.kind==='plans' &&
       workers[i]?.binding(id)?.pageId)?.dataSourceId
-    return notionSync(db,{...r,catalogProperties:(...args)=>library?.properties(...args),timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+    return notionSync(db,{...r,getNoteTitle:()=>config.noteTitle,catalogProperties:(...args)=>library?.properties(...args),timeZone:zone,token,rule,planOwner,origin:r.kind==='notes'?undefined:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
   }
   function routePlan(row){
     const old=read().todos.find(x=>x.id===row.id)
@@ -164,7 +165,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     try{await pick()?.worker.run(...bounds())}finally{working=false;wake()}
   }
   function status(){
-    const base={catalog:library?.status(),timeZone:config.timeZone,editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
+    const base={noteTitle:config.noteTitle??defaultNoteTitle,catalog:library?.status(),timeZone:config.timeZone,editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
     if(!workers.length) return base
     const all=workers.map(w=>w.status(...bounds()))
     const totals={daily:{},fields:[...new Set(all.flatMap(s=>s.fields))]}
@@ -246,7 +247,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     }
     if(closed) throw new Invalid('服务正在关闭')
     const rules=config.inbound?.rules.filter(rule=>routes.some(r=>r.dataSourceId===rule.source && r.kind===rule.kind && r.dateMode==='range'))
-    const updated={...(rules?.length?{inbound:{...config.inbound,rules}}:{}),token:body.token||config.token,timeZone:body.timeZone,routes}
+    const updated={noteTitle:config.noteTitle,...(rules?.length?{inbound:{...config.inbound,rules}}:{}),token:body.token||config.token,timeZone:body.timeZone,routes}
     const tmp=path+'.'+randomUUID()
     // A newly saved mapping never starts exporting until explicitly enabled.
     const fresh=routes.map(r=>worker(r,token,body.timeZone))
@@ -268,6 +269,19 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     if(['save','saveKey','disconnect'].includes(action) && (working||workers.some(w=>w.status().enabled))) throw new Invalid('请先关闭自动同步并等待当前请求结束')
     changing=true
     try{
+      if(action==='noteTitle'){
+        if(!config.routes.some(r=>r.kind==='notes'))throw new Invalid('请先设置备注数据库')
+        try{noteTitle(body.template,Date.now(),config.timeZone,'分类')}
+        catch(err){throw new Invalid(err.message)}
+        const tmp=path+'.'+randomUUID()
+        const updated={...config,noteTitle:body.template.trim()}
+        try{
+          writeFileSync(tmp,JSON.stringify(updated),{mode:0o600,flag:'wx'})
+          renameSync(tmp,path)
+        }finally{if(existsSync(tmp))unlinkSync(tmp)}
+        config.noteTitle=updated.noteTitle
+        return status()
+      }
       if(action==='disconnect'){
         if(!config.token) throw new Invalid('服务器托管的密钥请在服务器移除')
         const empty=JSON.stringify({routes:[]})
@@ -292,6 +306,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
         return status()
       }
       if(action==='pull' && inbound){
+        await library?.sync()
         await inbound.run()
         return status()
       }
@@ -305,7 +320,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   const file=join(dirname(path),'routines.private.json')
   if(auto && workers.length && existsSync(file)){
     library=catalog(db,JSON.parse(readFileSync(file,'utf8')),read,write,()=>config,()=>client(credential()).call,
-      ()=>!closed && !changing && workers.length>0 && workers.every(w=>w.isEnabled()))
+      ()=>!closed && workers.length>0 && workers.every(w=>w.isEnabled()))
   }
   wake()
   return {control,status,links,run,wake,calendarZone:()=>config.timeZone,

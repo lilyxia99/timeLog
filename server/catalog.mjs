@@ -53,12 +53,13 @@ export function catalog(db,map,read,write,getConfig,client,enabled){
       for(const kind of ['tags','routines']){
         const source=map[kind],isRule=kind==='routines'
         const remote=new Map()
+        const bound=new Map(rows.all(scope).map(x=>[JSON.parse(x.payload).page,x.key]))
         let cursor
         do{
           const data=await call('data_sources/'+source+'/query',{start_cursor:cursor})
           if(!active())return
           for(const p of data.results){
-            const id=text(p.properties['TimeLog ID'])||p.id
+            const id=text(p.properties['TimeLog ID'])||bound.get(p.id)||p.id
             if(!uuid(id) || remote.has(id))throw Error('catalog ID')
             remote.set(id,p)
           }
@@ -66,6 +67,12 @@ export function catalog(db,map,read,write,getConfig,client,enabled){
         }while(cursor)
         for(const [id,p] of remote){
           const fields=p.properties
+          if(!active())return
+          if(!text(fields['TimeLog ID']) && Array.isArray(fields['TimeLog ID']?.rich_text)){
+            const properties={'TimeLog ID':{rich_text:rich(id)}}
+            await call('pages/'+p.id,{properties},'PATCH',active)
+            if(!active())return
+          }
           if(get.get(scope,id)?.status==='pending')continue
           if(page(id) && page(id)!==p.id)continue
           const category=Object.keys(cats).find(k=>cats[k]===fields['时间类别']?.relation?.[0]?.id)

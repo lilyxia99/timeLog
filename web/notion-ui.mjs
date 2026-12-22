@@ -1,4 +1,4 @@
-import {localTime} from './calendar.mjs'
+import {localTime,defaultNoteTitle,noteTitle,instant} from './calendar.mjs'
 import {request} from './sync.mjs'
 import {esc,colors} from './timeline.mjs'
 import {uuid} from './model.mjs'
@@ -24,8 +24,48 @@ export function notionSettings(categories){
   const toggle=$('#notionEnabled'),file=$('#iosFile'),submit=$('#iosSend')
   let status,active=false,pending=false,queuedAction,timer,selected=[]
   const editor=routeEditor($,categories,()=>status,display)
+  const template=$('#noteTemplate'),saveTitle=$('#saveNoteTitle'),result=$('#noteResult')
+  let editingTitle=false
+  function previewTitle(){
+    const zone=status.timeZone
+    try{
+      const example=instant(Date.UTC(2026,11,22,15,47,5),zone)
+      $('#noteExample').textContent='示例 · '+noteTitle(template.value,example,zone,'创作')+'（'+zone+'）'
+      saveTitle.disabled=false
+    }catch(err){
+      $('#noteExample').textContent=err.message
+      saveTitle.disabled=true
+    }
+  }
+  template.oninput=()=>{editingTitle=true;result.textContent='';previewTitle()}
+  for(const [code,label] of Object.entries({YYYY:'年',MM:'月',DD:'日',h:'12 小时',hh:'补零',HH:'24 小时',mm:'分',ss:'秒',A:'AM/PM',分类:'分类名'})){
+    const b=document.createElement('button')
+    b.textContent='{'+code+'} '+label
+    b.onclick=()=>{
+      template.setRangeText('{'+code+'}',template.selectionStart,template.selectionEnd,'end')
+      template.focus()
+      template.oninput()
+    }
+    $('#noteCodes').append(b)
+  }
+  $('#resetNoteTitle').onclick=()=>{template.value=defaultNoteTitle;template.oninput()}
+  saveTitle.onclick=async()=>{
+    $('#noteNaming').inert=true
+    try{
+      const data=await request('notion',{action:'noteTitle',template:template.value})
+      editingTitle=false
+      display(data)
+      result.textContent='已保存到服务器'
+    }catch(err){result.textContent=err.message}
+    finally{$('#noteNaming').inert=false}
+  }
   function display(data){
     status=data
+    $('#noteNaming').hidden=!data.routes?.some(r=>r.kind==='notes')
+    if(!editingTitle && !$('#noteNaming').hidden){
+      template.value=data.noteTitle??defaultNoteTitle
+      previewTitle()
+    }
     $('#notionPull').hidden=!data.inbound || !data.enabled
     $('#futureTasks').hidden=!data.enabled || !data.inbound || !data.routes?.some(r=>r.kind==='plans')
     $('#futureTasks').disabled=pending
@@ -170,7 +210,7 @@ function routeEditor($,categories,status,display){
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
         <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="notes">实际时间块备注（独立库）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
-        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，首次标题使用分类名。清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
+        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，首次标题按「情绪备注页面标题」模板生成。清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
         ${plans && r.categories?`<label>分类筛选<select data-filter><option value="include">只同步所选分类</option><option value="exclude">同步所选以外的分类</option></select></label>`:''}
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`

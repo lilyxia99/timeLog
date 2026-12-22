@@ -53,7 +53,7 @@ test('catalog resolves both Notion relations and writes back edited times withou
  const config={routes:[{kind:'entries',dataSourceId:source,categoryPages:{[category]:categoryPage}}],timeZone:zone}
  const common={'时间类别':{relation:[{id:categoryPage}]},Name:{title:[{plain_text:'Yoga'}]}}
  const tag={id:randomUUID(),properties:{...common,'TimeLog ID':{rich_text:[{plain_text:randomUUID()}]}}}
- const routine={id:randomUUID(),properties:{...common,'时间tag':{relation:[{id:tag.id}]},'重复方式':{select:{name:'每天'}},
+ const routine={id:randomUUID(),properties:{...common,'TimeLog ID':{rich_text:[]},'时间tag':{relation:[{id:tag.id}]},'重复方式':{select:{name:'每天'}},
    '每日时段':{rich_text:[{plain_text:'08:00-08:30'}]},'生效日期':{date:{start:'2025-03-05'}},'启用':{checkbox:true}}}
  const writes=[]
  const call=async(path,body,method)=>{
@@ -64,6 +64,14 @@ test('catalog resolves both Notion relations and writes back edited times withou
  try{
    await lib.sync()
    assert.equal(lib.status().error,null)
+   assert.equal(writes.length,1)
+   assert.deepEqual(writes.pop(),{path:'pages/'+routine.id,body:{properties:{'TimeLog ID':{rich_text:[{text:{content:routine.id}}]}}}})
+   routine.properties['TimeLog ID'].rich_text=[{plain_text:routine.id}]
+   const original=read().tags[0].id
+   tag.properties['TimeLog ID'].rich_text=[]
+   await lib.sync()
+   assert.equal(writes.pop().body.properties['TimeLog ID'].rich_text[0].text.content,original)
+   tag.properties['TimeLog ID'].rich_text=[{plain_text:original}]
    const r=read().routines[0]
    assert.equal(r.tagIds[0],read().tags[0].id)
    const fields=lib.properties({tagIds:r.tagIds,routine:r.id},source,{'时间tag':{relation:{data_source_id:map.tags}},'重复任务':{relation:{data_source_id:map.routines}}})
