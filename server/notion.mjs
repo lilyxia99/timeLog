@@ -20,7 +20,7 @@ function validateRow(row){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={}},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule},http,spacing){
   let schema,last=0
   async function call(path,body,method=body?'POST':'GET',valid){
     const wait=last+spacing-Date.now()
@@ -47,6 +47,9 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     for(const [key,name] of Object.entries(f)){
       if(!Object.hasOwn(types,key) || !types[key].includes(properties?.[name]?.type)) throw problem(fieldError)
     }
+    if(rule?.status && (properties[rule.status]?.type!=='status' ||
+       ![rule.complete,rule.reopen].every(name=>properties[rule.status].status.options.some(o=>o.name===name)) ||
+       (rule.done && properties[rule.done]?.type!=='checkbox'))) throw problem(fieldError)
     schema=properties
     return data
   }
@@ -60,8 +63,16 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     const idFilter={property:f.id,rich_text:{equals:key}}
     // Multiple tasks can share a day or start alongside a tracked block.
     const filter=key.startsWith('todo:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
-    const result=await call('data_sources/'+source+'/query',{page_size:10,filter})
-    const matches=result.results.filter(p=>p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')===key)
+    let linked
+    if(row.imported){
+      linked=await call('pages/'+row.id)
+      const owner=linked.parent?.data_source_id
+      const remoteKey=linked.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')
+      if(linked.archived || linked.in_trash || owner!==source || (remoteKey && remoteKey!==key))
+        throw problem('原页面已移除或关联改变，未覆盖',-1)
+    }
+    const result=linked?{results:[linked]}:await call('data_sources/'+source+'/query',{page_size:10,filter})
+    const matches=linked?[linked]:result.results.filter(p=>p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')===key)
     if(result.has_more || matches.length>1 || (!matches.length && result.results.some(p=>{
       const id=p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')??''
       return !id.startsWith('todo:') || !uuid(id.slice(5))
@@ -82,6 +93,18 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       throw problem('保留另一端后时间倒置，请检查 Notion 日期范围',-1)
     const properties={
       [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
+    }
+    if(linked){
+      // A completion change must not rewrite a Notion-authored title or deadline.
+      delete properties[f.id]
+      if(row.onlyStatus || !row.text) delete properties[f.title]
+      if(row.onlyStatus) delete properties[f.start]
+    }
+    if(rule?.status){
+      const previous=matches[0]?.properties?.[rule.status]?.status?.name
+      if(row.done || previous===rule.complete)
+        properties[rule.status]={status:{name:row.done?rule.complete:rule.reopen}}
+      if(rule.done) properties[rule.done]={checkbox:row.done}
     }
     if(f.done) properties[f.done]={checkbox:row.done}
     if(f.end) properties[f.end]={date:row.day?null:{start:end}}
@@ -126,8 +149,12 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const filter=config.categories
   if(filter) identity.push(filter)
   if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
-  const accepts=row=>!!row && ((tasks && !plans) || (row.startTs>0 && row.endTs>row.startTs)) &&
+  const accepts=row=>{
+    const original=row && config.origin?.(row.id)
+    if(original) return original.source===source && (tasks || row.endTs>row.startTs)
+    return !!row && ((tasks && !plans) || (row.startTs>0 && row.endTs>row.startTs)) &&
     (!filter || filter.includes(row.category??'uncategorized')!==!!config.exclude)
+  }
   const scope=createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   db.exec(`CREATE TABLE IF NOT EXISTS notion_settings(scope TEXT PRIMARY KEY,enabled INTEGER DEFAULT 0,lastSuccess INTEGER);
     CREATE TABLE IF NOT EXISTS notion_jobs(scope TEXT,key TEXT,revision TEXT,payload TEXT,status TEXT,attempts INTEGER,due INTEGER,error TEXT,PRIMARY KEY(scope,key));
@@ -150,9 +177,13 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const nextJob=(now,today,tomorrow)=>tasks?next.get(scope,now,tomorrow,today):next.get(scope,now)
   const earliest=db.prepare("SELECT min(due) AS due FROM notion_jobs WHERE scope=? AND status='pending'")
   const page=db.prepare("SELECT json_extract(payload,'$.pageId') AS id FROM notion_jobs WHERE scope=? AND key=?")
+  const binding=id=>db.prepare("SELECT status,json_extract(payload,'$.pageId') AS pageId FROM notion_jobs WHERE scope=? AND key=?").get(scope,prefix+id)
   function queue(row){
     const key=prefix+row.id
-    put.run(scope,key,randomUUID(),JSON.stringify({startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
+    const old=tasks && config.origin?.(row.id) && read()[collection].find(r=>r.id===row.id)
+    const onlyStatus=tasks && old && old.done!==row.done && old.text===row.text && old.startTs===row.startTs &&
+      old.endTs===row.endTs && old.date===row.date && binding(row.id)?.status!=='pending'
+    put.run(scope,key,randomUUID(),JSON.stringify({onlyStatus,startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -213,7 +244,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
-        row={...entry,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        row={...entry,imported:!!config.origin?.(entry.id),onlyStatus:JSON.parse(job.payload).onlyStatus,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
       const pageId=await remote.send(job.key,row,valid)
@@ -245,7 +276,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       if(!enabled()) throw new Invalid('请先开启 Notion 同步')
       transaction(()=>{
         if(action==='backfill'){
-          for(const r of read()[collection]) if(accepts(r) && !exists.get(scope,prefix+r.id))
+          for(const r of read()[collection]) if(!config.origin?.(r.id) && accepts(r) && !exists.get(scope,prefix+r.id))
             queue(r)
         }else if(action==='legacy' && Array.isArray(body.rows)){
           if(tasks) return
@@ -263,7 +294,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     return status()
   }
   wake()
-  return {capture,status,control,wake,run,peek,accepts,collection,
+  return {capture,status,control,wake,run,peek,accepts,collection,binding,isEnabled:enabled,
     pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),
     verifiedMapping(){verified=true},
     pageId:id=>page.get(scope,prefix+id)?.id,

@@ -61,9 +61,12 @@ export function openStore(path,config,notionOptions) {
   for (const row of db.prepare('SELECT kind,value FROM records ORDER BY rowid').all()) {
     state[row.kind].push(JSON.parse(row.value))
   }
-  const notion=notionOptions?.settingsPath?notionSettings(db,()=>state,transaction,notionOptions,config):config?notionSync(db,config,()=>state,transaction,notionOptions):null
-  return {
+  const listeners=new Set()
+  const notion=notionOptions?.settingsPath?notionSettings(db,()=>state,transaction,notionOptions,config,
+    (op,origin)=>store.write(op,origin)):config?notionSync(db,config,()=>state,transaction,notionOptions):null
+  const store={
     notion,
+    subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
     close(){notion?.close();db.close()},
     ready() {
       try { return latest.get().version === state.version }
@@ -75,7 +78,7 @@ export function openStore(path,config,notionOptions) {
         return {snapshot:state}
       return {patches:delta.all(since).map(r => JSON.parse(r.patch))}
     },
-    write(op) {
+    write(op,origin) {
       if (!op || typeof op.operationId !== 'string') throw new Invalid('缺少操作编号')
       if (op.store !== state.store) throw new Conflict('数据库已更换')
       const body = JSON.stringify(op, Object.keys(op).sort())
@@ -88,19 +91,23 @@ export function openStore(path,config,notionOptions) {
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
         if (!['plan','replan','paintPlan','movePlan','seriesPlan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
         const patch = {...changes(state,op), version:state.version+1}
+        if(origin && patch.todos) patch.todos[0].done=origin.done
         for (const kind of collections) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))
         }
         for (const id of patch.deleted ?? []) remove.run(id)
-        notion?.capture(patch)
+        if(origin) notion.bind(patch,origin)
+        else notion?.capture(patch)
         record.run(patch.version, op.operationId, body, JSON.stringify(patch))
         return {version:patch.version,patch}
       })
       if (!result.repeated) {
         state=apply(state,result.patch)
         notion?.wake()
+        for(const notify of listeners) notify(result.version)
       }
       return result
     }
   }
+  return store
 }

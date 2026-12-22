@@ -25,6 +25,15 @@ export function notionSettings(categories){
   const editor=routeEditor($,categories,()=>status,display)
   function display(data){
     status=data
+    $('#notionPull').hidden=!data.inbound || !data.enabled
+    $('#notionImport').hidden=!data.inbound
+    if(data.inbound){
+      const s=data.inbound
+      $('#notionImport').textContent=(data.enabled?'每分钟读取 Notion 新页面':'已暂停读取')+' · 已导入 '+s.count+
+        (s.lastCheck?' · 上次检查 '+new Date(s.lastCheck).toLocaleTimeString('zh-CN'):'')+
+        (s.skipped?' · 本轮跳过 '+s.skipped+' 条时间重叠或字段不全的记录':'')+
+        (s.error?' · '+s.error:'')
+    }
     editor.load(data)
     $('#notionActions').hidden=!data.configured
     if(!data.configured){
@@ -46,7 +55,8 @@ export function notionSettings(categories){
     $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>['todos','plans'].includes(r.kind))
     $('[data-notion=retry]').hidden=!data.failed
     $('#notionInfo').textContent=(data.verified?'字段检查通过。':data.enabled?'':'请先检查连接与字段。')+
-      '按各库规则单向写入 Notion。暂停后保留队列。删除记录或移出分类不会删除已写入的页面。'
+      (data.inbound?'新页面会导入，任务完成状态双向同步。':'按各库规则单向写入 Notion。')+
+      '暂停后保留队列。删除记录不会删除已写入的页面。'
     $('#notionError').textContent=data.error??''
   }
   async function update(action){

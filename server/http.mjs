@@ -23,6 +23,9 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
     }
   }
   const events = new WebSocketServer({noServer:true, maxPayload:1024})
+  const unsubscribe=store.subscribe(version=>{
+    for(const client of events.clients) if(client.readyState===1 && client.authorized()) client.send(JSON.stringify({version}))
+  })
   const sessions = new Map()
   const equal = value => typeof value === 'string' && Buffer.byteLength(value) === Buffer.byteLength(token)
     && timingSafeEqual(Buffer.from(value), Buffer.from(token))
@@ -164,9 +167,7 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
       if (!isShortcut && path !== '/api/v1/commands') return send(404,{error:'未知路径'})
       const result = isShortcut?shortcut(body):store.write(body)
       send(200,isShortcut?shortcut():result)
-      if (!result.repeated) for (const client of events.clients) {
-        if (client.authorized()) client.send(JSON.stringify({version:result.version}))
-      }
+
     } catch(e) {
       if (e instanceof Conflict) return send(409,{error:e.message})
       if (e instanceof SyntaxError) return send(400,{error:'JSON 格式有误'})
@@ -197,6 +198,6 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
       else { c.alive=false; c.ping() }
     }
   },30000).unref()
-  server.on('close',() => clearInterval(interval))
+  server.on('close',() => {clearInterval(interval);unsubscribe()})
   return {server,events,listen:port => server.listen(port,origin?'0.0.0.0':'127.0.0.1')}
 }

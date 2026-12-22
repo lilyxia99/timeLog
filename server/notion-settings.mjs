@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:
 import {randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {Invalid,uuid} from '../web/model.mjs'
+import {incoming} from './notion-import.mjs'
 import {destination,notionSync,types} from './notion.mjs'
 
 function sourceId(value){
@@ -84,7 +85,7 @@ function midnight(zone,now=Date.now()){
   return hi
 }
 
-export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch,spacing=400,auto=true},legacy){
+export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch,spacing=400,auto=true},legacy,write){
   const request=paced(http,spacing)
   let config={routes:[]}
   if(existsSync(path)){
@@ -95,6 +96,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   }
   const credential=()=>config.token||legacy?.token
   const client=(token,dataSourceId,fields)=>destination({token,dataSourceId,fields},request,0)
+  let inbound
   let workers=[],timer,working=false,changing=false,closed=false
   let today=0,tomorrow=0
   function bounds(){
@@ -104,8 +106,18 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     }
     return [today,tomorrow]
   }
+  function worker(r,token,zone){
+    const rule=config.inbound?.rules.find(x=>x.source===r.dataSourceId && x.kind===r.kind)
+    return notionSync(db,{...r,timeZone:zone,token,rule,origin:id=>inbound?.find(id)},read,transaction,{auto:false,http:request,spacing:0})
+  }
   function initialize(){
-    workers=config.routes.map(r=>notionSync(db,{...r,timeZone:config.timeZone,token:credential()},read,transaction,{auto:false,http:request,spacing:0}))
+    workers=config.routes.map(r=>worker(r,credential(),config.timeZone))
+    if(config.inbound && workers.length){
+      inbound=incoming(db,read,write,()=>config,()=>client(credential()).call,
+        ()=>!closed && workers.length>0 && workers.every(w=>w.isEnabled()),auto,
+        (source,id)=>workers.find((w,i)=>config.routes[i].dataSourceId===source)?.binding(id))
+      inbound.schedule()
+    }
   }
   function pick(){
     const now=Date.now()
@@ -135,13 +147,13 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     }
     const available=['entries','todos'].reduce((n,key)=>n+read()[key].filter(row=>
       workers.some(w=>w.collection===key && w.accepts(row))).length,0)
-    return {...base,...totals,available,enabled:all.every(s=>s.enabled),verified:all.every(s=>s.verified),
+    return {...base,...totals,inbound:inbound?.status(),available,enabled:all.every(s=>s.enabled),verified:all.every(s=>s.verified),
       lastSuccess:Math.max(...all.map(s=>s.lastSuccess)),error:all.find(s=>s.error)?.error}
   }
   function links(id){
     if(!uuid(id)) throw new Invalid('无效记录')
     return workers.flatMap((w,i)=>{
-      const page=w.pageId(id)
+      const page=w.pageId(id)??(inbound?.find(id)?.source===config.routes[i].dataSourceId?id:null)
       return uuid(page)?[{name:config.routes[i].name,url:'https://www.notion.so/'+page.replaceAll('-','')}]:[]
     })
   }
@@ -205,10 +217,11 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
       }else delete r.categoryPages
     }
     if(closed) throw new Invalid('服务正在关闭')
-    const updated={token:body.token||config.token,timeZone:body.timeZone,routes}
+    const rules=config.inbound?.rules.filter(rule=>routes.some(r=>r.dataSourceId===rule.source && r.kind===rule.kind && r.dateMode==='range'))
+    const updated={...(rules?.length?{inbound:{...config.inbound,rules}}:{}),token:body.token||config.token,timeZone:body.timeZone,routes}
     const tmp=path+'.'+randomUUID()
     // A newly saved mapping never starts exporting until explicitly enabled.
-    const fresh=routes.map(r=>notionSync(db,{...r,token,timeZone:body.timeZone},read,transaction,{auto:false,http:request,spacing:0}))
+    const fresh=routes.map(r=>worker(r,token,body.timeZone))
     try{
       writeFileSync(tmp,JSON.stringify(updated),{mode:0o600,flag:'wx'})
       transaction(()=>{for(const w of fresh) w.pause()})
@@ -237,6 +250,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
           renameSync(tmp,path)
         }else unlinkSync(path)
         for(const w of workers) w.close()
+        inbound?.close();inbound=null
         workers=[]
         config={routes:[]}
         return status()
@@ -244,13 +258,20 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
       if(['discover','schema','relation','save','saveKey'].includes(action)) return await configure(body)
       if(!workers.length) throw new Invalid('请先设置 Notion 数据源')
       if(action==='enable' && !status().verified) throw new Invalid('请先检查连接与字段')
+      if(action==='pull' && inbound){
+        await inbound.run()
+        return status()
+      }
       for(const w of workers) await w.control(body)
+      if(action==='enable'||action==='disable') inbound?.schedule()
       return status()
     }catch(e){throw e instanceof Invalid?e:new Invalid(e.safe??'请求失败，请检查 Notion 连接及服务器配置')}
     finally{changing=false;wake()}
   }
   initialize()
   wake()
-  return {control,status,links,run,wake,capture(patch){for(const w of workers) w.capture(patch)},
-    close(){closed=true;clearTimeout(timer);for(const w of workers) w.close()}}
+  return {control,status,links,run,wake,
+    bind(patch,origin){if(!origin.statusOnly) inbound.bind((patch.todos??patch.entries)[0],origin.source)},
+    capture(patch){for(const w of workers) w.capture(patch)},
+    close(){closed=true;inbound?.close();clearTimeout(timer);for(const w of workers) w.close()}}
 }

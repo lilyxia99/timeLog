@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync,statSync} from 'node:fs'
+import {writeFileSync,mkdtempSync,rmSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {destination} from './notion.mjs'
@@ -323,4 +323,76 @@ test('plan rules partition scheduled tasks only and actuals use related pages wi
     assert.equal(Date.parse(row.时间.date.start),i?2000:1000)
     assert.equal(Date.parse(row.时间.date.end),i?3000:2000)
   }
+})
+
+test('Notion imports use local dates, survive restart, sync status without echoes and never overwrite overlaps',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-pull-'))
+  const settingsPath=join(dir,'private.json'),path=join(dir,'store')
+  const sid=randomUUID(),id=randomUUID(),second=randomUUID(),third=randomUUID()
+  const date=new Date(Date.now()-60000).toISOString()
+  const make=(id,start,end)=>({id,parent:{data_source_id:sid},created_time:date,properties:{
+    ID:{rich_text:[]},标题:{title:[{plain_text:'计划'}]},时间:{date:{start,end}},状态:{status:{name:'完成'}},完成:{checkbox:true}
+  }})
+  const task=make(id,'2026-12-22',null)
+  const plan=make(second,'2026-12-22T11:00:00-05:00','2026-12-22T11:30:00-05:00')
+  const overlap={...plan,id:third}
+  const writes=[]
+  const http=async(url,{method,body})=>{
+    if(url.endsWith('/query')){
+      assert.ok(JSON.parse(body).filter.and)
+      return Response.json({results:[task,plan,overlap,{...task,id:randomUUID(),created_time:'2020-01-01'}]})
+    }
+    if(url.endsWith('/pages/'+id)){
+      if(method==='PATCH'){
+        writes.push(JSON.parse(body).properties)
+        Object.assign(task.properties,writes.at(-1))
+      }
+      return Response.json(task)
+    }
+    return Response.json({properties:{...properties,状态:{type:'status',status:{options:[{name:'完成'},{name:'待办'}]}}}})
+  }
+  let db=openStore(path)
+  const fallback=db.read().snapshot.categories[0].id
+  db.close()
+  const fields={title:'标题',start:'时间',id:'ID'}
+  const rule={source:sid,kind:'plans',fallback,labels:{},status:'状态',done:'完成',complete:'完成',reopen:'待办'}
+  const cfg={token:config.token,timeZone:'America/New_York',routes:[{kind:'plans',dateMode:'range',dataSourceId:sid,fields,categories:null}],
+    inbound:{since:Date.now()-1000000,rules:[rule]}}
+  writeFileSync(settingsPath,JSON.stringify(cfg))
+  const options={settingsPath,http,auto:false,spacing:0}
+  db=openStore(path,null,options)
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  const act=action=>db.notion.control({action})
+  await act('check')
+  await act('enable')
+  const versions=[]
+  db.subscribe(v=>versions.push(v))
+  const result=await act('pull')
+  assert.equal(result.inbound.error,null)
+  assert.equal(result.inbound.count,2)
+  assert.equal(result.inbound.skipped,1)
+  assert.equal(result.pending,0)
+  assert.deepEqual(versions,[1,2])
+  assert.equal(db.read().snapshot.todos[0].date,Date.parse('2026-12-22T05:00:00Z'))
+  assert.ok(db.read().snapshot.todos.every(r=>r.done))
+  assert.equal(db.notion.links(id).length,1)
+  db.close()
+  db=openStore(path,null,options)
+  await act('pull')
+  assert.equal(db.version,2)
+  writer(db)({type:'check',id,done:false})
+  await act('pull')
+  assert.equal(db.version,3)
+  await db.notion.run()
+  assert.deepEqual(writes[0],{状态:{status:{name:'待办'}},完成:{checkbox:false}})
+  writer(db)({type:'check',id,done:true})
+  await db.notion.run()
+  assert.deepEqual(writes[1],{状态:{status:{name:'完成'}},完成:{checkbox:true}})
+  task.properties.状态.status.name='放弃'
+  await act('pull')
+  assert.equal(db.read().snapshot.todos.find(t=>t.id===id).done,false)
+  assert.equal(db.notion.status().pending,0)
+  writer(db)({type:'delete',id})
+  await act('pull')
+  assert.ok(!db.read().snapshot.todos.some(t=>t.id===id))
 })
