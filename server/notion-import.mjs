@@ -27,12 +27,12 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
   function bind(row,source){
     remember.run(scope,row.id,randomUUID(),JSON.stringify({source,original:row}))
   }
-  let timer,busy=false,closed=false,lastCheck,error,skipped=0
+  let future,timer,busy=false,closed=false,lastCheck,error,skipped=0
   const cursor=new Map()
   const active=()=>!closed && !!getConfig().inbound && enabled()
   function status(){
     if(!getConfig().inbound) return
-    return {since:getConfig().inbound.since,lastCheck,error,busy,skipped,count:count.get(scope).n}
+    return {future,since:getConfig().inbound.since,lastCheck,error,busy,skipped,count:count.get(scope).n}
   }
   function ingest(page,r,rule,zone){
     const id=page.id,f=r.fields,p=page.properties
@@ -76,7 +76,7 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
       const day=dates.start.includes('T')?new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(startTs):dates.start
       Object.assign(fields,{type:'todo',date:midnight(day,zone)})
     }else return 'skip'
-    try{write(fields,{source:r.dataSourceId,done})}
+    try{write(fields,{source:r.dataSourceId,done});return prior?'known':'added'}
     catch(e){if(e instanceof Invalid) return 'skip';throw e}
   }
   // Manual requests join the active poll rather than racing the same cursor.
@@ -85,6 +85,39 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
     if(!active()) return
     if(!busy) flight=poll()
     return flight
+  }
+  // Explicit deadline scan is independent of the incremental edit cursor.
+  async function futureTasks(){
+    if(busy) await flight
+    if(!active()) throw new Invalid('请先开启 Notion 同步')
+    const config=getConfig()
+    const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:config.timeZone})
+    const day=fmt.format(Date.now())
+    const result={day,added:0,known:0,skipped:0}
+    const seen=new Set()
+    for(const rule of config.inbound.rules.filter(r=>r.kind==='plans')){
+      const route=config.routes.find(r=>r.dataSourceId===rule.source && r.kind==='plans')
+      if(route?.dateMode!=='range') throw new Invalid('请检查计划的日期映射')
+      const property=route.fields.start
+      let next
+      do{
+        const batch=await client()('data_sources/'+rule.source+'/query',{
+          filter:{property,date:{on_or_after:day}},page_size:100,start_cursor:next})
+        if(!active() || config!==getConfig()) throw new Invalid('同步设置已更改')
+        for(const page of batch.results){
+          const start=page.properties?.[property]?.date?.start
+          if(!start || seen.has(page.id) || page.archived || page.in_trash)continue
+          if((start.includes('T')?fmt.format(Date.parse(start)):start)<day)continue
+          seen.add(page.id)
+          const status=ingest(page,route,rule,config.timeZone)
+          if(status==='skip')result.skipped++
+          else if(status==='added')result.added++
+          else result.known++
+        }
+        next=batch.next_cursor
+      }while(next)
+    }
+    future=result
   }
   async function poll(){
     busy=true
@@ -105,12 +138,13 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
           if(!valid()) return
           const before=read().version
           const result=await client()('data_sources/'+rule.source+'/query',{
-            filter:{and:[timestamp('created_time',inbound.since),timestamp('last_edited_time',since)]},
+            filter:{and:[...(route.kind==='plans'?[]:[timestamp('created_time',inbound.since)]),timestamp('last_edited_time',since)]},
             page_size:100,start_cursor:next})
           if(!valid()) return
           if(before!==read().version){retry=true;break}
           for(const page of result.results){
-            if(!(Date.parse(page.created_time)>=inbound.since)) continue
+            // Older tasks are eligible for status updates only once explicitly imported.
+            if(!(Date.parse(page.created_time)>=inbound.since) && !(route.kind==='plans' && find(page.id))) continue
             if(ingest(page,route,rule,config.timeZone)==='skip'){
               skipped++
               if(route.kind==='entries' && Date.parse(page.properties[route.fields.start]?.date?.end)>now) retry=true
@@ -130,5 +164,5 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding){
     clearTimeout(timer)
     if(auto && active()) timer=setTimeout(run,delay).unref()
   }
-  return {find,bind,status,run,schedule,close(){closed=true;clearTimeout(timer)}}
+  return {find,bind,status,run,futureTasks,schedule,close(){closed=true;clearTimeout(timer)}}
 }

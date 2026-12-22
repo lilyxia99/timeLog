@@ -1,3 +1,4 @@
+import {wall,instant,localLabel} from './calendar.mjs'
 import {dayStart, shiftDay, slices} from './model.mjs'
 
 export const pad=n=>String(n).padStart(2,'0')
@@ -7,10 +8,10 @@ export function duration(ms) {
   return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(pad).join(':')
 }
 export function stamp(ms,withDate=false) {
-  const d=new Date(ms)
-  const day=[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
-  const clock=pad(d.getHours())+':'+pad(d.getMinutes())
-  return withDate ? day+'T'+clock+':'+pad(d.getSeconds()) : clock
+  const d=wall(ms)
+  const day=[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-')
+  const clock=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())
+  return withDate ? day+'T'+clock+':'+pad(d.getUTCSeconds()) : clock
 }
 export function ink(hex) {
   const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
@@ -23,7 +24,7 @@ export function colors(c) {
 let firstWeekday=1
 export function setWeekStart(value){ firstWeekday=Number(value)===0?0:1 }
 export function weekDays(day) {
-  const monday=shiftDay(day,-((new Date(day).getDay()+7-firstWeekday)%7))
+  const monday=shiftDay(day,-((wall(day).getUTCDay()+7-firstWeekday)%7))
   return Array.from({length:7},(_,i)=>shiftDay(monday,i))
 }
 export const sum=rows=>rows.reduce((s,r)=>s+r.to-r.from,0)
@@ -34,9 +35,9 @@ export function hourSlots(day) {
   const end=shiftDay(day,1)
   const slots=[]
   for(let start=day; start<end;){
-    const d=new Date(start)
-    const h=d.getHours(), offset=d.getMinutes()/60
-    const next=Math.min(end,start+(60-d.getMinutes())*60000)
+    const d=wall(start)
+    const h=d.getUTCHours(), offset=d.getUTCMinutes()/60
+    const next=Math.min(end,start+(60-d.getUTCMinutes())*60000)
     const key=slots.some(s=>s.key===h)?h+0.5:h
     slots.push({start,end:next,key,offset})
     start=next
@@ -51,7 +52,7 @@ export function fragments(row,slots) {
   }))
 }
 const hourName=key=>pad(Math.floor(key))+(Number.isInteger(key)?'':'⁺')
-const dayName=day=>new Date(day).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})
+const dayName=day=>localLabel(day,{month:'long',day:'numeric'})
 function header(days,selected,now,todos) {
   return days.map(({date,rows},i)=>{
     const here=dayStart(now)===date
@@ -60,7 +61,7 @@ function header(days,selected,now,todos) {
     const value=tasks?tasks.filter(t=>t.done).length+'/'+tasks.length:recorded?duration(recorded).slice(0,5):'—'
     return `<button data-pick="${date}" aria-label="${dayName(date)}，${tasks?'待办完成 '+value:'已记录 '+duration(recorded)}"
       ${date===selected?'aria-pressed="true"':''} ${here?'aria-current="date"':''}>
-      <span>周${'日一二三四五六'[new Date(date).getDay()]}</span><b>${new Date(date).getDate()}</b>
+      <span>周${'日一二三四五六'[wall(date).getUTCDay()]}</span><b>${wall(date).getUTCDate()}</b>
       <small>${value}</small></button>`
   }).join('')
 }
@@ -205,23 +206,24 @@ export function repeatRanges(start,end,frequency,count,direction){
   if(![1,-1].includes(direction)) throw Error('请选择重复方向')
   if(!Number.isInteger(count) || count<2 || count>90) throw Error('请填写 2 至 90 次，含本次')
   const ranges=[[start,end]]
-  const origin=new Date(start)
+  const origin=wall(start)
   let offset=0
   for(let i=1;i<count;i++){
     if(frequency==='monthly'){
-      const d=new Date(start)
-      d.setMonth(origin.getMonth()+direction*i+1,0)
-      d.setDate(Math.min(origin.getDate(),d.getDate()))
-      offset=Math.round((dayStart(d)-dayStart(start))/86400000)
+      const d=wall(start)
+      d.setUTCMonth(origin.getUTCMonth()+direction*i+1,0)
+      d.setUTCDate(Math.min(origin.getUTCDate(),d.getUTCDate()))
+      offset=Math.round((d-origin)/86400000)
     }else{
       do { offset+=direction*(frequency==='weekly'?7:1) }
-      while(frequency==='weekday' && [0,6].includes(new Date(shiftDay(start,offset)).getDay()))
+      while(frequency==='weekday' && [0,6].includes(wall(shiftDay(start,offset)).getUTCDay()))
     }
     const pair=[start,end].map(ts=>{
-      const d=new Date(ts)
-      d.setDate(d.getDate()+offset)
-      if(!Number.isFinite(d.getTime()) || d.getHours()!==new Date(ts).getHours()) throw Error('重复时段遇到不存在的本地时间，请调整')
-      return d.getTime()
+      const d=wall(ts)
+      d.setUTCDate(d.getUTCDate()+offset)
+      const value=instant(d)
+      if(!Number.isFinite(value) || +wall(value)!==+d) throw Error('重复时段遇到不存在的本地时间，请调整')
+      return value
     })
     ranges.push(pair)
   }

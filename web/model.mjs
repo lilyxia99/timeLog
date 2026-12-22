@@ -1,3 +1,4 @@
+import {dayStart,shiftDay} from './calendar.mjs'
 // Pure transitions shared by the offline client and the authoritative server.
 // Times are UTC epoch milliseconds. Calendar boundaries belong to the viewer.
 export class Invalid extends Error {}
@@ -28,6 +29,11 @@ export function changes(state, op) {
   const {entries, categories, todos, goals=[], allocations=[], summaries=[]} = state
   const current = entries.find(e => e.endTs === null)
   const target = entries.find(e => e.id === op.id)
+  function completion(previous){
+    if(op.done===undefined)return previous?.done??false
+    requireValue(typeof op.done==='boolean')
+    return op.done
+  }
   function taskNotes(previous){
     const notes=text(op.notes??previous?.notes??'')
     return notes?{notes}:{}
@@ -153,7 +159,7 @@ export function changes(state, op) {
         requireValue(time(startTs)>=last && time(endTs)>startTs,'重复时段之间不能重叠，结束时间必须晚于开始时间')
         last=endTs
         const row={...template,id,startTs,endTs}
-        if(plan) Object.assign(row,{date:startTs,text:title,done:id===op.id && !!source?.done})
+        if(plan) Object.assign(row,{date:startTs,text:title,done:id===op.id && completion(source)})
         const hits=[...records.values()].filter(r=>r.startTs && r.startTs<endTs && (r.endTs??Infinity)>startTs)
         requireValue(!hits.length || op.overwrite===true,'目标时段已有记录，请确认是否覆盖')
         const patch=replaceRange(plan,row,null,hits,splitId)
@@ -218,7 +224,7 @@ export function changes(state, op) {
         '与已有计划重叠，请调整时间')
       const title = text(op.text,300).trim()
       requireValue(title, '请填写计划名称')
-      return {todos:[{id:op.id,date:startTs,startTs,endTs,category:category(),text:title,...taskNotes(previous),done:previous?.done ?? false}]}
+      return {todos:[{id:op.id,date:startTs,startTs,endTs,category:category(),text:title,...taskNotes(previous),done:completion(previous)}]}
     }
     case 'summary': {
       const {date,kind}=op
@@ -256,7 +262,7 @@ export function changes(state, op) {
       const previous=todos.find(t=>t.id===op.id)
       if(op.type==='todo') fresh()
       else requireValue(previous,'找不到原待办')
-      return {todos:[{id:op.id, date:time(op.date), text:title, ...taskNotes(previous), done:previous?.done??false,
+      return {todos:[{id:op.id, date:time(op.date), text:title, ...taskNotes(previous), done:completion(previous),
         ...(op.category?{category:category()}:{})}]}
     }
     case 'check': {
@@ -282,16 +288,7 @@ export function apply(state, patch) {
   }
   return result
 }
-export function dayStart(date) {
-  const d = new Date(date)
-  d.setHours(0,0,0,0)
-  return d.getTime()
-}
-export function shiftDay(date,n) {
-  const d = new Date(dayStart(date))
-  d.setDate(d.getDate()+n)
-  return d.getTime()
-}
+export {dayStart,shiftDay}
 export function slices(entries, day, now) {
   const from = dayStart(day), to = shiftDay(from,1)
   return entries.filter(e => e.startTs < to && (e.endTs ?? now) >= from)

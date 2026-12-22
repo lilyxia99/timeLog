@@ -1,3 +1,4 @@
+import {localTime} from './calendar.mjs'
 import {request} from './sync.mjs'
 import {esc,colors} from './timeline.mjs'
 import {uuid} from './model.mjs'
@@ -26,6 +27,12 @@ export function notionSettings(categories){
   function display(data){
     status=data
     $('#notionPull').hidden=!data.inbound || !data.enabled
+    $('#futureTasks').hidden=!data.enabled || !data.inbound || !data.routes?.some(r=>r.kind==='plans')
+    $('#futureTasks').disabled=pending
+    if(data.inbound?.future){
+      const f=data.inbound.future
+      $('#futureResult').textContent=f.day+' 起 · 新增 '+f.added+' 条，已关联 '+f.known+' 条，冲突或缺少字段 '+f.skipped+' 条'
+    }
     $('#notionImport').hidden=!data.inbound
     if(data.inbound){
       const s=data.inbound
@@ -41,7 +48,7 @@ export function notionSettings(categories){
       $('#notionInfo').textContent='选择已有数据库和对应字段后即可开启。当前不会上传任何记录。'
       return
     }
-    const last=data.lastSuccess?' · 上次成功 '+new Date(data.lastSuccess).toLocaleString('zh-CN'):''
+    const last=data.lastSuccess?' · 上次成功 '+localTime(data.lastSuccess):''
     $('#notionState').textContent=(data.enabled?'已开启':'已关闭')+' · 待同步 '+data.pending+' · 已同步 '+data.done+' · 失败 '+data.failed+last
     if(data.enabled && data.daily){
       const {done,pending,failed}=data.daily
@@ -62,6 +69,7 @@ export function notionSettings(categories){
   async function update(action){
     if(pending){if(action) queuedAction=action;return}
     pending=true
+    $('#futureTasks').disabled=true
     clearTimeout(timer)
     $('#notionError').textContent=''
     if(action) $('#notionActions').inert=true
@@ -89,6 +97,7 @@ export function notionSettings(categories){
       $('#notionError').textContent=e.message
     }finally{
       pending=false
+      $('#futureTasks').disabled=false
       $('#notionRefresh').textContent='刷新状态'
       $('#notionActions').inert=false
       if(queuedAction){
@@ -355,13 +364,13 @@ function routeEditor($,categories,status,display){
   }
   $('#saveKey').onclick=()=>work(async()=>{
     if(!key.value.trim()) throw Error('请输入新密钥')
-    const data=await call('saveKey',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone})
+    const data=await call('saveKey',{timeZone:status()?.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone})
     key.value=''
     display(data)
     return '密钥已验证并保存到服务器。数据库和字段修改请另点「保存并验证」。'
   })
   $('#saveSources').onclick=()=>work(async()=>{
-    const data=await call('save',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+    const data=await call('save',{timeZone:status()?.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
       routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages}))})
     display(data)
     reset()

@@ -1,3 +1,4 @@
+import {setZone,wall,instant,parseClock,localLabel,localTime} from './calendar.mjs'
 import {dayStart, shiftDay, slices, neighbors} from './model.mjs'
 import {flowNotes,tools,repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
 import {scopes,switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
@@ -39,6 +40,32 @@ appearance.value=localStorage.getItem('timelog.theme')??'auto'
 appearance.onchange=()=>{localStorage.setItem('timelog.theme',appearance.value);setTheme()}
 systemDark.onchange=setTheme
 setTheme()
+const zonePicker=$('#zone')
+const zoneKey='timelog.zone:'+location.pathname
+const systemZone=Intl.DateTimeFormat().resolvedOptions().timeZone
+zonePicker.add(new Option('跟随系统 · '+systemZone,''))
+const popular={'America/New_York':'纽约','Asia/Shanghai':'北京 / 上海','America/Los_Angeles':'洛杉矶','Europe/London':'伦敦','Asia/Tokyo':'东京','Asia/Hong_Kong':'香港','UTC':'协调世界时'}
+for(const id of new Set([...Object.keys(popular),...(Intl.supportedValuesOf?.('timeZone')??[])])){
+  zonePicker.add(new Option(popular[id]?popular[id]+' · '+id:id,id))
+}
+zonePicker.value=localStorage.getItem(zoneKey)??''
+if(zonePicker.selectedIndex<0)zonePicker.value=''
+setZone(zonePicker.value)
+let sourceZone,rawState
+function viewData(data){
+  return {...data,todos:data.todos.map(t=>t.startTs?t:{...t,date:dayStart(instant(wall(t.date,sourceZone)))})}
+}
+zonePicker.onchange=()=>{
+  const today=day===latestDay,previous=wall(day)
+  localStorage.setItem(zoneKey,zonePicker.value)
+  setZone(zonePicker.value)
+  latestDay=dayStart(Date.now())
+  day=today?latestDay:dayStart(instant(previous))
+  controls.cancel()
+  state=viewData(rawState)
+  if(running) $('#started').textContent=stamp(running.startTs)+' 开始'
+  draw()
+}
 let state, running, client, tab=mini?'day':'home', day=dayStart(Date.now()), latestDay=day, timeout
 const preference='timelog.mode:'+new URL('./',location.href).pathname
 const prefKey=key=>preference+':'+state.store+':'+key
@@ -234,7 +261,7 @@ let shellStatus='正在准备离线页面…',lastSync
 function offlineStatus(){
   const box=$('#offlineAccess')
   const status=box.disabled?'正在保存…':!box.checked?'离线访问已关闭':shellStatus
-  $('#offlineState').textContent=status+(lastSync?' · 上次同步 '+new Date(lastSync).toLocaleString('zh-CN'):'')
+  $('#offlineState').textContent=status+(lastSync?' · 上次同步 '+localTime(lastSync):'')
 }
 $('#offlineAccess').onchange=async e=>{
   const box=e.target
@@ -245,10 +272,12 @@ $('#offlineAccess').onchange=async e=>{
   finally {box.disabled=false;offlineStatus()}
 }
 function render(data,status) {
-  const unchanged=state?.store===data.store && state?.version===data.version &&
+  const unchanged=sourceZone===(status.calendarZone||systemZone) && state?.store===data.store && state?.version===data.version &&
     state?.undo?.operationId===data.undo?.operationId && !status.conflict && $('#conflict').hidden
   const storeChanged=data.store!==state?.store
-  state=data
+  rawState=data
+  sourceZone=status.calendarZone||systemZone
+  state=viewData(data)
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
     tabDefaults()
@@ -340,12 +369,12 @@ function draw() {
   const fit=blocks && (compact.matches || document.body.classList.contains('focus-grid'))
   document.body.classList.toggle('block-view',blocks)
   document.body.classList.toggle('fit',fit)
-  const dateLabel=d=>new Date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric'})
+  const dateLabel=d=>localLabel(d,{month:'long',day:'numeric'})
   const dates=weekDays(day)
   const shortDate=d=>stamp(d,true).slice(5,10).replace('-','/')
   $('#dateTitle').innerHTML=weekly?
     `<span class="long-range">${dateLabel(dates[0])} – ${dateLabel(dates[6])}</span><span class="short-range">${shortDate(dates[0])} – ${shortDate(dates[6])}</span>`:
-    dateLabel(day)+' <small>'+new Date(day).toLocaleDateString('zh-CN',{weekday:'long'})+'</small>'
+    dateLabel(day)+' <small>'+localLabel(day,{weekday:'long'})+'</small>'
   $('#modes').hidden=!timeline
   const settings=tab==='settings'
   $('#views').hidden=mini || timeline || settings || isHome
@@ -506,7 +535,7 @@ function taskList(now) {
   const agenda=count>1?Array.from({length:Math.min(count,visibleDays)},(_,i)=>{
     const date=shiftDay(day,i)
     const rows=todos.filter(t=>dayStart(Math.max(day,t.date))===date)
-    const title=new Date(date).toLocaleDateString('zh-CN',{month:'short',day:'numeric',weekday:'short'})
+    const title=localLabel(date,{month:'short',day:'numeric',weekday:'short'})
     return `<div class="agenda"><div class="heading"><h3>${title} · ${rows.length}</h3>
       <button class="link" data-new-on="${date}" aria-label="${title} 添加待办">${icon('plus')}</button></div>
       ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
@@ -538,11 +567,14 @@ function notionPages(row){
     }
   }).catch(()=>{}) // Keep local editing available offline.
 }
+function completionField(row){
+  return `<label class="finish-timer"><input type="checkbox" name="done" ${row?.done?'checked':''}>已完成</label>`
+}
 function editTask(row,date=day) {
   edit(row?'编辑待办':'添加待办',`<label>内容<input required name="text" maxlength="300" value="${esc(row?.text??'')}"></label>
     <label>日期<input type="date" name="date" required value="${ymd(row?.date??date)}"></label>
-    ${categorySelect(state.categories,row?.category,true)}${noteField(row)}`,
-    f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,date:new Date(f.date+'T00:00').getTime()}),row?.id)
+    ${categorySelect(state.categories,row?.category,true)}${completionField(row)}${noteField(row)}`,
+    f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,done:!!f.done,date:instant(Date.parse(f.date+'T00:00Z'),sourceZone)}),row?.id)
   if(row) notionPages(row)
 }
 
@@ -716,14 +748,14 @@ function prepareBlocks({ranges,...command},commit){
 }
 function editEntry(row,slot,planned=false) {
   const now=Date.now()
-  const end=slot?.end ?? row?.endTs ?? (planned?dayStart(row?.date??day)+36000000:day===dayStart(now)?(running?.startTs??now):day+36000000)
+  const end=slot?.end ?? row?.endTs ?? (planned?parseClock(ymd(row?.date??day)+'T10:00'):day===dayStart(now)?(running?.startTs??now):parseClock(ymd(day)+'T10:00'))
   const start=slot?.start??row?.startTs??end-1800000
   function endpoint(key,label,value){
     const [date,time]=stamp(value,true).split('T')
     return `<div><label>${label}<input required type="date" name="${key}Date" value="${date}"></label>
       <input required aria-label="${label}时间" type="time" name="${key}" step="1" value="${time}"></div>`
   }
-  const parse=(v,original)=>original && new Date(stamp(original,true)).getTime()===new Date(v).getTime()?original:new Date(v).getTime()
+  const parse=(v,original)=>original && Date.parse(stamp(original,true)+'Z')===Date.parse(v+'Z')?original:parseClock(v)
   if(!planned && row && !row.endTs){
     edit('编辑计时中的时间块',`${categorySelect(state.categories,row.category)}
       <div class="time-pair">${endpoint('start','开始',row.startTs)}${endpoint('end','结束',now)}</div>
@@ -753,7 +785,7 @@ function editEntry(row,slot,planned=false) {
   }
   const fields=`${categorySelect(state.categories,row?.category)}
     <div class="time-pair">${endpoint('start','开始',start)}${endpoint('end','结束',end)}</div>
-    ${planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>`:''}
+    ${planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>${completionField(row)}`:''}
     <div class="repeat-row"><label>重复<select name="repeat">
       <option value="">不重复</option><option value="daily">每天</option><option value="weekday">工作日（周一至五）</option>
       <option value="weekly">每周</option><option value="monthly">每月</option>
@@ -771,7 +803,7 @@ function editEntry(row,slot,planned=false) {
     const dates=ranges(f)
     const [startTs,endTs]=Number(f.direction)<0?dates.at(-1):dates[0]
     return {type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
-      startTs,endTs,category:f.category,notes:f.notes,ranges:dates,...(planned?{text:f.text}:{})}
+      startTs,endTs,category:f.category,notes:f.notes,ranges:dates,...(planned?{text:f.text,done:!!f.done}:{})}
   },row?.startTs?row.id:null)
   const form=$('#form'),preview=$('#repeatPreview')
   function previewDates(){
@@ -948,10 +980,10 @@ $('#panel').onclick=e=>{
   if(b.dataset.date) { day=Number(b.dataset.date);draw() }
 }
 function editSummary(kind,row) {
-  const date=new Date(day)
-  date.setHours(kind==='morning'?8:22)
+  const date=wall(day)
+  date.setUTCHours(kind==='morning'?8:22)
   edit(summaryNames[kind],`<label>${ymd(row?.date??day)}<textarea required name="notes" maxlength="10000" rows="6">${esc(row?.notes??'')}</textarea></label>`,
-    f=>({type:'summary',id:row?.id??crypto.randomUUID(),kind,date:row?.date??date.getTime(),notes:f.notes}),row?.id)
+    f=>({type:'summary',id:row?.id??crypto.randomUUID(),kind,date:row?.date??instant(date),notes:f.notes}),row?.id)
 }
 let inlineNote
 let noteWrites=Promise.resolve()
@@ -1113,7 +1145,7 @@ function jumpWeek(delta){
 $('#today').onclick=()=>{day=dayStart(Date.now());draw()}
 $('#prev').onclick=()=>{day=weekMode()?jumpWeek(-7):shiftDay(day,-1);draw()}
 $('#next').onclick=()=>{day=weekMode()?jumpWeek(7):shiftDay(day,1);draw()}
-$('#day').onchange=e=>{if(e.target.value){day=new Date(e.target.value+'T00:00').getTime();draw()}}
+$('#day').onchange=e=>{if(e.target.value){day=parseClock(e.target.value+'T00:00');draw()}}
 for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   if(tab===b.dataset.tab){
     const selector={day:'#modes [data-mode]',home:'.homeCalendar [data-calendar]',tasks:'#views [data-view]',stats:'#views [data-view]'}[tab]

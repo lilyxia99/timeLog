@@ -162,7 +162,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     try{await pick()?.worker.run(...bounds())}finally{working=false;wake()}
   }
   function status(){
-    const base={editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
+    const base={timeZone:config.timeZone,editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
     if(!workers.length) return base
     const all=workers.map(w=>w.status(...bounds()))
     const totals={daily:{},fields:[...new Set(all.flatMap(s=>s.fields))]}
@@ -284,6 +284,11 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
       if(['discover','schema','relation','save','saveKey'].includes(action)) return await configure(body)
       if(!workers.length) throw new Invalid('请先设置 Notion 数据源')
       if(action==='enable' && !status().verified) throw new Invalid('请先检查连接与字段')
+      if(action==='futureTasks'){
+        if(!inbound) throw new Invalid('请先设置任务导入规则')
+        await inbound.futureTasks()
+        return status()
+      }
       if(action==='pull' && inbound){
         await inbound.run()
         return status()
@@ -296,7 +301,7 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   }
   initialize()
   wake()
-  return {control,status,links,run,wake,
+  return {control,status,links,run,wake,calendarZone:()=>config.timeZone,
     bind(patch,origin){if(!origin.statusOnly) inbound.bind((patch.todos??patch.entries)[0],origin.source)},
     capture(patch){
       for(const row of patch.todos??[]) routePlan(row)

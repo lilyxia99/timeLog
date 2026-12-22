@@ -336,11 +336,20 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   const task=make(id,'2026-12-22',null)
   const plan=make(second,'2026-12-22T11:00:00-05:00','2026-12-22T11:30:00-05:00')
   const overlap={...plan,id:third}
+  const old=make(randomUUID(),'2099-12-24',null)
+  old.created_time='2020-01-01'
+  const other=make(randomUUID(),'2099-12-25',null)
+  other.created_time=old.created_time
   const writes=[]
   const http=async(url,{method,body})=>{
     if(url.endsWith('/query')){
-      assert.ok(JSON.parse(body).filter.and)
-      return Response.json({results:[task,plan,overlap,{...task,id:randomUUID(),created_time:'2020-01-01'}]})
+      const query=JSON.parse(body)
+      if(query.filter.property==='时间'){
+        assert.ok(query.filter.date.on_or_after)
+        return Response.json(query.start_cursor?{results:[other,old]}:{results:[old],next_cursor:'again'})
+      }
+      assert.ok(query.filter.and)
+      return Response.json({results:[task,plan,overlap,old]})
     }
     if(url.endsWith('/pages/'+id)){
       if(method==='PATCH'){
@@ -395,6 +404,14 @@ test('Notion imports use local dates, survive restart, sync status without echoe
   writer(db)({type:'delete',id})
   await act('pull')
   assert.ok(!db.read().snapshot.todos.some(t=>t.id===id))
+  const imported=await act('futureTasks')
+  assert.equal(imported.inbound.future.added,2)
+  assert.equal(imported.pending,0)
+  assert.equal((await act('futureTasks')).inbound.future.known,2)
+  assert.equal(db.read().snapshot.todos.find(t=>t.id===old.id).done,true)
+  old.properties.状态.status.name='待办'
+  await act('pull')
+  assert.equal(db.read().snapshot.todos.find(t=>t.id===old.id).done,false)
 })
 
 test('plan category changes move the same page across filters, retain properties and reuse aliases',async t=>{

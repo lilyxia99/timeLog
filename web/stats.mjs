@@ -1,3 +1,4 @@
+import {wall,instant,localLabel} from './calendar.mjs'
 import {dayStart,shiftDay,slices,goalKinds} from './model.mjs'
 import {colors,duration,esc,pad,stamp,weekDays} from './timeline.mjs'
 
@@ -9,10 +10,10 @@ export const switches=(key,names,selected)=>Object.entries(names).map(([id,label
   `<button data-${key}="${id}" aria-pressed="${selected===id}">${label}</button>`).join('')
 const dayMs=86400000
 const percent=n=>Math.round(n*1000)/10+'%'
-const short=day=>new Date(day).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})
+const short=day=>localLabel(day,{month:'numeric',day:'numeric'})
 function monthBounds(day) {
-  const d=new Date(day), year=d.getFullYear(), month=d.getMonth()
-  return [new Date(year,month,1).getTime(),new Date(year,month+1,1).getTime()]
+  const d=wall(day), year=d.getUTCFullYear(), month=d.getUTCMonth()
+  return [instant(Date.UTC(year,month,1)),instant(Date.UTC(year,month+1,1))]
 }
 
 // Split only entries intersecting the requested window, in local calendar time.
@@ -37,7 +38,7 @@ export function distribution(state,day,now,scope) {
   const totals=new Map()
   if(scope==='month'){
     const [start,end]=monthBounds(day)
-    divisor=new Date(end-1).getDate()
+    divisor=wall(end-1).getUTCDate()
     capacity=(end-start)/divisor
     for(const bucket of dailyTotals(state.entries,start,end,now).values()){
       for(const [id,ms] of bucket) totals.set(id,(totals.get(id)??0)+ms/divisor)
@@ -70,7 +71,7 @@ function recent(state,day,now){
       return ms?`<span style="background:${c.colorHex};height:${ms/high*100}%" title="${esc(c.name)} · ${duration(ms)}"></span>`:''
     }).join('')
     return `<button data-date="${d}" aria-pressed="${d===day}" title="${duration(totals[i])}"><small>${duration(totals[i]).slice(0,5)}</small>
-      <i>${bars}</i>${new Date(d).getDate()}日</button>`
+      <i>${bars}</i>${wall(d).getUTCDate()}日</button>`
   }).join('')}</div></section>`
 }
 // Lay out the two sides independently and keep leader lines in angular order.
@@ -184,11 +185,11 @@ export function goalSeries(state,day,now,metric='heatmap') {
   const trend=metric==='trend'
   const length=trend?14:metric==='progress'?1:35
   const timeline={day:Array.from({length},(_,i)=>shiftDay(day,i-length+1))}
-  const anchor=new Date(day)
+  const anchor=wall(day)
   // Sample completed weeks/months at their end and the selected period through the selected day.
   if(trend){
     timeline.week=timeline.day.map((_,i)=>i===13?day:shiftDay(weekDays(day)[0],(i-12)*7-1))
-    timeline.month=timeline.day.map((_,i)=>i===13?day:new Date(anchor.getFullYear(),anchor.getMonth()+i-12,0).getTime())
+    timeline.month=timeline.day.map((_,i)=>i===13?day:instant(Date.UTC(anchor.getUTCFullYear(),anchor.getUTCMonth()+i-12,0)))
   }
   const firstDay=trend?timeline.month[0]:timeline.day[0]
   const start=Math.min(monthBounds(firstDay)[0],weekDays(firstDay)[0])
@@ -209,7 +210,7 @@ export function goalSeries(state,day,now,metric='heatmap') {
       for(let d=first;d<=date;d=shiftDay(d,1)){
         value+=count?(checks.get(d+'/'+goal.category)??0):(totals.get(d)?.get(goal.category)??0)/60000
       }
-      const enabled=date<=now && !!(goal.mask & (1<<((new Date(date).getDay()+6)%7)))
+      const enabled=date<=now && !!(goal.mask & (1<<((wall(date).getUTCDay()+6)%7)))
       const met=enabled && (maximum?value<=goal.amount && shiftDay(date,1)<=now:value>=goal.amount)
       return {date,value,enabled,met}
     })

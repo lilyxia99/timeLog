@@ -51,7 +51,7 @@ export async function connect(render, login, error) {
     if (!active || (!verified && !offlineAccess(data))) return
     if (data.base) render(preview(data),{
       connected:online && socket?.readyState===1, queued:data.queue.length,
-      conflict:data.conflict, private:data.private,offlineAccess:offlineAccess(data),lastSync:data.lastSync
+      calendarZone:data.calendarZone, conflict:data.conflict, private:data.private,offlineAccess:offlineAccess(data),lastSync:data.lastSync
     })
   }
   const update = () => locked(data => display(data,navigator.onLine)).catch(error)
@@ -61,6 +61,7 @@ export async function connect(render, login, error) {
     const response = await request('state'+query)
     verified=true
     data.private = response.private
+    data.calendarZone=response.calendarZone
     data.base = response.snapshot ?? response.patches.reduce(apply,data.base)
   }
   function schedule() {

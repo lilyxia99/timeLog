@@ -6,7 +6,7 @@ import { Invalid, Conflict } from '../web/model.mjs'
 
 const assets = new Map(Object.entries({
   'index.html':'text/html', 'style.css':'text/css', 'app.mjs':'text/javascript',
-  'timeline.mjs':'text/javascript','gestures.mjs':'text/javascript','stats.mjs':'text/javascript','views.css':'text/css',
+  'calendar.mjs':'text/javascript','timeline.mjs':'text/javascript','gestures.mjs':'text/javascript','stats.mjs':'text/javascript','views.css':'text/css',
   'notion-ui.mjs':'text/javascript', 'sync.mjs':'text/javascript', 'model.mjs':'text/javascript','icon.svg':'image/svg+xml',
   'manifest.webmanifest':'application/manifest+json', 'sw.js':'text/javascript'
 }).map(([file,type]) => ['/'+file,[type,readFileSync(new URL('../web/'+file,import.meta.url))]]))
@@ -129,7 +129,7 @@ export function service(store, {origin,token,basePath='/',access} = {}) {
         if (path === '/api/v1/notion') return send(200,store.notion?.status()??{configured:false})
         if (path === '/api/v1/state') {
           const since = Number(url.searchParams.get('since') ?? -1)
-          return send(200,{...store.read(since,url.searchParams.get('store')),private:!!token})
+          return send(200,{...store.read(since,url.searchParams.get('store')),calendarZone:store.notion?.calendarZone?.(),private:!!token})
         }
       }
       if (req.method !== 'POST') return send(404,{error:'未知路径'})

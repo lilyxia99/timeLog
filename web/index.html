@@ -54,6 +54,8 @@
 <h2>本机偏好</h2>
 <label>每周第一天<select id="firstDay"><option value="1">周一</option><option value="0">周日</option></select></label>
 <label>默认打开<select id="startup"></select></label>
+<label>显示时区<select id="zone" aria-label="显示时区"></select></label>
+<p class="hint">按所选时区显示和编辑时间。全天待办保留原日期，Notion 同步时区保持不变。</p>
 <label>外观模式<select id="theme" aria-label="外观模式"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
 <label>拖选精度<select id="precision"></select></label>
 <p class="hint">启动视图、外观和拖选精度保存在当前浏览器中。</p>
@@ -93,6 +95,8 @@
 <p id="notionInfo" class="hint"></p>
 <p id="notionImport" class="hint" hidden></p>
 <button class="link" id="notionPull" data-notion="pull" hidden>立即读取 Notion</button>
+<button class="link" id="futureTasks" data-notion="futureTasks" hidden>补入今天及以后的任务</button>
+<p id="futureResult" role="status" class="hint"></p>
 <div id="notionConfig" hidden>
 <details id="connectNotion">
 <summary>连接与数据库设置</summary>
