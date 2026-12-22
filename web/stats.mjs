@@ -105,6 +105,10 @@ function pieLabels(parts,total,capacity,rotation){
 
 const periods={all:'全部',day:'当天',week:'当周',month:'当月',year:'当年',custom:'自定义'}
 const dimensions={category:'分类',tags:'标签',routines:'重复任务'}
+function statSelect(key,label,choices,value){
+  return `<select data-stat-filter="${key}" aria-label="${label}">${Object.entries(choices).map(([id,name])=>
+    `<option value="${id}" ${value===id?'selected':''}>${name}</option>`).join('')}</select>`
+}
 function periodBounds(day,range,options){
   if(range==='week'){
     const first=weekDays(day)[0]
@@ -170,8 +174,8 @@ function insight(state,day,now,options,header){
     return `<div class="usage"><div class="heading"><span>${esc(g.name)}</span><small>最常在 ${pad(h)} 时</small></div>
       <div class="hour-density">${g.hours.map((ms,i)=>`<i title="${pad(i)} 点 · 累计 ${duration(ms)}" style="background:${g.color};opacity:${ms?0.25+.75*ms/peak:0}"></i>`).join('')}</div></div>`
   }).join('')
-  const window=history?`<div class="pills periods">${switches('period',periods,period)}</div>${custom?`<div class="custom-dates"><input type="date" aria-label="统计起始" data-bound="from" value="${options.from||ymd(day)}">至<input type="date" aria-label="统计截止" data-bound="to" value="${options.to||ymd(day)}"></div>`:''}`:''
-  return `<section class="distribution">${header}${window}
+  const dates=custom?`<div class="custom-dates"><input type="date" aria-label="统计起始" data-bound="from" value="${options.from||ymd(day)}">至<input type="date" aria-label="统计截止" data-bound="to" value="${options.to||ymd(day)}"></div>`:''
+  return `<section class="distribution">${header}${dates}
     <div class="heading"><h2>${({history:'历史累计',month:'当月日均',planned:'当天计划',target:'目标分配',actual:'当天实际'})[scope]}</h2><button class="link" data-recompute>重新计算</button></div>
     <div class="usage-filter">${filter}</div>
     ${bars||'<p class="hint">当前范围没有可显示的时段。</p>'}
@@ -183,7 +187,11 @@ function insight(state,day,now,options,header){
 
 export function distributionView(state,day,now,options) {
   const {scope,hidden}=options
-  const header=`<div class="pills scopes">${switches('scope',options.scopes??scopes,scope)}</div><div class="pills dimensions">${switches('dimension',dimensions,options.dimension??'category')}</div>`
+  const header=`<div class="pills scopes">${switches('scope',options.scopes??scopes,scope)}</div>
+    <div class="stat-filters">
+      ${statSelect('dimension','统计维度',dimensions,options.dimension??'category')}
+      ${scope==='history'?statSelect('period','时间范围',periods,options.period??'all'):''}
+    </div>`
   if(scope==='history' || (options.dimension && options.dimension!=='category') || (scope==='month' && options.order.month==='clock'))
     return insight(state,day,now,options,header)+(scope==='month' && options.dimension==='category'?'<section><button class="link" data-order="desc">返回平均占比</button></section>':'')
   const order=options.order[scope]??(scope==='target'?'clock':'desc')

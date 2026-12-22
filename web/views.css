@@ -732,7 +732,10 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
 #times button{padding:10px}
 .palette #tagPalette{background:var(--soft);color:var(--brand);border:1px solid var(--line)}
 @media(max-width:370px){body[data-tab=tasks] #views button{font-size:11px;padding:0}#views #rules{flex-basis:22px}}
-.distribution :is(.dimensions,.periods){margin:10px 0}
+.stat-filters{display:flex;gap:8px;margin:10px 0}
+.stat-filters select{flex:1 1 0;min-width:0;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--soft,#e7edea);color:var(--brand);padding:0 10px;font-size:14px;font-weight:600;cursor:pointer}
+.stat-filters select:only-child{max-width:calc(50% - 4px)}
+.stat-filters select:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .distribution .pills button{padding-inline:3px}
 .usage,.hour-scale,.usage-filter,.custom-dates{margin-top:15px}
 .usage .heading{font-size:14px;overflow-wrap:anywhere;margin-bottom:6px}

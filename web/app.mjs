@@ -1146,13 +1146,6 @@ $('#panel').onclick=e=>{
   if(d.newOn) return editTask(null,Number(d.newOn))
   if('moreDays' in d){visibleDays+=31;draw();return}
   if('recompute' in d){draw();return}
-  for(const k of ['dimension','period'])if(d[k]){
-    options[k]=d[k]
-    localStorage.setItem(prefKey(k),d[k])
-    options.hidden=loadSet(hiddenKey())
-    draw()
-    return
-  }
   if(d.scope){localStorage.setItem(prefKey('lastScope'),d.scope);options.scope=d.scope;options.hidden=loadSet(hiddenKey());draw();return}
   if(d.order){options.order[options.scope]=d.order;draw();return}
   if(d.hide){
@@ -1320,6 +1313,15 @@ $('#panel').oninput=e=>{
   $('#noteFeed').innerHTML=noteFeed(state,day,options)
 }
 $('#panel').onchange=e=>{
+  const filter=e.target.dataset.statFilter
+  if(filter==='dimension' || filter==='period'){
+    options[filter]=e.target.value
+    localStorage.setItem(prefKey(filter),e.target.value)
+    options.hidden=loadSet(hiddenKey())
+    draw()
+    $('#panel [data-stat-filter="'+filter+'"]')?.focus({preventScroll:true})
+    return
+  }
   const bound=e.target.dataset.bound
   if(bound && e.target.value){
     options[bound]=e.target.value
