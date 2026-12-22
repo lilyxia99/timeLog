@@ -682,3 +682,21 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
 .weekcol .tile .flow-note{white-space:pre-wrap;overflow-wrap:anywhere}
 .lane .tile .flow-note{white-space:pre;text-overflow:clip}
 .entry .block [data-quick-note]{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+
+/* Weekly edit mode: offset grips leave the centre free to move the block. */
+.weekly [data-resize]{display:none}
+.weekly[data-tool=edit] [data-resize]{
+  position:absolute;display:grid;place-items:center;cursor:ns-resize;
+  width:40%;height:min(18px,55%);touch-action:none
+}
+.weekly[data-tool=edit] [data-resize=start]{top:0;left:0}
+.weekly[data-tool=edit] [data-resize=end]{bottom:0;right:0}
+.weekly[data-tool=edit] [data-resize]::before{
+  content:"";width:min(24px,80%);height:clamp(2px,12cqh,4px);border-radius:8px;
+  background:white;box-shadow:0 0 0 1px #0007,0 1px 3px #0004;pointer-events:none
+}
+.weekly[data-tool=edit] [data-resize=start]::before{align-self:start;margin-top:min(3px,10cqh)}
+.weekly[data-tool=edit] [data-resize=end]::before{align-self:end;margin-bottom:min(3px,10cqh)}
+@container (height > 24px){
+  .weekly[data-tool=edit] .tile:has([data-resize=start]) span:first-child{padding-top:9px}
+}

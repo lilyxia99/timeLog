@@ -121,9 +121,14 @@ function weekly(days,cats,day,now,planned,from,until) {
         if(prev && prev.to===index+part.a) prev.to=index+part.b
         else segments.push({from:index+part.a,to:index+part.b})
       }
-      return segments.map(({from,to})=>`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
+      const first=data.slots[0],last=data.slots.at(-1)
+      const canStart=row.endTs && row.startTs>=first?.start
+      const canEnd=row.endTs && row.endTs<=last?.end
+      return segments.map(({from,to},i)=>`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};top:${pct*from}%;height:${pct*(to-from)}%">
-        <span${row.notes?.trim()?' class="flow-note"':''}>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span></button>`).join('')
+        <span${row.notes?.trim()?' class="flow-note"':''}>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span>
+        ${canStart && !i?'<i data-resize="start" title="拖动调整开始时间"></i>':''}
+        ${canEnd && i===segments.length-1?'<i data-resize="end" title="拖动调整结束时间"></i>':''}</button>`).join('')
     }).join('')
     const current=data.slots.find(s=>s.start<=now && now<s.end)
     const marker=current?`<i class="needle" style="top:${pct*(keys.indexOf(current.key)+current.offset+(now-current.start)/hour)}%"></i>`:''

@@ -183,7 +183,9 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
       const row=d.row
       // Vertical moves keep the exact minute even near a snap boundary.
       const vertical=!d.week && Math.abs(x-d.x0)<5
-      const delta=(vertical?point(d,d.x0,y):at)-d.anchor
+      const delta=d.week && d.edge
+        ? point(d,x,y-d.grabOffset)-point(d,x,d.y0-d.grabOffset)
+        : (vertical?point(d,d.x0,y):at)-d.anchor
       const edge=vertical && Math.abs(delta)>=hour?null:d.edge
       if(edge==='start'){
         start=clamp(row.startTs+delta,d.first,row.endTs-60000)
@@ -285,6 +287,28 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     d.target?.classList.add('drop')
   })
   for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,endSort)
+  // Extend the grab area into empty space, never over a neighbouring block.
+  function weeklyGrip(column,tile,e){
+    const reach=e.pointerType==='touch'?18:12
+    if(tile){
+      const box=tile.getBoundingClientRect()
+      const y=e.clientY-box.top,x=(e.clientX-box.left)/box.width
+      const h=Math.min(reach,box.height*.28)
+      // Stagger the two grips so short blocks still have a movable centre.
+      const edge=e.target.closest('[data-resize]')?.dataset.resize ??
+        (y<h || (x<.4 && y<Math.min(reach,box.height*.65))?'start':
+         y>box.height-h || (x>.6 && box.height-y<Math.min(reach,box.height*.65))?'end':null)
+      return tile.querySelector('[data-resize="'+edge+'"]')
+    }
+    let nearest,distance=reach
+    for(const grip of column.querySelectorAll('[data-resize]')){
+      const box=grip.parentElement.getBoundingClientRect()
+      const start=grip.dataset.resize==='start'
+      const gap=start?box.top-e.clientY:e.clientY-box.bottom
+      if(gap>=0 && gap<distance){nearest=grip;distance=gap}
+    }
+    return nearest
+  }
   panel.addEventListener('pointerdown',e=>{
     ignore=null
     if(e.button!==0 || !e.isPrimary || tool==='done')return
@@ -301,21 +325,25 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     if(!lane)return
     const d={...base,...track(lane)}
     const {planned,until}=d
-    const tile=e.target.closest('.tile')
+    let tile=e.target.closest('.tile')
     d.anchor=point(d,e.clientX,e.clientY)
     if(tool==='edit'){
+      if(d.week){
+        const grip=weeklyGrip(lane.closest('.weekcol'),tile,e)
+        if(grip){
+          tile=grip.parentElement
+          d.edge=grip.dataset.resize
+          const box=tile.getBoundingClientRect()
+          d.grabOffset=e.clientY-(d.edge==='start'?box.top:box.bottom)
+        }
+      }
       if(!tile) return
       d.row=(planned?read().todos:read().entries).find(r=>r.id===(tile.dataset.plan??tile.dataset.entry))
       if(!d.row) return
       if(!d.row.endTs) d.blocked='请先停止计时'
-      else if(d.row.startTs<d.first || d.row.endTs>until) d.blocked='超出显示范围，请点按编辑'
+      else if(!d.edge && (d.row.startTs<d.first || d.row.endTs>until)) d.blocked='超出显示范围，请点按编辑'
       const bounds=tile.getBoundingClientRect()
-      if(d.week){
-        if(bounds.height>28){
-          if(e.clientY-bounds.top<8)d.edge='start'
-          if(bounds.bottom-e.clientY<8)d.edge='end'
-        }
-      }else if(bounds.width>=18 && d.row.endTs-d.row.startTs>=60000){
+      if(!d.week && bounds.width>=18 && d.row.endTs-d.row.startTs>=60000){
         const grip=Math.min(e.pointerType==='touch'?26:18,bounds.width*0.28)
         if(e.clientX-bounds.left<grip && d.row.startTs>=Number(lane.dataset.slot)) d.edge='start'
         if(bounds.right-e.clientX<grip && d.row.endTs<=Number(lane.dataset.slot)+hour) d.edge='end'
