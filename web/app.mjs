@@ -220,6 +220,47 @@ $('#copyAPI').onclick=async e=>{
   setTimeout(()=>{copy.textContent='复制接口地址'},2000)
 }
 const controls=gridControls($('#panel'),{read:()=>state,send,message,editTask,scheduleTask:t=>editEntry(t,null,true)})
+const modeKeys={record:'Shift+R',edit:'Shift+T',done:'Shift+W'}
+const modeNames={record:'记录',edit:'修改',done:'完成'}
+const modePref=preference+':keys'
+function setupModeKeys(){
+  const keys='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  const choices=['',...[...keys].map(k=>'Shift+'+k),...keys]
+  const selects=[]
+  const update=()=>{
+    for(const select of selects){
+      select.value=modeKeys[select.dataset.modeKey]
+      for(const option of select.options)
+        option.disabled=!!option.value && option.value!==select.value && Object.values(modeKeys).includes(option.value)
+    }
+  }
+  const defaults={...modeKeys}
+  const saved=localStorage.getItem(modePref)?.split(',')
+  if(saved?.length===3 && saved.every(k=>choices.includes(k)) &&
+     new Set(saved.filter(Boolean)).size===saved.filter(Boolean).length)
+    Object.keys(modeKeys).forEach((id,i)=>modeKeys[id]=saved[i])
+  for(const [id,name] of Object.entries(modeNames)){
+    const label=document.createElement('label')
+    const select=document.createElement('select')
+    select.dataset.modeKey=id
+    for(const key of choices)select.add(new Option(key.replace('+',' + ')||'关闭',key))
+    select.onchange=()=>{
+      modeKeys[id]=select.value
+      localStorage.setItem(modePref,Object.values(modeKeys).join(','))
+      update()
+    }
+    selects.push(select)
+    label.append(name+'模式',select)
+    $('#modeKeys').append(label)
+  }
+  $('#resetModeKeys').onclick=()=>{
+    Object.assign(modeKeys,defaults)
+    localStorage.removeItem(modePref)
+    update()
+  }
+  update()
+}
+setupModeKeys()
 let mode=localStorage.getItem(preference)
 $('#precision').innerHTML=snapOptions
 $('#precision').onchange=e=>controls.setStep(e.target.value)
@@ -443,6 +484,13 @@ function draw() {
     panel.innerHTML='<section class="empty">首页暂时没有内容，点「编辑首页」选择要显示的项目。</section>'
   }
   controls.refresh()
+  for(const button of panel.querySelectorAll('button[data-tool]')){
+    const id=button.dataset.tool,key=modeKeys[id]
+    if(key){
+      button.title=modeNames[id]+'模式 · '+key.replace('+',' + ')
+      button.setAttribute('aria-keyshortcuts',key)
+    }
+  }
   flowNotes(panel,state)
   if(order>=0 && !dialog.open) {
     const next=panel.querySelectorAll('button,input')[order]
@@ -889,6 +937,19 @@ function focusGrid() {
   $('#expand')?.focus({preventScroll:true})
 }
 document.addEventListener('keydown',e=>{
+  const character=/^Digit[0-9]$/.test(e.code)?e.code.slice(-1):e.key
+  if(!e.defaultPrevented && !e.repeat && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey &&
+     /^[a-z0-9]$/i.test(character) && !e.target.isContentEditable &&
+     !e.target.closest('input, textarea, select, [role=textbox]') && !$('dialog[open]') && !controls.busy()){
+    const key=(e.shiftKey?'Shift+':'')+character.toUpperCase()
+    const id=Object.keys(modeKeys).find(mode=>modeKeys[mode]===key)
+    const button=id && $('#panel button[data-tool='+id+']')
+    if(button?.getClientRects().length){
+      e.preventDefault()
+      button.click()
+      return
+    }
+  }
   if(e.key==='Escape' && controls.selected() && !dialog.open) return controls.cancel()
   if(e.key==='Escape' && !$('dialog[open]') && document.body.classList.contains('focus-grid')) focusGrid()
 })
