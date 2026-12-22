@@ -43,10 +43,10 @@ export function notionSettings(categories){
     toggle.checked=data.enabled
     toggle.disabled=!data.enabled && !data.verified
     $('#notionHistory').hidden=!data.enabled
+    $('#notionHistory details').hidden=!!data.routes?.length && data.routes.every(r=>r.kind==='todos')
     $('[data-notion=retry]').hidden=!data.failed
     $('#notionInfo').textContent=(data.verified?'字段检查通过。':data.enabled?'':'请先检查连接与字段。')+
-      '服务器后台单向写入分类、时间'+(data.fields.includes('minutes')?'、时长':'')+(data.fields.includes('notes')?'、备注':'')+
-      '。关闭会暂停发送，已排队的记录保留。删除时间块不会删除 Notion 页面。'
+      '按各库规则单向写入 Notion。暂停后保留队列。删除记录或移出分类不会删除已写入的页面。'
     $('#notionError').textContent=data.error??''
   }
   async function update(action){
@@ -91,7 +91,7 @@ export function notionSettings(categories){
   $('#notionRefresh').onclick=()=>update()
   for(const b of document.querySelectorAll('[data-notion]')) b.onclick=()=>{
     const action=b.dataset.notion
-    if(action==='backfill' && !confirm('检查网页中的 '+status.available+' 条已结束记录，并将尚未入队的记录补传到 Notion？')) return
+    if(action==='backfill' && !confirm('检查网页中的 '+status.available+' 条符合规则的记录，并将尚未入队的记录补传到 Notion？')) return
     update(action)
   }
   toggle.onchange=()=>update(toggle.checked?'enable':'disable')
@@ -124,7 +124,7 @@ export function notionSettings(categories){
 function routeEditor($,categories,status,display){
   const panel=$('#notionConfig'),key=$('#notionKey'),result=$('#sourceResult')
   const list=$('#sourceList'),cards=$('#routes')
-  const labels={title:'标题',id:'唯一编号（文本）',start:'开始时间',end:'结束时间',category:'分类',minutes:'分钟',notes:'备注'}
+  const labels={title:'标题',id:'唯一编号（文本）',start:'开始时间',end:'结束时间',category:'分类',minutes:'分钟',notes:'备注',done:'完成状态（复选框）'}
   let routes=[],cursor,dirty=false
   function load(data,force=false){
     panel.hidden=!data.editable
@@ -144,14 +144,30 @@ function routeEditor($,categories,status,display){
   function render(){
     cards.replaceChildren()
     for(const r of routes){
+      const tasks=r.kind==='todos'
       const card=document.createElement('div')
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
+        <label>同步内容<select data-kind><option value="entries">实际时间块（已结束）</option><option value="todos">待办（含计划）</option></select></label>
+        <p class="hint">${tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'计时结束后写入，标题使用分类名。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`
+      const kind=card.querySelector('[data-kind]')
+      kind.value=r.kind??'entries'
+      kind.onchange=()=>{
+        r.kind=kind.value
+        if(r.kind==='entries'){
+          delete r.fields.done
+          if(r.categories) r.categories=r.categories.filter(id=>id!=='uncategorized')
+        }
+        dirty=true
+        render()
+      }
       card.querySelector('button').onclick=()=>{routes=routes.filter(item=>item!==r);dirty=true;render()}
       card.querySelector('input').onchange=e=>{r.categories=e.target.checked?null:[];dirty=true;render()}
-      if(r.categories) for(const c of categories()){
+      const choices=[...categories()]
+      if(tasks) choices.push({id:'uncategorized',name:'未分类',colorHex:'#98a4a1'})
+      if(r.categories) for(const c of choices){
         const b=document.createElement('button')
         b.textContent=c.name
         b.style.cssText=colors(c)
@@ -174,6 +190,7 @@ function routeEditor($,categories,status,display){
       const modes={range:'同一列 · 写入整个范围',split:'两列 · 分别写入',start:'仅写开始时间',end:'仅写结束时间'}
       const mode=r.dateMode??(r.fields.end?'split':'range')
       for(const [field,label] of Object.entries(labels)){
+        if(field==='done' && !tasks) continue
         if(field==='start'){
           const choice=document.createElement('label')
           choice.textContent='时间写入方式'
@@ -226,7 +243,7 @@ function routeEditor($,categories,status,display){
     r.options=options
     dirty=true
     for(const field of Object.keys(labels)){
-      if(!options[field].includes(r.fields[field])) delete r.fields[field]
+      if(!options[field]?.includes(r.fields[field])) delete r.fields[field]
     }
     r.fields.title??=options.title[0]
     if(options.start.length===1) r.fields.start??=options.start[0]
@@ -249,8 +266,10 @@ function routeEditor($,categories,status,display){
   $('#findSource').onclick=()=>find(false)
   $('#nextSource').onclick=()=>find(true)
   $('#addSource').onclick=()=>work(async()=>{
-    if(routes.some(r=>r.dataSourceId===list.value)) throw Error('已添加此数据源')
-    return schema({name:list.selectedOptions[0].text,dataSourceId:list.value,fields:{},categories:[]})
+    const used=routes.filter(r=>r.dataSourceId===list.value)
+    if(used.length>=2) throw Error('该库已有两条规则，请在已有规则中选择分类')
+    const kind=used.length && used[0].kind!=='todos'?'todos':'entries'
+    return schema({kind,name:list.selectedOptions[0].text,dataSourceId:list.value,fields:{},categories:[]})
   })
   function reset(){
     key.value=''
@@ -278,7 +297,7 @@ function routeEditor($,categories,status,display){
   })
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-      routes:routes.map(({dataSourceId,fields,categories,dateMode})=>({dataSourceId,fields,categories,dateMode}))})
+      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind})=>({dataSourceId,fields,categories,dateMode,kind}))})
     display(data)
     reset()
     return routes.length?'已保存，字段验证通过。开启自动同步后开始发送新记录。':'密钥已保存，尚未选择数据库。'

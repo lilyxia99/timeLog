@@ -13,11 +13,14 @@ function sourceId(value){
 
 function route(input,categories){
   const dataSourceId=sourceId(input?.dataSourceId)
+  const kind=input.kind??'entries'
+  if(!['entries','todos'].includes(kind)) throw new Invalid('请选择实际时间块或待办')
   const fields={}
   for(const key of Object.keys(types)){
     const name=input.fields?.[key]
     if(name!=null && typeof name==='string' && name.trim()) fields[key]=name
   }
+  if(kind!=='todos') delete fields.done
   const mode=input.dateMode??(fields.end && fields.end!==fields.start?'split':'range')
   if(!['range','split','start','end'].includes(mode) || (mode==='split' && !fields.end))
     throw new Invalid('请选择时间写入方式和对应日期列')
@@ -25,9 +28,9 @@ function route(input,categories){
   if(!fields.id || !fields.title || !fields.start || new Set(Object.values(fields)).size!==Object.keys(fields).length)
     throw new Invalid('请分别选择编号、标题和日期，每列只能使用一次')
   const ids=input.categories
-  if(ids!==null && (!Array.isArray(ids)||!ids.length||ids.some(id=>!categories.some(c=>c.id===id))))
+  if(ids!==null && (!Array.isArray(ids)||!ids.length||ids.some(id=>!(kind==='todos' && id==='uncategorized') && !categories.some(c=>c.id===id))))
     throw new Invalid('请为每个库选择时间分类')
-  return {dataSourceId,fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
+  return {dataSourceId,kind,fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
 }
 
 // All workers share one request budget, even during discovery and verification.
@@ -49,9 +52,9 @@ function paced(http,spacing){
 function title(source){
   return source.title?.map(t=>t.plain_text).join('') || source.name || source.id
 }
-function midnight(zone){
+function midnight(zone,now=Date.now()){
   const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:zone})
-  let hi=Date.now(),lo=hi-27*3600000
+  let hi=now,lo=hi-27*3600000
   const today=fmt.format(hi)
   while(hi-lo>1){
     const mid=Math.floor((hi+lo)/2)
@@ -73,12 +76,20 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   const credential=()=>config.token||legacy?.token
   const client=(token,dataSourceId,fields)=>destination({token,dataSourceId,fields},request,0)
   let workers=[],timer,working=false,changing=false,closed=false
+  let today=0,tomorrow=0
+  function bounds(){
+    if(Date.now()<today || Date.now()>=tomorrow){
+      today=midnight(config.timeZone)
+      tomorrow=midnight(config.timeZone,today+30*3600000)
+    }
+    return [today,tomorrow]
+  }
   function initialize(){
-    workers=config.routes.map(r=>notionSync(db,{...r,token:credential()},read,transaction,{auto:false,http:request,spacing:0}))
+    workers=config.routes.map(r=>notionSync(db,{...r,timeZone:config.timeZone,token:credential()},read,transaction,{auto:false,http:request,spacing:0}))
   }
   function pick(){
     const now=Date.now()
-    const jobs=workers.map(worker=>({worker,...worker.peek()})).filter(j=>j.due!=null)
+    const jobs=workers.map(worker=>({worker,...worker.peek(...bounds())})).filter(j=>j.due!=null)
     const ready=jobs.filter(j=>j.due<=now)
     return ready.length?ready.sort((a,b)=>b.ended-a.ended)[0]:jobs.sort((a,b)=>a.due-b.due)[0]
   }
@@ -91,19 +102,19 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
   async function run(){
     if(working||changing||closed) return
     working=true
-    try{await pick()?.worker.run()}finally{working=false;wake()}
+    try{await pick()?.worker.run(...bounds())}finally{working=false;wake()}
   }
   function status(){
     const base={editable:true,removable:!!config.token,hasToken:!!credential(),configured:!!workers.length,routes:config.routes}
     if(!workers.length) return base
-    const today=midnight(config.timeZone)
-    const all=workers.map(w=>w.status(today))
+    const all=workers.map(w=>w.status(...bounds()))
     const totals={daily:{},fields:[...new Set(all.flatMap(s=>s.fields))]}
     for(const k of ['pending','failed','done']){
       totals[k]=all.reduce((n,s)=>n+s[k],0)
       totals.daily[k]=all.reduce((n,s)=>n+s.daily[k],0)
     }
-    const available=read().entries.filter(e=>e.endTs>e.startTs && config.routes.some(r=>!r.categories||r.categories.includes(e.category))).length
+    const available=['entries','todos'].reduce((n,key)=>n+read()[key].filter(row=>
+      workers.some(w=>w.collection===key && w.accepts(row))).length,0)
     return {...base,...totals,available,enabled:all.every(s=>s.enabled),verified:all.every(s=>s.verified),
       lastSuccess:Math.max(...all.map(s=>s.lastSuccess)),error:all.find(s=>s.error)?.error}
   }
@@ -151,7 +162,11 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     if(body.token && !body.routes?.length) await call('search',{page_size:1})
     if(!Array.isArray(body.routes)||body.routes.length>12) throw new Invalid('最多配置 12 个数据源')
     const routes=body.routes.map(r=>route(r,read().categories))
-    if(new Set(routes.map(r=>r.dataSourceId)).size!==routes.length) throw new Invalid('同一数据源请合并选择分类')
+    for(const [i,r] of routes.entries()){
+      const other=routes.slice(0,i).find(x=>x.dataSourceId===r.dataSourceId)
+      if(other?.kind===r.kind) throw new Invalid('同一数据源的同类内容请合并选择分类')
+      if(other && other.fields.id!==r.fields.id) throw new Invalid('同一数据源请使用相同的唯一编号列')
+    }
     try{new Intl.DateTimeFormat('en',{timeZone:body.timeZone})}catch{throw new Invalid('时区无效')}
     for(const r of routes){
       const schema=await client(token,r.dataSourceId,r.fields).verify()
@@ -161,13 +176,14 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     const updated={token:body.token||config.token,timeZone:body.timeZone,routes}
     const tmp=path+'.'+randomUUID()
     // A newly saved mapping never starts exporting until explicitly enabled.
-    const fresh=routes.map(r=>notionSync(db,{...r,token},read,transaction,{auto:false,http:request,spacing:0}))
+    const fresh=routes.map(r=>notionSync(db,{...r,token,timeZone:body.timeZone},read,transaction,{auto:false,http:request,spacing:0}))
     try{
       writeFileSync(tmp,JSON.stringify(updated),{mode:0o600,flag:'wx'})
       transaction(()=>{for(const w of fresh) w.pause()})
       renameSync(tmp,path)
     }finally{if(existsSync(tmp)) unlinkSync(tmp)}
     for(const w of workers) w.close()
+    tomorrow=0
     config=updated
     workers=fresh
     for(const w of workers) w.verifiedMapping()

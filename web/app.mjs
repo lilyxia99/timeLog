@@ -462,11 +462,28 @@ function taskList(now) {
 function noteField(row){
   return `<label>备注<textarea name="notes" maxlength="10000" rows="3">${esc(row?.notes??'')}</textarea></label>`
 }
+function notionPages(row){
+  const pages=document.createElement('div')
+  $('#fields').append(pages)
+  request('notion?entry='+encodeURIComponent(row.id)).then(({links})=>{
+    for(const link of links){
+      if(!/^https:\/\/www\.notion\.so\/[0-9a-f]{32}$/i.test(link.url)) continue
+      const a=document.createElement('a')
+      a.href=link.url
+      a.target='_blank'
+      a.rel='noopener noreferrer'
+      a.className='notion-page'
+      a.textContent='在 Notion 打开 · '+link.name+' ↗'
+      pages.append(a)
+    }
+  }).catch(()=>{}) // Keep local editing available offline.
+}
 function editTask(row,date=day) {
   edit(row?'编辑待办':'添加待办',`<label>内容<input required name="text" maxlength="300" value="${esc(row?.text??'')}"></label>
     <label>日期<input type="date" name="date" required value="${ymd(row?.date??date)}"></label>
     ${categorySelect(state.categories,row?.category,true)}${noteField(row)}`,
     f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,date:new Date(f.date+'T00:00').getTime()}),row?.id)
+  if(row) notionPages(row)
 }
 
 const dialog=$('#dialog')
@@ -709,22 +726,7 @@ function editEntry(row,slot,planned=false) {
   }
   for(const el of form.querySelectorAll('.repeat-row select,.repeat-row input,.time-pair input')) el.oninput=previewDates
   if(row?.endTs) mergeActions(row,planned,commitMerge)
-  if(!planned && row?.endTs){
-    const pages=document.createElement('div')
-    $('#fields').append(pages)
-    request('notion?entry='+encodeURIComponent(row.id)).then(({links})=>{
-      for(const link of links){
-        if(!/^https:\/\/www\.notion\.so\/[0-9a-f]{32}$/i.test(link.url)) continue
-        const a=document.createElement('a')
-        a.href=link.url
-        a.target='_blank'
-        a.rel='noopener noreferrer'
-        a.className='notion-page'
-        a.textContent='在 Notion 打开 · '+link.name+' ↗'
-        pages.append(a)
-      }
-    }).catch(()=>{}) // Keep local editing available offline.
-  }
+  if(row) notionPages(row)
   if(planned && row?.startTs) {
     const convert=document.createElement('button')
     convert.type='button'

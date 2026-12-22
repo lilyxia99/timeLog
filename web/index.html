@@ -79,7 +79,7 @@
 <p class="hint">开启后，在此浏览器可离线查看上次同步的记录并继续计时，联网后自动补传。仅在自己的设备上开启，清除网站数据会丢失未上传的操作。</p>
 </section>
 <section id="notion">
-<div class="heading"><h2>Notion 时间记录</h2><button class="link" id="notionRefresh">刷新状态</button></div>
+<div class="heading"><h2>Notion 同步</h2><button class="link" id="notionRefresh">刷新状态</button></div>
 <p id="notionState" role="status">正在检查配置…</p>
 <p id="notionInfo" class="hint"></p>
 <div id="notionConfig" hidden>
@@ -93,15 +93,16 @@
 <div class="searchSource"><input id="notionQuery" placeholder="名称、库链接或数据源 ID"><button id="findSource" class="link">查找</button></div>
 <div class="searchSource" id="sourcePicker" hidden><select aria-label="Notion 数据源" id="sourceList"></select><button class="link" id="addSource">添加</button></div>
 <button id="nextSource" hidden class="link">加载更多</button>
+<p class="hint">每条规则可单独选择内容和分类。同一数据库可添加两次，分别同步待办和实际时间块。修改前请先关闭自动同步。</p>
 <div id="routes"></div>
-<p class="hint">每个库需要专用文本列保存 TimeLog ID。可把同一分类发往多个库。修改前请先关闭自动同步，保存并验证后手动开启。</p>
+<p class="hint">同一库的两条规则请使用相同的 TimeLog ID 文本列。保存并验证后手动开启同步。</p>
 <div class="row"><button id="saveSources" class="primary">保存并验证</button><button id="resetSources" class="link">取消修改</button></div>
 <button class="link" id="disconnectNotion" hidden>清除已保存的连接</button>
 <p role="status" id="sourceResult"></p>
 </details>
 </div>
 <div id="notionActions" hidden>
-<label>自动同步已结束的时间块<input type="checkbox" id="notionEnabled"></label>
+<label>按已保存的规则自动同步<input type="checkbox" id="notionEnabled"></label>
 <div class="row">
 <button class="link" data-notion="check">检查连接与字段</button>
 <button class="link" data-notion="retry" hidden>重试失败项</button>

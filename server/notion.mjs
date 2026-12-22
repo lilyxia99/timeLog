@@ -3,7 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {Invalid,uuid} from '../web/model.mjs'
 
 const iso=t=>new Date(t).toISOString()
-export const types={id:['rich_text'],title:['title'],start:['date'],end:['date'],category:['rich_text','select'],minutes:['number'],notes:['rich_text']}
+export const types={id:['rich_text'],title:['title'],start:['date'],end:['date'],category:['rich_text','select'],minutes:['number'],notes:['rich_text'],done:['checkbox']}
 const fieldError='请检查 Notion 数据源和字段映射'
 function problem(message,retry=0){
   return Object.assign(new Error(message),{safe:message,retry})
@@ -55,17 +55,23 @@ export function destination({dataSourceId:source,token,fields:f,dateMode},http,s
     if(!valid()) return
     // An unlinked record at this start time may predate TimeLog IDs.
     // Never adopt it by title, category, or time alone.
-    const start=iso(row.startTs),end=iso(row.endTs)
+    const start=row.day??iso(row.startTs),end=row.day??iso(row.endTs)
     const lookup=dateMode==='end'?end:start
-    const result=await call('data_sources/'+source+'/query',{page_size:10,filter:{or:[
-      {property:f.id,rich_text:{equals:key}},{property:f.start,date:{equals:lookup}}
-    ]}})
+    const idFilter={property:f.id,rich_text:{equals:key}}
+    // Multiple tasks can share a day or start alongside a tracked block.
+    const filter=key.startsWith('todo:')?idFilter:{or:[idFilter,{property:f.start,date:{equals:lookup}}]}
+    const result=await call('data_sources/'+source+'/query',{page_size:10,filter})
     const matches=result.results.filter(p=>p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')===key)
-    if(result.has_more || matches.length>1 || (!matches.length && result.results.length))
+    if(result.has_more || matches.length>1 || (!matches.length && result.results.some(p=>{
+      const id=p.properties?.[f.id]?.rich_text?.map(x=>x.plain_text).join('')??''
+      return !id.startsWith('todo:') || !uuid(id.slice(5))
+    })))
       throw problem('已有同时间或重复 ID 的页面，已跳过以避免覆盖',-1)
     const existing=matches[0]?.properties?.[f.start]?.date
     const dates={start}
-    if(dateMode==='start'){
+    if(row.day){
+      dates.end=null
+    }else if(dateMode==='start'){
       if(existing?.end) dates.end=existing.end
     }else if(dateMode==='end'){
       // Notion requires a start even for a single timestamp.
@@ -75,10 +81,11 @@ export function destination({dataSourceId:source,token,fields:f,dateMode},http,s
     if(dates.end && Date.parse(dates.start)>Date.parse(dates.end))
       throw problem('保留另一端后时间倒置，请检查 Notion 日期范围',-1)
     const properties={
-      [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.category)},[f.start]:{date:dates}
+      [f.id]:{rich_text:rich(key)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
     }
-    if(f.end) properties[f.end]={date:{start:iso(row.endTs)}}
-    if(f.minutes) properties[f.minutes]={number:(row.endTs-row.startTs)/60000}
+    if(f.done) properties[f.done]={checkbox:row.done}
+    if(f.end) properties[f.end]={date:row.day?null:{start:end}}
+    if(f.minutes) properties[f.minutes]={number:row.day?null:(row.endTs-row.startTs)/60000}
     if(f.notes) properties[f.notes]={rich_text:rich(row.notes)}
     if(f.category) properties[f.category]=schema[f.category].type==='select'?
       {select:{name:row.category}}:{rich_text:rich(row.category)}
@@ -103,10 +110,15 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     throw new Invalid(fieldError)
   const remote=destination(config,http,spacing)
   const identity=[source,read().store,f]
+  const tasks=config.kind==='todos'
+  const collection=tasks?'todos':'entries'
+  const prefix=tasks?'todo:':'web:'
+  const calendar=tasks?new Intl.DateTimeFormat('sv-SE',{timeZone:config.timeZone}):null
+  if(tasks) identity.push('todos',config.timeZone)
   const filter=config.categories
   if(filter) identity.push(filter)
   if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
-  const accepts=id=>!filter || filter.includes(id)
+  const accepts=row=>!!row && (!filter || filter.includes(row.category??'uncategorized')) && (tasks || row.endTs>row.startTs)
   const scope=createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   db.exec(`CREATE TABLE IF NOT EXISTS notion_settings(scope TEXT PRIMARY KEY,enabled INTEGER DEFAULT 0,lastSuccess INTEGER);
     CREATE TABLE IF NOT EXISTS notion_jobs(scope TEXT,key TEXT,revision TEXT,payload TEXT,status TEXT,attempts INTEGER,due INTEGER,error TEXT,PRIMARY KEY(scope,key));
@@ -121,13 +133,17 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   const exists=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=?')
   const drop=db.prepare('DELETE FROM notion_jobs WHERE scope=? AND key=?')
   // Reuse the JSON payload column so older releases can still open this database.
+  // Keep the existing indexed newest-first query for actual blocks.
   const next=db.prepare(`SELECT *,coalesce(json_extract(payload,'$.endTs'),0) AS ended FROM notion_jobs
-    WHERE scope=? AND status='pending' AND due<=? ORDER BY ended DESC,rowid LIMIT 1`)
+    WHERE scope=? AND status='pending' AND due<=? ORDER BY
+    ${tasks?"CASE WHEN json_extract(payload,'$.startTs')>=? THEN -1 WHEN ended>=? THEN 1 ELSE 0 END DESC,":''}
+    ended DESC,rowid LIMIT 1`)
+  const nextJob=(now,today,tomorrow)=>tasks?next.get(scope,now,tomorrow,today):next.get(scope,now)
   const earliest=db.prepare("SELECT min(due) AS due FROM notion_jobs WHERE scope=? AND status='pending'")
   const page=db.prepare("SELECT json_extract(payload,'$.pageId') AS id FROM notion_jobs WHERE scope=? AND key=?")
   function queue(row){
-    const key='web:'+row.id
-    put.run(scope,key,randomUUID(),JSON.stringify({startTs:row.startTs,endTs:row.endTs,pageId:page.get(scope,key)?.id}))
+    const key=prefix+row.id
+    put.run(scope,key,randomUUID(),JSON.stringify({startTs:row.startTs??row.date,endTs:row.endTs??row.date,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -135,34 +151,34 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   let busy=false,stopped=false,timer,blockedUntil=0,verified=false
   function capture(patch){
     const on=enabled()
-    for(const id of patch.deleted??[]) drop.run(scope,'web:'+id)
-    for(const row of patch.entries??[]){
-      const key='web:'+row.id
-      if(!accepts(row.category) || !row.endTs || row.endTs<=row.startTs) drop.run(scope,key)
+    for(const id of patch.deleted??[]) drop.run(scope,prefix+id)
+    for(const row of patch[collection]??[]){
+      const key=prefix+row.id
+      if(!accepts(row)) drop.run(scope,key)
       else if(on || exists.get(scope,key)) queue(row)
     }
     for(const cat of patch.categories??[]){
-      for(const row of read().entries) if(row.category===cat.id && row.endTs && exists.get(scope,'web:'+row.id))
+      for(const row of read()[collection]) if(row.category===cat.id && accepts(row) && exists.get(scope,prefix+row.id))
         queue(row)
     }
   }
-  function status(today=0){
+  function status(today=0,tomorrow=8640000000000000){
     const daily={pending:0,done:0,failed:0}
     for(const r of db.prepare(`SELECT status,count(*) AS n FROM notion_jobs WHERE scope=?
-        AND json_extract(payload,'$.endTs')>? GROUP BY status`).all(scope,today)) daily[r.status]=r.n
+        AND json_extract(payload,'$.endTs')>=? AND json_extract(payload,'$.startTs')<? GROUP BY status`).all(scope,tasks?today:today+1,tomorrow)) daily[r.status]=r.n
     const counts={pending:0,done:0,failed:0}
     for(const r of db.prepare('SELECT status,count(*) AS n FROM notion_jobs WHERE scope=? GROUP BY status').all(scope))
       counts[r.status]=r.n
     const error=db.prepare('SELECT error FROM notion_jobs WHERE scope=? AND error IS NOT NULL ORDER BY due DESC LIMIT 1').get(scope)?.error
     return {configured:true,enabled:enabled(),verified,busy,daily,...counts,error,lastSuccess:settings.get(scope).lastSuccess,
-      fields:Object.keys(f),available:read().entries.filter(r=>accepts(r.category)&&r.endTs>r.startTs).length}
+      fields:Object.keys(f),available:read()[collection].filter(accepts).length}
   }
-  function peek(){
+  function peek(today=0,tomorrow=8640000000000000){
     if(stopped || busy || !enabled()) return
     const now=Date.now()
-    const job=next.get(scope,now)
+    const job=nextJob(now,today,tomorrow)
     const due=job?.due??earliest.get(scope).due
-    if(due!=null) return {due:Math.max(due,blockedUntil),ended:job?.ended??0}
+    if(due!=null) return {due:Math.max(due,blockedUntil),ended:job?.ended>=tomorrow?-1:job?.ended??0}
   }
   function wake(){
     if(!auto || stopped || busy || !enabled()) return
@@ -172,9 +188,9 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     timer=setTimeout(()=>run().catch(()=>{}),Math.min(2147483647,Math.max(10,Math.max(job.due,blockedUntil)-Date.now())))
     timer.unref()
   }
-  async function run(){
+  async function run(today=0,tomorrow=8640000000000000){
     if(stopped || busy || !enabled() || Date.now()<blockedUntil) return
-    const job=next.get(scope,Date.now())
+    const job=nextJob(Date.now(),today,tomorrow)
     if(!job || job.due>Date.now()) return
     const args=[scope,job.key,job.revision]
     const valid=()=>!stopped && enabled() && !!current.get(...args)
@@ -183,13 +199,14 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       let row
       if(job.key.startsWith('ios:')) row=JSON.parse(job.payload)
       else {
-        const state=read(),entry=state.entries.find(r=>'web:'+r.id===job.key)
-        if(!entry?.endTs || !accepts(entry.category)){drop.run(scope,job.key);return}
-        row={...entry,category:state.categories.find(c=>c.id===entry.category).name}
+        const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
+        if(!accepts(entry)){drop.run(scope,job.key);return}
+        row={...entry,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }
       const pageId=await remote.send(job.key,row,valid)
       if(valid()) transaction(()=>{
-        finish.run(JSON.stringify({pageId,startTs:row.startTs,endTs:row.endTs}),...args)
+        finish.run(JSON.stringify({pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date}),...args)
         db.prepare('UPDATE notion_settings SET lastSuccess=? WHERE scope=?').run(Date.now(),scope)
       })
     }catch(e){
@@ -216,12 +233,13 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       if(!enabled()) throw new Invalid('请先开启 Notion 同步')
       transaction(()=>{
         if(action==='backfill'){
-          for(const r of read().entries) if(accepts(r.category) && r.endTs>r.startTs && !exists.get(scope,'web:'+r.id))
+          for(const r of read()[collection]) if(accepts(r) && !exists.get(scope,prefix+r.id))
             queue(r)
         }else if(action==='legacy' && Array.isArray(body.rows)){
+          if(tasks) return
           for(const item of body.rows){
             const row=validateRow(item),key='ios:'+row.id
-            if(filter && !read().categories.some(c=>accepts(c.id)&&c.name===row.category)) continue
+            if(filter && !read().categories.some(c=>filter.includes(c.id)&&c.name===row.category)) continue
             if(!exists.get(scope,key)) put.run(scope,key,randomUUID(),JSON.stringify(row))
           }
         }else if(action==='retry'){
@@ -233,9 +251,9 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     return status()
   }
   wake()
-  return {capture,status,control,wake,run,peek,
+  return {capture,status,control,wake,run,peek,accepts,collection,
     pause:()=>db.prepare('UPDATE notion_settings SET enabled=0 WHERE scope=?').run(scope),
     verifiedMapping(){verified=true},
-    pageId:id=>page.get(scope,'web:'+id)?.id,
+    pageId:id=>page.get(scope,prefix+id)?.id,
     close(){stopped=true;clearTimeout(timer)}}
 }

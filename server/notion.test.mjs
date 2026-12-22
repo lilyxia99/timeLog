@@ -9,7 +9,7 @@ import {openStore} from './store.mjs'
 import {legacyRows} from '../web/notion-ui.mjs'
 
 const config={dataSourceId:randomUUID(),token:'test-only',fields:{id:'ID',title:'标题',start:'时间',category:'分类',notes:'备注',minutes:'分钟'}}
-const properties=Object.fromEntries(Object.entries({ID:'rich_text',标题:'title',时间:'date',分类:'select',备注:'rich_text',分钟:'number'}).map(([name,type])=>[name,{type}]))
+const properties=Object.fromEntries(Object.entries({ID:'rich_text',标题:'title',时间:'date',分类:'select',备注:'rich_text',分钟:'number',完成:'checkbox'}).map(([name,type])=>[name,{type}]))
 function mock(){
   const calls=[],pages=[]
   const http=async(url,options)=>{
@@ -18,8 +18,8 @@ function mock(){
     calls.push({url,method,body})
     if(method==='GET') return Response.json({properties})
     if(url.endsWith('/query')) return Response.json({results:pages.filter(p=>
-      p.properties.ID.rich_text[0]?.plain_text===body.filter.or[0].rich_text.equals ||
-      p.properties.时间.date.start===body.filter.or[1].date.equals)})
+      p.properties.ID.rich_text[0]?.plain_text===(body.filter.or?.[0]??body.filter).rich_text.equals ||
+      p.properties.时间.date.start===body.filter.or?.[1].date.equals)})
     const page=method==='PATCH'?pages.find(p=>url.endsWith(p.id)):{id:randomUUID()}
     page.properties=body.properties
     page.properties.ID.rich_text=[{plain_text:body.properties.ID.rich_text[0].text.content}]
@@ -222,4 +222,62 @@ test('Notion date mapping preserves the other endpoint and rejects inverted rang
       await assert.rejects(client.send('fixture',row,()=>true),/时间倒置/)
     }
   }
+})
+
+test('todo and actual rules share a source without merging pages or crossing filters',async t=>{
+  const temp=mkdtempSync(join(tmpdir(),'timelog-tasks-'))
+  const remote=mock(),path=join(temp,'db')
+  const options={...remote,settingsPath:join(temp,'notion.private.json')}
+  let db=openStore(path,null,options)
+  t.after(()=>{db.close();rmSync(temp,{recursive:true,force:true})})
+  const action=(action,args)=>db.notion.control({action,...args})
+  const [a,b]=db.read().snapshot.categories
+  const {token,fields,dataSourceId}=config
+  const actual={fields,dataSourceId,categories:[a.id]}
+  const todo={dataSourceId,fields:{...fields,done:'完成'},kind:'todos',categories:[b.id,'uncategorized']}
+  const settings={token,routes:[actual,todo],timeZone:'America/New_York'}
+  await assert.rejects(action('save',{...settings,routes:[{...todo,kind:'other'}]}))
+  await assert.rejects(action('save',{...settings,routes:[actual,{...todo,fields:{...fields,id:'Other'}}]}))
+  await action('save',settings)
+  const date=Date.parse('2025-01-02T00:00:00Z')
+  const id=randomUUID(),other=randomUUID(),planned=randomUUID()
+  const send=writer(db)
+  send({type:'todo',id,category:null,text:'无分类',date})
+  send({type:'todo',id:other,category:b.id,text:'另一条',date})
+  send({type:'todo',category:a.id,text:'不发送',date})
+  send({type:'add',category:b.id,startTs:date-10000,endTs:date})
+  assert.equal(db.notion.status().available,2)
+  await action('enable')
+  await action('backfill')
+  for(let i=0;i<2;i++) await db.notion.run()
+  assert.equal(remote.pages.length,2)
+  const task=remote.pages.find(p=>p.properties.ID.rich_text[0].plain_text==='todo:'+id)
+  assert.equal(task.properties.时间.date.start,'2025-01-01')
+  assert.equal(task.properties.标题.title[0].text.content,'无分类')
+  assert.equal(task.properties.分类.select.name,'未分类')
+  assert.equal(task.properties.完成.checkbox,false)
+  assert.equal(db.notion.links(id).length,1)
+  send({type:'check',id,done:true})
+  await db.notion.run()
+  assert.equal(task.properties.完成.checkbox,true)
+  const slot={startTs:date+1000,endTs:date+61000}
+  send({...slot,type:'plan',category:b.id,id:planned,text:'计划'})
+  await db.notion.run()
+  send({...slot,type:'add',category:a.id})
+  await db.notion.run()
+  assert.equal(remote.pages.length,4)
+  assert.equal(remote.pages[2].properties.分钟.number,1)
+  assert.equal(remote.pages[3].properties.分类.select.name,a.name)
+  send({type:'retodo',id:other,category:b.id,date,text:'编辑'})
+  send({type:'retodo',id:other,category:a.id,date,text:'移出'})
+  assert.equal(db.notion.status().pending,0)
+  db.close()
+  db=openStore(path,null,options)
+  assert.equal(db.notion.status().routes[1].kind,'todos')
+  assert.equal(db.notion.links(id).length,1)
+  writer(db)({type:'todo',date:Date.now()+86400000,text:'明天',category:b.id})
+  writer(db)({type:'todo',date:Date.now(),text:'今天',category:b.id})
+  assert.equal(db.notion.status().daily.pending,1)
+  await db.notion.run()
+  assert.equal(remote.pages.at(-1).properties.标题.title[0].text.content,'今天')
 })
