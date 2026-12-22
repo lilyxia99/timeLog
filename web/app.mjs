@@ -1,6 +1,6 @@
 import {dayStart, shiftDay, slices, neighbors} from './model.mjs'
-import {repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
-import {switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
+import {tools,repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
+import {scopes,switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
 import {notionSettings} from './notion-ui.mjs'
 import {gridControls,availability,askOverlap} from './gestures.mjs'
@@ -57,11 +57,38 @@ const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记�
 let homeCalendar
 
 let home,hiddenSummary
-const views={tasks:{overlay:'计划与变化',todo:'一个个来'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
+const views={tasks:{overlay:'计划与变化',todo:'一个个来',weekTodo:'周待办'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const sections={home:homeCalendars,day:{grid:'日方块',week:'周视图',list:'流水账'},...views}
 const sectionLabels={home:'首页方块',day:'时间轴',tasks:'待办',stats:'统计'}
+const weekWindow={from:6,until:24,kind:'plan'}
+const weekMode=()=>tab==='day'&&mode==='week'||tab==='tasks'&&selected.tasks==='weekTodo'
+function layoutOrder(key,names){
+  const container=$('#'+key)
+  const ids=[...new Set([...loadSet(key),...Object.keys(names)])].filter(k=>Object.hasOwn(names,k))
+  container.innerHTML=ids.map((id,i)=>`<div><span>${names[id]}</span>
+    <button aria-label="${names[id]}上移" data-index="${i}" data-delta="-1" ${i?'':'disabled'}>↑</button>
+    <button aria-label="${names[id]}下移" data-index="${i}" data-delta="1" ${i===ids.length-1?'disabled':''}>↓</button></div>`).join('')
+  container.onclick=e=>{
+    const {index,delta}=e.target.dataset
+    if(!delta)return
+    ids.splice(Number(index)+Number(delta),0,...ids.splice(Number(index),1))
+    saveSet(key,ids)
+    tabDefaults()
+  }
+  return Object.fromEntries(ids.map(id=>[id,names[id]]))
+}
 function tabDefaults(){
+  views.stats=sections.stats=layoutOrder('statsOrder',views.stats)
+  options.scopes=layoutOrder('scopeOrder',scopes)
+  const pick=$('#defaultScope')
+  pick.replaceChildren(new Option('上次打开的视图','last'),...Object.entries(options.scopes).map(([id,name])=>new Option(name,id)))
+  const saved=localStorage.getItem(prefKey('defaultScope'))
+  pick.value=Object.hasOwn(scopes,saved)?saved:'last'
+  pick.onchange=()=>{
+    localStorage.setItem(prefKey('defaultScope'),pick.value)
+    loadScope()
+  }
   $('#tabDefaults').replaceChildren(...Object.entries(sections).map(([key,choices])=>{
     const label=document.createElement('label'),select=document.createElement('select')
     label.textContent=sectionLabels[key]
@@ -75,7 +102,14 @@ function tabDefaults(){
     return label
   }))
 }
+function loadScope(){
+  const scope=localStorage.getItem(prefKey('defaultScope'))
+  const last=localStorage.getItem(prefKey('lastScope'))
+  options.scope=[scope,last,'actual'].find(id=>Object.hasOwn(scopes,id))
+  options.hidden=loadSet('stats:'+options.scope)
+}
 function enterTab(key){
+  if(key==='stats')loadScope()
   tab=key
   const choices=sections[key]
   if(!choices) return
@@ -158,7 +192,7 @@ $('#copyAPI').onclick=async e=>{
   }catch{copy.textContent='请长按地址复制'}
   setTimeout(()=>{copy.textContent='复制接口地址'},2000)
 }
-const controls=gridControls($('#panel'),{read:()=>state,send,message})
+const controls=gridControls($('#panel'),{read:()=>state,send,message,editTask,scheduleTask:t=>editEntry(t,null,true)})
 let mode=localStorage.getItem(preference)
 $('#precision').innerHTML=snapOptions
 $('#precision').onchange=e=>controls.setStep(e.target.value)
@@ -218,6 +252,11 @@ function render(data,status) {
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
     tabDefaults()
+    try{
+      const w=JSON.parse(localStorage.getItem(prefKey('weekWindow')))
+      if(Number.isInteger(w?.from)&&Number.isInteger(w.until)&&w.from>=0&&w.from<w.until&&w.until<=24)
+        Object.assign(weekWindow,{from:w.from,until:w.until,kind:w.kind==='entry'?'entry':'plan'})
+    }catch{}
     const initial=localStorage.getItem(prefKey('startup'))
     startup.value=Object.hasOwn(startupViews,initial)?initial:'home'
     arrange(loadSet('tabs'))
@@ -228,7 +267,7 @@ function render(data,status) {
     const last=localStorage.getItem(prefKey('lastPage'))
     if(!mini) selectView(open==='last'?(last!=='last' && Object.hasOwn(startupViews,last)?last:'home'):open)
     hiddenSummary=loadSet('summary',['free'])
-    options.hidden=loadSet('stats:'+options.scope)
+    loadScope()
   }
   running=data.entries.find(e=>!e.endTs)
   $('main').hidden=false
@@ -286,7 +325,7 @@ function draw() {
   const now=Date.now()
   const isHome=tab==='home'
   const timeline=!mini && tab==='day'
-  document.body.classList.toggle('slim-clock',!mini && ((timeline && mode==='list') || (tab==='tasks' && selected.tasks==='overlay')))
+  document.body.classList.toggle('slim-clock',!mini && ((timeline && mode==='list') || (tab==='tasks' && selected.tasks!=='todo')))
   document.body.dataset.tab=tab
   if(!mini){
     const last=timeline?mode:selected[tab]??tab
@@ -296,8 +335,8 @@ function draw() {
   $('.timer').hidden=isHome && !home.has('timer')
   $('.groups').hidden=isHome && !home.has('groups')
   $('aside').hidden=isHome && !home.has('timer') && !home.has('groups')
-  const weekly=timeline && mode==='week'
-  const blocks=(timeline && mode!=='list') || (tab==='tasks' && selected.tasks==='overlay')
+  const weekly=weekMode()
+  const blocks=(timeline && mode!=='list') || (tab==='tasks' && selected.tasks!=='todo')
   const fit=blocks && (compact.matches || document.body.classList.contains('focus-grid'))
   document.body.classList.toggle('block-view',blocks)
   document.body.classList.toggle('fit',fit)
@@ -357,8 +396,8 @@ function draw() {
   const expanded=[...panel.querySelectorAll('[data-expand-note][aria-expanded=true]')].map(b=>b.dataset.expandNote)
   if(mini) panel.innerHTML=taskList(now)
   else if(tab==='tasks') {
-    const overlay=selected.tasks==='overlay'
-    panel.innerHTML=(overlay?calendarView(state,day,now,'compare',icon,true).html:'')+(fit?'':taskList(now))
+    const calendar=selected.tasks==='overlay'?'compare':selected.tasks==='weekTodo'?'weekTodo':null
+    panel.innerHTML=(calendar?calendarView(state,day,now,calendar,icon,true,weekWindow).html:'')+(fit||calendar==='weekTodo'?'':taskList(now))
   } else if(tab==='stats') {
     const renderStats={pie:distributionView,waterfall:waterfallView,goals:goalsView}
     // Keep the search field (including IME composition and selection) live during sync.
@@ -394,15 +433,16 @@ function dayView(now) {
   const calendar=isHome?homeCalendarView(now):''
   const content=summary+calendar+charts+tasks
   if(!show('history')) return content
-  const history=`<section class="history"><div class="heading"><h2>流水账</h2>${state.undo&&!calendar?'<button class="link" data-undo>撤销上次操作</button>':''}<button class="link" data-add>${icon('plus')}补录</button></div>
+  const history=`<div class="heading"><h2>流水账</h2>${state.undo&&!calendar?'<button class="link" data-undo>撤销上次操作</button>':''}<button class="link" data-add>${icon('plus')}补录</button></div>
     ${rows.map(e=>{
       const c=category(e.category)
       const active=!e.endTs && live
-      return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
+      return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times" title="修改模式下长按时间拖动排序">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
         <span class="block"><b>${esc(c.name)}</b><small data-quick-note>${esc(e.notes||'添加备注')}</small></span>
         <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
-    }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}</section>`
-  return content+history
+    }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}`
+  if(!isHome)return `<section class="history ledger" data-day="${day}"><div>${history}</div>${tools(state.categories,false,icon)}</section>`
+  return content+`<section class="history">${history}</section>`
 }
 function homeCalendarView(now){
   const enabled=Object.entries(homeCalendars).filter(([id])=>home.has(id))
@@ -827,7 +867,7 @@ $('#panel').onclick=e=>{
   const b=e.target.closest('button')
   if(!b) {
     const lane=e.target.closest('[data-slot]')
-    if(lane) fillSlot(lane,e.clientX)
+    if(lane?.matches('.lane')) fillSlot(lane,e.clientX)
     return
   }
   if(b.dataset.summaryId){
@@ -870,7 +910,7 @@ $('#panel').onclick=e=>{
   if(d.taskscope){taskScope=d.taskscope;visibleDays=31;draw();return}
   if(d.newOn) return editTask(null,Number(d.newOn))
   if('moreDays' in d){visibleDays+=31;draw();return}
-  if(d.scope){options.scope=d.scope;options.hidden=loadSet('stats:'+d.scope);draw();return}
+  if(d.scope){localStorage.setItem(prefKey('lastScope'),d.scope);options.scope=d.scope;options.hidden=loadSet('stats:'+d.scope);draw();return}
   if(d.order){options.order[options.scope]=d.order;draw();return}
   if(d.hide){
     if(options.hidden.has(d.hide)) options.hidden.delete(d.hide)
@@ -1015,6 +1055,17 @@ $('#panel').oninput=e=>{
   $('#noteFeed').innerHTML=noteFeed(state,day,options)
 }
 $('#panel').onchange=e=>{
+  const id=e.target.id
+  if(['hourFrom','hourUntil','weekKind'].includes(id)){
+    const n=Number(e.target.value)
+    if(id==='weekKind')weekWindow.kind=e.target.value
+    if(id==='hourFrom'){weekWindow.from=n;weekWindow.until=Math.max(n+1,weekWindow.until)}
+    if(id==='hourUntil'){weekWindow.until=n;weekWindow.from=Math.min(n-1,weekWindow.from)}
+    localStorage.setItem(prefKey('weekWindow'),JSON.stringify(weekWindow))
+    controls.cancel()
+    draw()
+    return
+  }
   if(e.target.id==='daysCount'){
     const count=e.target.valueAsNumber
     if(Number.isSafeInteger(count) && count>0 && Number.isFinite(shiftDay(day,count))) customDays=count
@@ -1032,8 +1083,8 @@ function jumpWeek(delta){
   return shiftDay(day,delta)
 }
 $('#today').onclick=()=>{day=dayStart(Date.now());draw()}
-$('#prev').onclick=()=>{day=tab==='day'&&mode==='week'?jumpWeek(-7):shiftDay(day,-1);draw()}
-$('#next').onclick=()=>{day=tab==='day'&&mode==='week'?jumpWeek(7):shiftDay(day,1);draw()}
+$('#prev').onclick=()=>{day=weekMode()?jumpWeek(-7):shiftDay(day,-1);draw()}
+$('#next').onclick=()=>{day=weekMode()?jumpWeek(7):shiftDay(day,1);draw()}
 $('#day').onchange=e=>{if(e.target.value){day=new Date(e.target.value+'T00:00').getTime();draw()}}
 for(const b of document.querySelectorAll('nav button')) b.onclick=()=>{
   if(tab===b.dataset.tab){
@@ -1068,7 +1119,7 @@ try {
   setInterval(()=>{if(state)tick()},1000)
   setInterval(()=>{
     if(!state || document.hidden || mini || $('dialog[open]') || controls.busy() || document.activeElement?.id==='daysCount') return
-    if($('.needle') || (running && ($('[data-since]') || (tab==='stats' && selected.stats!=='waterfall')))) draw()
+    if(!$('.all-day[open]') && ($('.needle') || (running && ($('[data-since]') || (tab==='stats' && selected.stats!=='waterfall'))))) draw()
   },30000)
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(()=>navigator.serviceWorker.ready)

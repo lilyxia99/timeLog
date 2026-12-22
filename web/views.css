@@ -578,3 +578,104 @@ form .finish-timer input{width:20px;height:20px;accent-color:var(--brand)}
 @media(max-width:420px){
   nav svg{display:none}
 }
+
+/* Weekly columns use the same snap interval and palette as daily tracks. */
+.weekly{touch-action:none;user-select:none;-webkit-user-select:none;min-width:0}
+.weekly:after{content:attr(data-end)}
+.seven .workbench .weekly{margin-right:0}
+.seven{--rail:clamp(64px,12%,100px);--sep:8px;--column-gap:3px}
+.seven .weekline{margin-right:calc(var(--rail) + var(--sep) - var(--axis) - var(--column-gap))}
+.seven :is(.weekly,.weekline,.daystrip){gap:var(--column-gap)}
+@media(max-width:760px){.seven{--sep:5px;--column-gap:2px}}
+@media(max-width:440px){.seven{--rail:58px;--sep:4px}}
+@media(max-width:540px){.block-view .seven{--rail:clamp(56px,16vw,74px)}}
+@media(max-width:920px){.block-view .seven:has(.palette button:nth-child(14)){--rail:clamp(110px,30%,185px)}}
+@media(max-height:500px){.block-view .calendar.seven:has(.palette){--rail:26%}}
+.seven .daystrip button{min-width:0;overflow:hidden}
+.seven .daystrip small{max-width:100%;font-size:clamp(8px,2.1vw,11px)}
+.vslot{position:relative;cursor:crosshair}
+.vslot.marked:after{content:"";position:absolute;inset-inline:0;top:var(--from);height:var(--span);background:#2086ff55;box-shadow:inset 0 0 0 1.5px #1283ff;z-index:4;pointer-events:none}
+.weekcol .tile.done{opacity:.48;text-decoration:line-through}
+.weekly[data-tool=edit] .tile{cursor:grab}
+body[data-view=weekTodo] #panel{max-width:none}
+body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px)}
+.calendar select,.all-day summary{width:auto;flex:none;padding:3px 6px;min-height:24px;color:var(--brand);border-radius:6px;border:1px solid var(--line);background:var(--surface,white);font:inherit;cursor:pointer}
+.calendar #weekKind{font-size:13px}
+.hour-window{display:flex;align-items:center;gap:3px}
+#selection{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.actionline{justify-content:flex-start}
+.actionline button[data-undo],.actionline button[data-clear]{margin-left:auto}
+.all-day{position:relative;flex:none;z-index:7}
+.all-day summary{display:flex;align-items:center;list-style:none;font-weight:600;white-space:nowrap}
+.all-day summary::-webkit-details-marker{display:none}
+.all-menu{position:absolute;top:calc(100% + 4px);left:0;min-width:min(280px,76vw);padding:6px;background:var(--surface,white);box-shadow:0 6px 26px #0003;border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:48dvh;overscroll-behavior:contain}
+.all-day.lifting .all-menu{opacity:0;pointer-events:none}
+.actionline .all-menu button{display:flex;justify-content:space-between;text-align:left;width:100%;min-height:38px;gap:10px;font-size:13px}
+.all-menu [data-all]{touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}
+.all-menu [data-all]:before{content:"";background:var(--tag);height:18px;width:4px;flex:none;border-radius:4px}
+.all-menu [data-all] span{flex:1;max-width:46vw;text-overflow:ellipsis;overflow:hidden;color:var(--ink-text,inherit)}
+.all-menu small{color:var(--muted)}
+.all-menu .checked span{text-decoration:line-through;opacity:.65}
+.ledger{display:grid;grid-template-columns:minmax(0,1fr) clamp(60px,16%,104px);gap:10px;align-items:start}
+.ledger .tools{position:sticky;top:82px;height:min(75dvh,640px);min-height:0}
+.ledger .palette{display:grid;grid-auto-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+.ledger .palette button{min-height:0}
+.ledger[data-tool=edit] .entry{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ledger[data-tool=edit] .times{touch-action:none}
+.ledger[data-tool=edit] .times:before{content:"⠿ ";opacity:.65}
+.ledger .entry.lifting{opacity:.55}
+.ledger .entry.drop{outline:3px solid var(--brand);outline-offset:1px}
+.ledger .entry .block{min-width:0}
+.ledger[data-tool=edit] .palette{opacity:.55}
+#statSettings{margin-top:12px}
+#statSettings summary{color:var(--brand);cursor:pointer}
+:is(#statsOrder,#scopeOrder)>div{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+:is(#statsOrder,#scopeOrder) span{flex:1}
+:is(#statsOrder,#scopeOrder) button{width:44px;font-size:20px;color:var(--brand)}
+:is(#statsOrder,#scopeOrder) button:disabled{opacity:.25}
+.wheel.labeled{width:min(100%,480px);aspect-ratio:auto;container-type:inline-size}
+.pie-labels{width:100%;display:block;font:600 14px system-ui;overflow:visible}
+.labeled .donut{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42.45%}
+.labeled .donut>div{gap:1cqw;width:72%}
+.labeled .donut strong{font-size:5.1cqw}
+.labeled .donut small{font-size:3.7cqw}
+.dist-body:has(.labeled){grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:950px){
+  body[data-tab=stats] .dist-body:has(.labeled){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .ledger{padding:8px;gap:5px}
+  .ledger .tools{top:calc(50px + env(safe-area-inset-top));height:min(78dvh,540px)}
+  .ledger .entry{gap:5px;font-size:12px;padding:8px 6px}
+  .ledger .entry .times{font-size:11px}
+  .ledger .entry .block{padding-left:5px}
+  .ledger .heading{gap:2px}
+  .ledger .heading h2{font-size:14px}
+  .ledger .heading button{font-size:12px;padding:3px}
+  .calendar .actionline select,.all-day summary{padding:2px 3px;font-size:11px}
+  .calendar .heading .row{gap:4px}
+  body[data-view=weekTodo] .heading h2{display:none}
+  body[data-view=weekTodo] .heading .row{width:100%;justify-content:space-between}
+  .calendar .actionline{gap:3px}
+  .hour-window{gap:1px}
+}
+@media(max-width:410px){
+  body[data-view=weekTodo] .actionline select{appearance:none;padding:2px;font-size:10px}
+  body[data-view=weekTodo] .actionline button{padding-inline:1px}
+  .ledger .heading svg{display:none}
+}
+@media(max-height:500px){
+  .block-view .calendar .actionline{display:flex;min-height:18px}
+  .calendar .actionline select,.all-day summary{min-height:18px;padding:0 4px;font-size:10px}
+}
+
+.all-menu .all-pager{display:flex;align-items:center;justify-content:space-between}
+.all-menu .all-pager button{min-height:28px;width:auto;padding-inline:12px}
+.all-menu .all-pager span{color:var(--muted)}
+@media(max-height:500px){
+  .all-menu{max-height:62dvh}
+  .actionline .all-menu button{min-height:28px}
+}
+@media(max-width:370px){
+  body[data-view=weekTodo] .actionline:has([data-undo]) .hour-window select{max-width:39px}
+}

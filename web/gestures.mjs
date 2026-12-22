@@ -3,11 +3,7 @@ import {shiftDay} from './model.mjs'
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 const hour=3600000
-const hints={
-  record:'拖选时段后点右侧分类 · 未选时切换计时',
-  edit:'点方块查看详情 · 拖动可移动，拖两端调时长',
-  done:'点计划方块完成，再点可取消'
-}
+const policies=['ask','overwrite','gaps']
 
 export function availability(records,id,start,end){
   const hits=records.filter(r=>r.id!==id && r.startTs && r.startTs<end && (r.endTs??Infinity)>start)
@@ -38,7 +34,8 @@ export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅�
   dialog.querySelector('#keepOriginal').focus()
 }
 
-export function gridControls(panel,{read,send,message}) {
+export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
+  let sorting
   let tool='record',selection,drag,ignore,frame
   const bubble=document.createElement('output')
   bubble.className='range-preview'
@@ -46,7 +43,9 @@ export function gridControls(panel,{read,send,message}) {
   document.body.append(bubble)
   let step=Number(localStorage.getItem('timelog.snap'))
   if(![1,5,10,15,30].includes(step)) step=15
-  const grid=()=>panel.querySelector('.daily')
+  const grid=()=>panel.querySelector('.daily,.weekly,.ledger')
+  let policy=localStorage.getItem('timelog.collision')
+  if(!policies.includes(policy))policy='ask'
   const day=()=>Number(panel.querySelector('.calendar')?.dataset.day)
   // Resolve collisions before sending one versioned, undoable operation.
   function commitRange(s,source,category){
@@ -54,9 +53,14 @@ export function gridControls(panel,{read,send,message}) {
     if(source?.startTs===start && source.endTs===end) return
     const records=planned?read().todos:read().entries
     const {hits,gaps}=availability(records,source?.id,start,end)
-    const exact=!source && hits.length===1 && hits[0].startTs===start && hits[0].endTs===end
+    const exact=!s.task && !source && hits.length===1 && hits[0].startTs===start && hits[0].endTs===end
     function applyRange(startTs,endTs,overwrite=false){
       if(read().version!==version) return message(new Error('记录已更新，请重新选择时段'))
+      if(s.task){
+        const {id,text,notes='',category:cat}=s.task
+        return send({type:'seriesPlan',editing:true,id,text,notes,category:category??cat,
+          slots:[[id,startTs,endTs,crypto.randomUUID()]],endTs,overwrite})
+      }
       // Keep the original block ID and notes when repainting its entire range.
       if(exact && overwrite)
         return send({type:'reclassify',id:hits[0].id,planned,category})
@@ -64,6 +68,15 @@ export function gridControls(panel,{read,send,message}) {
       send({type,id:source?.id??crypto.randomUUID(),splitId:crypto.randomUUID(),startTs,endTs,category,overwrite})
     }
     if(!hits.length) return applyRange(start,end)
+    if(!source && policy==='overwrite')return applyRange(start,end,true)
+    if(!source && policy==='gaps'){
+      if(!gaps.length)return message(new Error('所选时段没有空白'))
+      if(s.task || gaps.length===1)return applyRange(...gaps[0])
+      if(gaps.length>90)return message(new Error('空白时段过多，请缩小范围'))
+      const slots=gaps.map(([a,b])=>[crypto.randomUUID(),a,b,crypto.randomUUID()])
+      return send({type:planned?'seriesPlan':'series',slots,id:slots[0][0],endTs:slots.at(-1)[2],
+        category,notes:'',text:read().categories.find(c=>c.id===category).name})
+    }
     const range=(a,b)=>stamp(a,true).slice(11)+' – '+(b===shiftDay(s.day,1)?'24:00:00':stamp(b,true).slice(11))
     const name=id=>read().categories.find(c=>c.id===id)?.name??'未分类'
     const description=exact ? range(start,end)+' · '+name(hits[0].category)+' → '+name(category)+'，保留原备注。' :
@@ -80,10 +93,10 @@ export function gridControls(panel,{read,send,message}) {
     const s=selection
     panel.querySelector('[data-clear]').hidden=!s
     const status=panel.querySelector('#selection')
-    const label=s?`${s.planned?'计划':'实际'} ${stamp(s.start)} – ${s.end===shiftDay(day(),1)?'24:00':stamp(s.end)}`:''
-    status.textContent=s?.invalid?s.invalid:s?label+(s.move?(s.overlap?' · 时段重叠':' · 松开保存'):s.overlap?' · 点分类处理重叠':' · 点分类记录'):hints[tool]
+    const label=s?`${s.planned?'计划':'实际'} ${stamp(s.start)} – ${s.end===shiftDay(s.day,1)?'24:00':stamp(s.end)}`:''
+    status.textContent=s?.invalid??label
     rail.classList.toggle('selecting',!!s)
-    for(const lane of rail.querySelectorAll('.lane')){
+    for(const lane of rail.querySelectorAll('.lane,.vslot')){
       const at=Number(lane.dataset.slot)
       const offset=Number(lane.dataset.offset)
       const left=s?Math.max(s.start,at):0, right=s?Math.min(s.end,at+hour*(1-offset)):0
@@ -101,9 +114,10 @@ export function gridControls(panel,{read,send,message}) {
     if(!lane) return
     const box=lane.getBoundingClientRect()
     if(box.bottom<0 || box.top>innerHeight) return
-    const anchor=drag?.x??(box.left+box.width*(parseFloat(lane.style.getPropertyValue('--from'))+
-      parseFloat(lane.style.getPropertyValue('--span'))/2)/100)
-    bubble.textContent=label+(s.invalid?' · '+s.invalid:s.overlap?' · 重叠':'')
+    const vertical=lane.matches('.vslot')
+    const anchor=drag?.x??(vertical?box.left+box.width/2:(box.left+box.width*(parseFloat(lane.style.getPropertyValue('--from'))+
+      parseFloat(lane.style.getPropertyValue('--span'))/2)/100))
+    bubble.textContent=label+(s.task&&!s.task.category?' · 点分类安排':'')+(s.invalid?' · '+s.invalid:s.overlap?' · 重叠':'')
     bubble.classList.toggle('warning',!!s.invalid || s.overlap)
     bubble.hidden=false
     const top=drag?.y??box.top
@@ -119,16 +133,24 @@ export function gridControls(panel,{read,send,message}) {
   }
   function refresh(){
     const el=grid()
-    if(!el || (selection && (selection.day!==day() || selection.store!==read().store ||
+    if(!el || el.matches('.ledger') || (selection && (selection.viewDay!==day() || selection.week!==el.matches('.weekly') || selection.store!==read().store ||
        selection.compare!==el.classList.contains('compare')))) cancel()
     if(!el) return
     if(selection && !selection.move){
+      if(selection.task){
+        const task=read().todos.find(t=>t.id===selection.task.id)
+        if(!task || task.startTs)return cancel()
+        selection.task=task
+      }
       selection.version=read().version
       selection.overlap=overlaps(selection)
     }
-    if(tool==='done' && !el.classList.contains('compare')) tool='record'
+    if(tool==='done' && !panel.querySelector('[data-tool=done]')) tool='record'
     el.dataset.tool=tool
-    panel.querySelector('#snap').value=String(step)
+    if(!el.matches('.ledger')){
+      panel.querySelector('#snap').value=String(step)
+      panel.querySelector('#collisionMode').value=policy
+    }
     for(const b of panel.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tool)
     paintPreview()
   }
@@ -137,6 +159,11 @@ export function gridControls(panel,{read,send,message}) {
     // Rows have fractional CSS heights on phones. Measure actual boundaries.
     const i=d.lanes.findIndex(l=>y<l.getBoundingClientRect().bottom)
     const lane=d.lanes.at(i),offset=Number(lane.dataset.offset)
+    if(d.week){
+      const box=lane.getBoundingClientRect()
+      const minutes=60*(clamp((y-box.top)/box.height,offset,1)-offset)
+      return Number(lane.dataset.slot)+Math.round(minutes/step)*step*60000
+    }
     const minute=60*(clamp((x-rect.left)/rect.width,offset,1)-offset)
     return Number(lane.dataset.slot)+Math.round(minute/step)*step*60000
   }
@@ -144,6 +171,10 @@ export function gridControls(panel,{read,send,message}) {
     return (s.planned?read().todos:read().entries).some(r=>r.id!==id && r.startTs<s.end && (r.endTs??Infinity)>s.start)
   }
   function preview(d,x,y){
+    if(d.week && d.row && !d.edge){
+      const lane=document.elementFromPoint(x,y)?.closest('.weekcol')?.querySelector('.vslot')
+      if(lane)Object.assign(d,track(lane))
+    }
     const at=point(d,x,y), unit=step*60000
     const last=d.planned?d.until:Math.min(Date.now(),d.until)
     let start=Math.min(d.anchor,at),end=Math.max(d.anchor,at)
@@ -151,18 +182,18 @@ export function gridControls(panel,{read,send,message}) {
     if(d.row && !invalid){
       const row=d.row
       // Vertical moves keep the exact minute even near a snap boundary.
-      const vertical=Math.abs(x-d.x0)<5
+      const vertical=!d.week && Math.abs(x-d.x0)<5
       const delta=(vertical?point(d,d.x0,y):at)-d.anchor
       const edge=vertical && Math.abs(delta)>=hour?null:d.edge
       if(edge==='start'){
-        start=clamp(row.startTs+delta,d.day,row.endTs-60000)
+        start=clamp(row.startTs+delta,d.first,row.endTs-60000)
         end=row.endTs
       }else if(edge==='end'){
         start=row.startTs
         end=clamp(row.endTs+delta,row.startTs+60000,d.until)
       }else{
         const length=row.endTs-row.startTs
-        start=clamp(row.startTs+delta,d.day,d.until-length)
+        start=clamp(row.startTs+delta,d.first,d.until-length)
         end=start+length
       }
     }else if(start===end){
@@ -173,7 +204,7 @@ export function gridControls(panel,{read,send,message}) {
       if(!d.row && start<last) end=last
       else invalid='未来时间请用计划'
     }
-    selection={start,end,planned:d.planned,day:d.day,compare:d.compare,version:d.version,store:read().store,
+    selection={start,end,viewDay:day(),week:!!d.week,task:d.task,planned:d.planned,day:d.day,compare:d.compare,version:d.version,store:read().store,
       move:!!d.row,invalid,reverse:at<d.anchor}
     selection.overlap=overlaps(selection,d.row?.id)
     paintPreview()
@@ -189,25 +220,102 @@ export function gridControls(panel,{read,send,message}) {
       frame=requestAnimationFrame(autoScroll)
     }
   }
+  function track(lane){
+    const column=lane.closest('.weekcol')
+    const date=column?Number(column.dataset.date):day()
+    const planned=lane.dataset.type==='plan'
+    const lanes=[...(column??grid()).querySelectorAll('[data-type="'+lane.dataset.type+'"]')]
+    return {week:!!column,day:date,first:column?Number(lanes[0].dataset.slot):date,planned,lanes,compare:grid().matches('.compare'),
+      until:column?Number(lanes.at(-1).dataset.slot)+hour:shiftDay(date,1)}
+  }
+  function taskPreview(d,x,y){
+    d.menu.classList.add('lifting')
+    const under=document.elementFromPoint(x,y)
+    const lane=under?.closest('.lane')??under?.closest('.weekcol')?.querySelector('.vslot')
+    selection=null
+    if(!lane || lane.dataset.type!=='plan')return paintPreview()
+    Object.assign(d,track(lane))
+    const start=Math.min(point(d,x,y),d.until-step*60000)
+    selection={start,end:Math.min(d.until,start+Math.max(30,step)*60000),day:d.day,
+      viewDay:day(),week:d.week,planned:true,task:d.task,compare:d.compare,version:d.version,store:read().store}
+    selection.overlap=overlaps(selection)
+    paintPreview()
+  }
+  // The left time label is the drag handle on touch screens, so the rest
+  // of the ledger still scrolls and accepts inline note edits.
+  function sortable(el){
+    const row=read().entries.find(r=>r.id===el?.dataset.entry)
+    const date=Number(grid().dataset.day)
+    return row?.endTs && row.startTs>=date && row.endTs<=shiftDay(date,1)
+  }
+  panel.addEventListener('pointerdown',e=>{
+    const row=e.target.closest('.ledger .entry')
+    if(tool!=='edit'||!row||!e.isPrimary||e.button!==0||e.target.closest('[data-quick-note],textarea'))return
+    const d=sorting={row,x:e.clientX,y:e.clientY,id:e.pointerId,version:read().version}
+    d.timer=setTimeout(()=>{
+      if(!sortable(row))return message(new Error('仅可排序当天已结束的记录'))
+      row.setPointerCapture(d.id)
+      row.classList.add('lifting')
+      d.active=true
+    },340)
+  })
+  function endSort(e){
+    const d=sorting
+    if(!d || d.id!==e.pointerId)return
+    clearTimeout(d.timer)
+    sorting=null
+    if(!d.active)return
+    d.row.classList.remove('lifting')
+    d.target?.classList.remove('drop')
+    ignore=d.id
+    if(e.type==='pointerup' && d.target && d.version===read().version)
+      send({type:'reorderEntries',id:d.row.dataset.entry,to:d.target.dataset.entry})
+  }
+  panel.addEventListener('pointermove',e=>{
+    const d=sorting
+    if(!d||d.id!==e.pointerId)return
+    if(!d.active){
+      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>8)endSort(e)
+      return
+    }
+    if(e.clientY<65 || e.clientY>innerHeight-35)window.scrollBy(0,e.clientY<65?-12:12)
+    d.target?.classList.remove('drop')
+    const row=document.elementFromPoint(e.clientX,e.clientY)?.closest('.ledger .entry')
+    d.target=row && row!==d.row && sortable(row)?row:null
+    d.target?.classList.add('drop')
+  })
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,endSort)
   panel.addEventListener('pointerdown',e=>{
     ignore=null
-    const lane=e.target.closest('.lane')
-    if(!lane || e.button!==0 || !e.isPrimary || tool==='done') return
-    const planned=lane.dataset.type==='plan'
+    if(e.button!==0 || !e.isPrimary || tool==='done')return
+    const base={pointer:e.pointerId,x0:e.clientX,y0:e.clientY,version:read().version}
+    const item=e.target.closest('[data-all]')
+    if(item && tool==='record'){
+      const task=read().todos.find(t=>t.id===item.dataset.all)
+      if(!task || !panel.querySelector('[data-type=plan]'))return
+      drag={...base,task,menu:item.closest('details')}
+      item.setPointerCapture(e.pointerId)
+      return
+    }
+    const lane=e.target.closest('.lane')??e.target.closest('.weekcol')?.querySelector('.vslot')
+    if(!lane)return
+    const d={...base,...track(lane)}
+    const {planned,until}=d
     const tile=e.target.closest('.tile')
-    const date=day(),until=shiftDay(date,1)
-    const d={pointer:e.pointerId,x0:e.clientX,y0:e.clientY,version:read().version,
-      lanes:[...grid().querySelectorAll(`[data-type="${lane.dataset.type}"]`)],planned,
-      day:date,until,compare:grid().classList.contains('compare')}
     d.anchor=point(d,e.clientX,e.clientY)
     if(tool==='edit'){
       if(!tile) return
       d.row=(planned?read().todos:read().entries).find(r=>r.id===(tile.dataset.plan??tile.dataset.entry))
       if(!d.row) return
       if(!d.row.endTs) d.blocked='请先停止计时'
-      else if(d.row.startTs<date || d.row.endTs>until) d.blocked='跨日请点按编辑'
+      else if(d.row.startTs<d.first || d.row.endTs>until) d.blocked='超出显示范围，请点按编辑'
       const bounds=tile.getBoundingClientRect()
-      if(bounds.width>=18 && d.row.endTs-d.row.startTs>=60000){
+      if(d.week){
+        if(bounds.height>28){
+          if(e.clientY-bounds.top<8)d.edge='start'
+          if(bounds.bottom-e.clientY<8)d.edge='end'
+        }
+      }else if(bounds.width>=18 && d.row.endTs-d.row.startTs>=60000){
         const grip=Math.min(e.pointerType==='touch'?26:18,bounds.width*0.28)
         if(e.clientX-bounds.left<grip && d.row.startTs>=Number(lane.dataset.slot)) d.edge='start'
         if(bounds.right-e.clientX<grip && d.row.endTs<=Number(lane.dataset.slot)+hour) d.edge='end'
@@ -228,6 +336,7 @@ export function gridControls(panel,{read,send,message}) {
     drag.moved=true
     drag.x=e.clientX
     drag.y=e.clientY
+    if(drag.task)return taskPreview(drag,e.clientX,e.clientY)
     preview(drag,e.clientX,e.clientY)
     cancelAnimationFrame(frame)
     frame=requestAnimationFrame(autoScroll)
@@ -239,6 +348,17 @@ export function gridControls(panel,{read,send,message}) {
     cancelAnimationFrame(frame)
     if(!d.moved && Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<5) return
     ignore=d.pointer
+    if(d.task){
+      taskPreview(d,e.clientX,e.clientY)
+      d.menu.classList.remove('lifting')
+      d.menu.open=false
+      if(selection?.task?.category){
+        const range=selection
+        cancel()
+        commitRange(range,null,range.task.category)
+      }else if(!selection)message(new Error('请拖到计划时间栏'))
+      return
+    }
     preview(d,e.clientX,e.clientY)
     if(d.row && selection?.invalid){
       const reason=selection.invalid
@@ -254,7 +374,8 @@ export function gridControls(panel,{read,send,message}) {
     panel.addEventListener(type,e=>{
       if(drag?.pointer!==e.pointerId) return
       ignore=drag.pointer
-      if(drag.row) cancel()
+      drag.menu?.classList.remove('lifting')
+      if(drag.row || drag.task) cancel()
       else {drag=null;paintPreview()}
     })
   }
@@ -264,10 +385,44 @@ export function gridControls(panel,{read,send,message}) {
     cancel()
   }
   panel.addEventListener('change',e=>{if(e.target.id==='snap') setStep(e.target.value)})
+  panel.addEventListener('change',e=>{
+    if(e.target.id==='collisionMode'){
+      policy=e.target.value
+      localStorage.setItem('timelog.collision',policy)
+    }
+  })
+  document.addEventListener('pointerdown',e=>{
+    const menu=panel.querySelector('.all-day[open]')
+    if(menu && !menu.contains(e.target))menu.open=false
+  })
   function click(e) {
     const b=e.target.closest('button')
-    if(ignore!=null && e.target.closest('.daily')){
+    if(ignore!=null && e.target.closest('.daily,.weekly,.all-day,.ledger .entry')){
       ignore=null
+      return true
+    }
+    if(b?.dataset.page){
+      const menu=b.closest('.all-menu')
+      const items=[...menu.querySelectorAll('[data-all]')]
+      const pages=Math.ceil(items.length/4)
+      const n=Number(menu.dataset.index??0)+Number(b.dataset.page)
+      menu.dataset.index=n
+      items.forEach((item,i)=>item.hidden=Math.floor(i/4)!==n)
+      menu.querySelector('.all-pager span').textContent=(n+1)+' / '+pages
+      menu.querySelector('[data-page="-1"]').disabled=n===0
+      menu.querySelector('[data-page="1"]').disabled=n===pages-1
+      return true
+    }
+    if(b?.dataset.all){
+      const task=read().todos.find(t=>t.id===b.dataset.all)
+      b.closest('details').open=false
+      if(tool==='done')send({type:'check',id:task.id,done:!task.done})
+      else if(tool==='edit') editTask(task)
+      else if(selection?.planned && !selection.invalid){
+        const range={...selection,task}
+        if(!task.category){selection=range;paintPreview()}
+        else{cancel();commitRange(range,null,task.category)}
+      }else scheduleTask(task)
       return true
     }
     if(b?.dataset.tool){
@@ -291,12 +446,13 @@ export function gridControls(panel,{read,send,message}) {
         cancel()
         commitRange(range,null,category)
       }else{
+        if(grid()?.matches('.ledger') && tool==='edit')return true
         const active=read().entries.find(r=>!r.endTs)
         if(active?.category!==category) send({type:'start',category,at:Date.now(),id:crypto.randomUUID(),target:active?.id??null})
       }
       return true
     }
-    if(!e.target.closest('.daily')) return false
+    if(!e.target.closest('.daily,.weekly')) return false
     if(tool==='done'){
       const row=read().todos.find(t=>t.id===b?.dataset.plan)
       if(row) send({type:'check',id:row.id,done:!row.done})
@@ -305,5 +461,5 @@ export function gridControls(panel,{read,send,message}) {
     if(selection){cancel();return true}
     return false
   }
-  return {refresh,click,cancel,setStep,getStep:()=>step,busy:()=>!!drag,selected:()=>!!selection}
+  return {refresh,click,cancel,setStep,getStep:()=>step,busy:()=>!!drag||!!sorting,selected:()=>!!selection}
 }

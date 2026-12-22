@@ -73,6 +73,35 @@ function recent(state,day,now){
       <i>${bars}</i>${new Date(d).getDate()}日</button>`
   }).join('')}</div></section>`
 }
+// Lay out the two sides independently and keep leader lines in angular order.
+function pieLabels(parts,total,capacity,rotation){
+  let angle=rotation*Math.PI/180
+  const points=parts.filter(c=>c.ms).map(c=>{
+    const mid=angle+Math.PI*c.ms/total
+    angle+=2*Math.PI*c.ms/total
+    return {c,x:Math.sin(mid),y:-Math.cos(mid)}
+  })
+  const sides=[-1,1].map(side=>points.filter(p=>p.x*side>=0).sort((a,b)=>a.y-b.y))
+  const height=Math.max(234,Math.max(...sides.map(s=>s.length))*34+8)
+  const labels=sides.map((items,i)=>{
+    const sign=i?1:-1
+    let last=-height/2-16
+    return items.map(({c,x,y},index)=>{
+      const top=Math.max(last+34,Math.min(y*107,height/2-18-34*(items.length-1-index)))
+      last=top
+      const chars=Array.from(c.name)
+      const name=chars.length>8?chars.slice(0,7).join('')+'…':c.name
+      const ratio=c.ms/capacity
+      return `<g><title>${esc(c.name)} · ${percent(ratio)}</title>
+        <polyline fill="none" stroke="${c.colorHex}" stroke-width="1.6" points="${x*90},${y*90} ${x*94},${y*94} ${sign*96},${y*94} ${sign*111},${top} ${sign*117},${top}"/>
+        <text x="${sign*121}" y="${top-2}" text-anchor="${i?'start':'end'}" fill="currentColor"
+          ${chars.length>5?'textLength="82" lengthAdjust="spacingAndGlyphs"':''}>${esc(name)}</text>
+        <text x="${sign*121}" y="${top+13}" text-anchor="${i?'start':'end'}" fill="var(--muted)">${ratio<0.0005?'&lt;0.1%':percent(ratio)}</text></g>`
+    }).join('')
+  }).join('')
+  return `<svg class="pie-labels" viewBox="-212 ${-height/2} 424 ${height}">${labels}</svg>`
+}
+
 export function distributionView(state,day,now,options) {
   const {scope,hidden}=options
   const order=options.order[scope]??(scope==='target'?'clock':'desc')
@@ -82,12 +111,16 @@ export function distributionView(state,day,now,options) {
   const groups=items.slice().sort((a,b)=>order==='asc'?a.ms-b.ms:b.ms-a.ms)
   const visible=groups.filter(c=>!hidden.has(c.id))
   const amount=visible.reduce((n,c)=>n+c.ms,0)
+  // Put the median slice boundary at twelve to spread small labels over both sides.
+  const sectors=visible.filter(c=>c.ms>0)
+  const rotation=useClock || sectors.length<4?0:
+    -360*sectors.slice(0,Math.floor(sectors.length/2)).reduce((n,c)=>n+c.ms,0)/amount
   let pos=0
   const stops=useClock?rows.flatMap(r=>{
     if(hidden.has(r.category)) return []
     const a=r.from/capacity*100,b=r.to/capacity*100
     return [`var(--gap) ${a}%`,`${byId.get(r.category).colorHex} ${a}% ${b}%`,`var(--gap) ${b}%`]
-  }):visible.filter(c=>c.ms>0).map(c=>{
+  }):sectors.map(c=>{
     const start=pos
     pos+=c.ms/amount*100
     return `${c.colorHex} ${start}% ${pos}%`
@@ -104,11 +137,12 @@ export function distributionView(state,day,now,options) {
     ${allocations.map(a=>`<button class="statrow" data-allocate="${a.id}"><i class="dot" style="background:${byId.get(a.category).colorHex}"></i>
     <span>${esc(byId.get(a.category).name)}</span>${clock(a.startMin)} – ${clock(a.endMin)} ›</button>`).join('')||
     '<p class="hint">设置理想的一天。每个时段每天通用，不会写入实际记录。</p>'}</section>`:''
-  return `<section class="distribution"><div class="pills scopes">${switches('scope',scopes,scope)}</div>
+  return `<section class="distribution"><div class="pills scopes">${switches('scope',options.scopes??scopes,scope)}</div>
     <div class="pills sort">${switches('order',choices,order)}</div>
-    <div class="dist-body"><div class="wheel ${useClock?'dial':''}">
+    <div class="dist-body"><div class="wheel ${useClock?'dial':'labeled'}">
     ${useClock?'<span>00</span><span>06</span><span>12</span><span>18</span>':''}
-    <div class="donut" style="--gap:${hidden.has('free')?'#f7f9f8':'#e4ebe8'};background:${stops.length?'conic-gradient('+stops.join(',')+')':'var(--gap)'}">
+    ${useClock?'':pieLabels(sectors,amount,capacity,rotation)}
+    <div class="donut" style="--gap:${hidden.has('free')?'#f7f9f8':'#e4ebe8'};background:${stops.length?'conic-gradient(from '+rotation+'deg, '+stops.join(',')+')':'var(--gap)'}">
       ${target&&useClock?'<button id="allocateDial" aria-label="点选表盘分配时间"></button>':''}
       <div><small>${label}</small><strong>${duration(Math.round(shown))}</strong>
       <small>${percent(shown/capacity)}</small></div>

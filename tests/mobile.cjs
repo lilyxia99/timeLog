@@ -154,7 +154,7 @@ const {randomUUID}=require('node:crypto')
       }
     }
     await cycle('day','mode',['grid','week','list'])
-    await cycle('tasks','view',['overlay','todo','overlay'])
+    await cycle('tasks','view',['overlay','todo','weekTodo','overlay'])
     await cycle('stats','view',['pie','waterfall','goals','pie'])
     for(const tab of ['day','stats']){
       await page.tap('nav [data-tab='+tab+']')

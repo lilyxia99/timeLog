@@ -165,6 +165,25 @@ export function changes(state, op) {
       return {[key]:ids.map(id=>records.get(id)).filter(Boolean),deleted:ids.filter(id=>!records.has(id)),
         undo:{[key]:ids.map(id=>original.get(id)).filter(Boolean),deleted:ids.filter(id=>!original.has(id)),operationId:op.operationId}}
     }
+    case 'reorderEntries': {
+      // Keep gaps in their original positions between consecutive records.
+      const sorted=entries.slice().sort((a,b)=>a.startTs-b.startTs)
+      const a=sorted.findIndex(r=>r.id===op.id),b=sorted.findIndex(r=>r.id===op.to)
+      requireValue(a>=0 && b>=0 && a!==b,'请选择另一条记录')
+      const lo=Math.min(a,b),rows=sorted.slice(lo,Math.max(a,b)+1)
+      requireValue(rows.every(r=>r.endTs && r.endTs>=r.startTs) &&
+        rows.at(-1).endTs-rows[0].startTs<=26*3600000,'只可排序当天已结束的记录')
+      const order=rows.slice()
+      order.splice(b-lo,0,...order.splice(a-lo,1))
+      let cursor=rows[0].startTs
+      const moved=order.map((r,i)=>{
+        if(i) cursor+=rows[i].startTs-rows[i-1].endTs
+        const startTs=cursor
+        cursor+=r.endTs-r.startTs
+        return {...r,startTs,endTs:cursor}
+      })
+      return {entries:moved,undo:{entries:rows,operationId:op.operationId}}
+    }
     case 'undoPaint': {
       if(!state.undo || op.target!==state.undo.operationId) throw new Conflict('记录已更新，无法撤销')
       const {operationId,...inverse}=state.undo

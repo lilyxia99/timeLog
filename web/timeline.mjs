@@ -100,15 +100,19 @@ function daily(data,plans,cats,now,compare) {
   const rows=data.slots.map((s,i)=>`${expected[i]??''}<span class="hour">${hourName(s.key)}</span>${actual[i]}`).join('')
   return `<div class="daily ${compare?'compare':''}" style="--count:${data.slots.length}">${titles}<span></span>${ticks}${rows}</div>`
 }
-function weekly(days,cats,day,now) {
+function weekly(days,cats,day,now,planned,from,until) {
+  days=days.map(d=>({...d,slots:d.slots.filter(s=>s.key>=from && s.key<until)}))
   const keys=[...new Set(days.flatMap(d=>d.slots.map(s=>s.key)))].sort((a,b)=>a-b)
   const pct=100/keys.length
   const axis=keys.map(k=>`<span class="hour">${hourName(k)}</span>`).join('')
   const columns=days.map(data=>{
-    const background=keys.map(key=>`<div class="cell ${data.slots.some(s=>s.key===key)?'':'skipped'}"></div>`).join('')
+    const background=keys.map(key=>{
+      const slot=data.slots.find(s=>s.key===key)
+      return slot?`<div class="cell vslot" data-slot="${slot.start}" data-offset="${slot.offset}" data-type="${planned?'plan':'entry'}"></div>`:'<div class="cell skipped"></div>'
+    }).join('')
     const blocks=data.rows.map(row=>{
       const c=cats.get(row.category)
-      const label=tag(row,c,false,data.date)
+      const label=tag(row,c,planned,data.date)
       const segments=[]
       for (const part of fragments(row,data.slots)) {
         const index=keys.indexOf(part.key)
@@ -116,15 +120,15 @@ function weekly(days,cats,day,now) {
         if(prev && prev.to===index+part.a) prev.to=index+part.b
         else segments.push({from:index+part.a,to:index+part.b})
       }
-      return segments.map(({from,to})=>`<button class="tile" ${label.attrs}
+      return segments.map(({from,to})=>`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};top:${pct*from}%;height:${pct*(to-from)}%">
         <span>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span></button>`).join('')
     }).join('')
     const current=data.slots.find(s=>s.start<=now && now<s.end)
     const marker=current?`<i class="needle" style="top:${pct*(keys.indexOf(current.key)+current.offset+(now-current.start)/hour)}%"></i>`:''
-    return `<div class="weekcol ${data.date===day?'selected':''}">${background}${blocks}${marker}</div>`
+    return `<div data-date="${data.date}" class="weekcol ${data.date===day?'selected':''}">${background}${blocks}${marker}</div>`
   }).join('')
-  return `<div class="weekly" style="--count:${keys.length}"><div class="hours">${axis}</div>${columns}</div>`
+  return `<div class="weekly" data-end="${pad(until)}" style="--count:${keys.length}"><div class="hours">${axis}</div>${columns}</div>`
 }
 function strip(days,day,now,todos) {
   return `<div class="weekline"><button data-shift="-7" aria-label="上周" title="上周">‹</button>
@@ -134,7 +138,7 @@ function strip(days,day,now,todos) {
 export function taskStrip(todos,day,now) {
   return strip(weekDays(day).map(date=>({date,rows:[]})),day,now,todos)
 }
-function tools(categories,compare,icon) {
+export function tools(categories,compare,icon) {
   const modes=compare?{record:'记录',edit:'修改',done:'完成'}:{record:'记录',edit:'修改'}
   return `<div class="tools">
     <div class="palette">${categories.map(c=>`<button data-paint="${c.id}" style="${colors(c)}" title="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>
@@ -143,30 +147,53 @@ function tools(categories,compare,icon) {
   </div>`
 }
 export const snapOptions=[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟</option>`).join('')
-export function calendarView(state,day,now,mode,icon,tasks=false) {
-  const week=mode==='week', compare=mode==='compare'
+function allDay(state,day){
+  const rows=state.todos.filter(t=>!t.startTs && dayStart(t.date)===day)
+  const pages=Math.ceil(rows.length/4)
+  return `<details class="all-day"><summary>全天待办 ${rows.length} ▾</summary>
+    <div class="all-menu">${pages>1?`<div class="all-pager"><button data-page="-1" disabled>上一页</button><span>1 / ${pages}</span><button data-page="1">下一页</button></div>`:''}
+    ${rows.map((t,i)=>{
+      const c=state.categories.find(c=>c.id===t.category)
+      return `<button ${i>=4?'hidden':''} data-all="${t.id}" class="${t.done?'checked':''}" style="--tag:${c?.colorHex??'var(--muted)'}"><span>${t.done?'✓ ':''}${esc(t.text)}</span><small>${esc(c?.name??'未分类')}</small></button>`
+    }).join('')||'<p class="hint">当天没有未排时的待办</p>'}
+    <button data-quick-task>＋ 添加待办</button></div></details>`
+}
+function hoursPicker(id,value,min,max,label){
+  return `<select id="${id}" aria-label="${label}">${Array.from({length:max-min+1},(_,i)=>
+    `<option value="${i+min}" ${value===i+min?'selected':''}>${pad(i+min)}:00</option>`).join('')}</select>`
+}
+export function calendarView(state,day,now,mode,icon,tasks=false,windowHours={from:6,until:24,kind:'plan'}) {
+  const agenda=mode==='weekTodo',week=mode==='week'||agenda,compare=mode==='compare'
+  const {from,until,kind}=windowHours
+  const planned=agenda && kind==='plan'
   const days=weekDays(day).map(date=>({date,slots:hourSlots(date),rows:slices(state.entries,date,now)}))
   const selected=days.find(d=>d.date===day)
   const plans=compare?slices(state.todos.filter(t=>t.startTs),day,now):[]
   const cats=new Map(state.categories.map(c=>[c.id,c]))
-  const grid=week?weekly(days,cats,day,now):daily(selected,plans,cats,now,compare)
+  const shown=planned?days.map(d=>({...d,rows:slices(state.todos.filter(t=>t.startTs),d.date,now)})):days
+  const grid=week?weekly(shown,cats,day,now,planned,agenda?from:0,agenda?until:24):daily(selected,plans,cats,now,compare)
   const rows=week?days.flatMap(d=>d.rows):selected.rows
   const total=sum(rows)
   const live=rows.some(e=>!e.endTs) && (week?days:[selected]).some(d=>d.date===dayStart(now))
   const focus=document.body.classList.contains('focus-grid')
   const html=`<section class="calendar ${week?'seven':''}" data-day="${day}">
-    <div class="heading"><h2>${week?'不周山':compare?'计划与变化':day===dayStart(now)?'今日方块':'每日方块'}</h2>
+    <div class="heading"><h2>${agenda?'周待办':week?'不周山':compare?'计划与变化':day===dayStart(now)?'今日方块':'每日方块'}</h2>
     <div class="row">
       ${tasks?`<button class="link quick-task" data-quick-task>${icon('plus')}待办</button>`:''}
-      ${week?'':`<select id="snap" aria-label="拖选精度">${snapOptions}</select>`}
+      ${agenda?`<select id="weekKind" aria-label="周待办内容"><option value="plan">计划</option><option value="entry" ${planned?'':'selected'}>实际</option></select>`:''}
+      <select id="snap" aria-label="拖选精度">${snapOptions}</select>
       <button id="expand" aria-pressed="${focus}">${icon(focus?'shrink':'expand')}${focus?'退出全屏':'全屏'}</button>
     </div></div>
     ${strip(days,day,now,tasks?state.todos:null)}
-    ${week?grid:`<div class="actionline"><span id="selection" aria-live="polite"></span><button data-clear hidden>取消</button>
-      ${state.undo?'<button data-undo>撤销上次操作</button>':''}</div>
-      <div class="workbench">${grid}${tools(state.categories,compare,icon)}</div>`}
+    <div class="actionline">
+      ${tasks?allDay(state,day):''}
+      <select id="collisionMode" aria-label="记录重叠时"><option value="ask">每次询问</option><option value="overwrite">直接覆盖</option><option value="gaps">只填空白</option></select>
+      ${agenda?`<div class="hour-window">${hoursPicker('hourFrom',from,0,23,'显示开始小时')}–${hoursPicker('hourUntil',until,1,24,'显示结束小时')}</div>`:''}
+      <span id="selection" aria-live="polite"></span><button data-clear hidden>取消</button>
+      ${state.undo?'<button data-undo aria-label="撤销上次操作">撤销</button>':''}</div>
+    <div class="workbench">${grid}${tools(state.categories,compare||planned,icon)}</div>
     <div class="chartfoot"><span>${week?'全周':'当日'}已记录 <b ${live?'data-since="'+(now-total)+'"':''}>${duration(total)}</b></span>
-      <span>${compare?'计划 '+duration(sum(plans)):week?'点日期查看当天':'每行 1 小时'}</span></div>
+      <span>${agenda?'显示 '+pad(from)+':00 – '+pad(until)+':00':compare?'计划 '+duration(sum(plans)):week?'点日期查看当天':'每行 1 小时'}</span></div>
   </section>`
   return {html,rows,live}
 }

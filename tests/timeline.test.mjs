@@ -208,3 +208,19 @@ test('repeat batch preserves split notes, validates all dates and undoes in a si
   assert.deepEqual(db.read().snapshot.entries.map(r=>r.id),[id])
   assert.equal(db.read().snapshot.entries[0].endTs,base+72*hour)
 })
+
+test('ledger reordering preserves each duration, notes, gaps and supports undo',t=>{
+  const db=openStore(':memory:')
+  t.after(()=>db.close())
+  const {store,categories}=db.read().snapshot
+  const send=op=>db.write({operationId:randomUUID(),deviceId:randomUUID(),store,version:db.version,...op})
+  const ids=[randomUUID(),randomUUID(),randomUUID()]
+  for(const [i,start,end] of [[0,1,2],[1,4,6],[2,7,10]])
+    send({type:'add',id:ids[i],category:categories[i].id,startTs:start*hour,endTs:end*hour,notes:String(i)})
+  const rows=()=>db.read().snapshot.entries.sort((a,b)=>a.startTs-b.startTs)
+  const before=rows()
+  const {patch}=send({type:'reorderEntries',id:ids[2],to:ids[0]})
+  assert.deepEqual(rows().map(r=>[r.notes,r.startTs/hour,r.endTs/hour]),[['2',1,4],['0',6,7],['1',8,10]])
+  send({type:'undoPaint',target:patch.undo.operationId})
+  assert.deepEqual(rows(),before)
+})
