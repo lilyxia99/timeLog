@@ -49,7 +49,7 @@ function carryPlan(page,from,to,category){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},projectGroups,titleTemplate,timeZone,rule,catalogProperties,actualPage},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},projectGroups,titleTemplate,noteTime,timeZone,rule,catalogProperties,actualPage},http,spacing){
   // Reuse the import mapping without changing the persistent queue identity.
   const categoryField=projectGroups?rule?.category:f?.category || rule?.category
   let schema,last=0
@@ -152,7 +152,10 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       throw problem('原计划页面编号已改变，未重复创建或覆盖',-1)
     const existing=matches[0]?.properties?.[f.start]?.date
     const dates={start}
-    if(row.day || running){
+    if(note && noteTime){
+      dates.start=noteTime==='end'?end:start
+      dates.end=noteTime==='range' && row.endTs!=null?end:null
+    }else if(row.day || running){
       dates.end=null
     }else if(dateMode==='start'){
       if(existing?.end) dates.end=existing.end
@@ -168,6 +171,16 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     }
     if((note || titleTemplate) && matches.length) delete properties[f.title]
     else if(titleTemplate) properties[f.title]={title:rich(noteTitle(titleTemplate,row.startTs??row.date,timeZone,row.category))}
+    if(note && noteTime && row.noteTemplate){
+      const render=ts=>noteTitle(row.noteTemplate,ts,timeZone,row.category)
+      const normalized=text=>text.trim().replace(/\s+/g,' ')
+      const page=matches[0]
+      const title=normalized((page?.properties?.[f.title]?.title??[]).map(x=>x.plain_text??x.text?.content??'').join(''))
+      const generated=[Date.parse(page?.created_time),Date.parse(existing?.start),row.previousTime]
+        .some(ts=>Number.isFinite(ts) && normalized(render(ts))===title)
+      const expected=render(noteTime==='end'?row.endTs:row.startTs)
+      if(!page || (generated && title!==normalized(expected)))properties[f.title]={title:rich(expected)}
+    }
     if(actual && !matches[0]?.properties?.['实际时间']?.relation?.length)
       properties['实际时间']={relation:[{id:actual}]}
     if((linked && !note) || (row.onlyStatus && matches.length)){
@@ -211,7 +224,14 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     }
     if(key.startsWith('todo:') && row.occurrence && schema['仅这一次']?.type==='checkbox')
       properties['仅这一次']={checkbox:!!row.exception}
-    if(note && row.linkOnly){
+    if(note && row.verifyTime){
+      // Only reconcile the two time-derived fields and any missing actual link.
+      // Notion can round a date to whole minutes or display a different offset.
+      const sameMinute=(a,b)=>a && b?Math.floor(Date.parse(a)/60000)===Math.floor(Date.parse(b)/60000):!a && !b
+      if(sameMinute(existing?.start,dates.start) && sameMinute(existing?.end,dates.end))delete properties[f.start]
+      for(const name of Object.keys(properties))if(![f.start,f.title,'实际时间'].includes(name))delete properties[name]
+      if(!Object.keys(properties).length)return row.boundPage
+    }else if(note && row.linkOnly){
       if(!matches.length || !actual)return row.boundPage
       for(const field of Object.keys(properties))if(field!==f.id && field!=='实际时间')delete properties[field]
     }
@@ -235,7 +255,7 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
         }
       }
       const saved=await call('pages/'+page.id,{properties},'PATCH',valid)
-      if(note && !row.linkOnly && valid()){
+      if(note && !row.linkOnly && !row.verifyTime && valid()){
         const content=saved?.properties?.[f.notes]?.rich_text
         if(saved?.id!==page.id || !Array.isArray(content) ||
           content.map(t=>t.plain_text??t.text?.content).join('').replaceAll('\r\n','\n')!==row.notes.replaceAll('\r\n','\n'))
@@ -279,7 +299,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     if(row && accepts(row) && !binding(row.id))queue(row)
   }
   const accepts=row=>{
-    if(notes) return !!row?.notes?.trim() && row.startTs>0 && (!filter || filter.includes(row.category))
+    if(notes) return !!row?.notes?.trim() && (config.noteTime!=='end' || row.endTs>row.startTs) && row.startTs>0 && (!filter || filter.includes(row.category))
     const original=row && config.origin?.(row.id)
     if(original) return original.source===source && (tasks || row.endTs>row.startTs)
     if(plans && row){
@@ -359,7 +379,8 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     const onlyStatus=tasks && old && old.done!==row.done && old.text===row.text && old.startTs===row.startTs &&
       old.endTs===row.endTs && old.date===row.date && skipCategory
     const projectId=plans && row.projectId && (row.projectId!==old?.projectId || payload(row.id).projectId===row.projectId)?row.projectId:undefined
-    put.run(scope,key,randomUUID(),JSON.stringify({projectId,move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs,pageId:page.get(scope,key)?.id}))
+    const previousTime=notes?(payload(row.id).previousTime??old?.[config.noteTime==='end'?'endTs':'startTs']):undefined
+    put.run(scope,key,randomUUID(),JSON.stringify({previousTime,projectId,move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -380,7 +401,8 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       else if(notes){
         const old=read().entries.find(e=>e.id===row.id)
         const known=exists.get(scope,key)
-        if((on && row.notes!==old?.notes) || (known && (row.notes!==old?.notes ||
+        const endpointChanged=['range','end'].includes(config.noteTime) && row.endTs!==old?.endTs
+        if((on && (row.notes!==old?.notes || (endpointChanged && config.noteTime==='end' && old?.endTs===null))) || (known && (endpointChanged || row.notes!==old?.notes ||
            row.startTs!==old?.startTs || (f.category && row.category!==old?.category)))) queue(row)
       }else if(on || exists.get(scope,key)) queue(row)
     }
@@ -440,7 +462,10 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
         const {projectId,move,onlyStatus,onlyCategory,skipCategory,linkOnly,pageId:boundPage}=JSON.parse(job.payload)
         row={...entry,projectId,move,boundPage:(plans || notes || live) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(notes){
-          row.endTs=row.startTs
+          row.noteTemplate=config.titleTemplate===undefined?config.getNoteTitle?.()??defaultNoteTitle:config.titleTemplate
+          row.verifyTime=JSON.parse(job.payload).verifyTime
+          row.previousTime=JSON.parse(job.payload).previousTime
+          if(!config.noteTime)row.endTs=row.startTs
           if(config.titleTemplate===undefined) row.text=noteTitle(config.getNoteTitle?.()??defaultNoteTitle,row.startTs,config.timeZone,row.category)
         }
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
@@ -461,6 +486,11 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       }
       if(valid()) transaction(()=>{
         const payload={pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs}
+        if(notes && config.noteTime && !row.verifyTime && !row.linkOnly){
+          db.prepare("UPDATE notion_jobs SET payload=?,due=?,attempts=0,error=NULL WHERE scope=? AND key=? AND revision=?")
+            .run(JSON.stringify({...payload,verifyTime:true,previousTime:row.previousTime}),Date.now()+30000,...args)
+          return
+        }
         if(created && plans && row.occurrence && !f.end && config.dateMode==='range'){
           db.prepare("UPDATE notion_jobs SET payload=?,due=?,attempts=0,error=NULL WHERE scope=? AND key=? AND revision=?")
             .run(JSON.stringify({...payload,verifyDeadline:true}),Date.now()+30000,...args)

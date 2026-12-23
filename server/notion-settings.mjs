@@ -45,6 +45,10 @@ function route(input,categories){
     categoryPages[id]=page
   }
   const extra={}
+  if(kind==='notes' && input.noteTime!==undefined){
+    if(!['start','range','end'].includes(input.noteTime))throw new Invalid('请选择备注日期对应的时间')
+    extra.noteTime=input.noteTime
+  }
   if(input.titleTemplate!==undefined){
     if(input.titleTemplate!==null){
       try{noteTitle(input.titleTemplate,Date.now(),'UTC','分类')}

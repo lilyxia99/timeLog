@@ -1,7 +1,7 @@
 // Limit this worker to its own application shell on shared portal origins.
 const base=new URL(self.registration.scope)
 const prefix='timelog-next-shell:'+base.pathname+':'
-const cacheName=prefix+'v22'
+const cacheName=prefix+'v23'
 const paths=['','mini','style.css','views.css','app.mjs','routines.mjs','calendar.mjs','gestures.mjs','stats.mjs','timeline.mjs','sync.mjs','notion-ui.mjs','model.mjs','icon.svg','manifest.webmanifest']
   .map(path=>new URL(path,base).href)
 self.addEventListener('install',event=>event.waitUntil(

@@ -189,7 +189,7 @@ function routeEditor($,categories,status,display){
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
         <label>同步内容<select data-kind><option value="entries">实际时间块</option><option value="notes">实际时间块备注（独立库）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
-        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'时间范围或分列模式下，开始计时就建页，停止时补上结束时间。「正在进行」复选框会同步更新。只写开始或结束时，停表后同步。'}</p>
+        <p class="hint">${notes?'只发送新增或修改的非空备注，清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'时间范围或分列模式下，开始计时就建页，停止时补上结束时间。「正在进行」复选框会同步更新。只写开始或结束时，停表后同步。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
         ${plans && r.categories?`<label>分类筛选<select data-filter><option value="include">只同步所选分类</option><option value="exclude">同步所选以外的分类</option></select></label>`:''}
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`
@@ -246,6 +246,17 @@ function routeEditor($,categories,status,display){
       for(const [field,label] of Object.entries(labels)){
         if(field==='done' && !tasks) continue
         if(notes && field==='minutes') continue
+        if(field==='start' && notes){
+          const label=document.createElement('label')
+          label.innerHTML='<span>记录日期取自</span><select data-note-time><option value="start">实际开始时间</option><option value="range">实际开始和结束时间</option><option value="end">实际结束时间</option></select>'
+          const select=label.querySelector('select')
+          select.value=r.noteTime??'start'
+          select.onchange=()=>{dirty=true;r.noteTime=select.value;render()}
+          const help=document.createElement('p')
+          help.className='hint'
+          help.textContent={start:'只写开始时间。修改备注不会改变时间。',range:'计时中先写开始，停止后自动补齐结束。',end:'停止计时后才发送备注，日期和自动标题都使用结束时间。'}[select.value]
+          card.append(label,help)
+        }
         if(field==='start' && !notes){
           const choice=document.createElement('label')
           choice.textContent='时间写入方式'
@@ -323,7 +334,7 @@ function routeEditor($,categories,status,display){
     box.innerHTML=`<label>自定义新页面标题<input type="checkbox"></label>
       <div><input aria-label="标题模板" maxlength="160" spellcheck="false">
       <p class="hint" aria-live="polite"></p><div class="noteCodes"></div>
-      <button class="link">恢复默认</button> · 仅新建时按开始时间生成</div>`
+      <button class="link">恢复默认</button> · ${r.kind==='notes'?(r.noteTime==='end'?'按实际结束时间生成':'按实际开始时间生成'):'仅新建时按开始时间生成'}</div>`
     const [toggle,input]=box.querySelectorAll('input')
     const body=box.querySelector('div')
     toggle.checked=r.titleTemplate!=null
@@ -480,7 +491,7 @@ function routeEditor($,categories,status,display){
   })
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:status()?.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
-      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate}))})
+      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate,noteTime})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate,noteTime:kind==='notes'?noteTime??'start':undefined}))})
     display(data)
     reset()
     for(const route of routes)await schema(route,true)

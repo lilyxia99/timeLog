@@ -712,3 +712,42 @@ test('project groups only export the chosen page and formatted titles are create
   const patch=remote.calls.at(-1).body.properties
   assert.ok(!patch.项目 && !patch.标题)
 })
+
+for(const noteTime of ['start','range','end'])test('note timestamp reconciliation: '+noteTime,async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'timelog-clock-'))
+  const remote=mock()
+  const db=openStore(':memory:',null,{...remote,settingsPath:join(dir,'private.json')})
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
+  const route={kind:'notes',noteTime,categories:null,dataSourceId:randomUUID(),titleTemplate:'{HH}:{mm}',
+    fields:{title:'标题',id:'ID',start:'时间',notes:'备注'}}
+  await db.notion.control({action:'save',token:config.token,timeZone:'America/New_York',routes:[route]})
+  await enable(db)
+  const start='2026-12-22T21:45:00.000Z',end='2026-12-22T22:30:00.000Z'
+  const id=randomUUID(),write=writer(db)
+  write({type:'start',id,at:Date.parse(start),target:null,notes:''})
+  write({type:'note',id,notes:'记录'})
+  await db.notion.run()
+  if(noteTime==='end')assert.equal(remote.pages.length,0)
+  else assert.deepEqual(remote.pages[0].properties.时间.date,{start,end:null})
+  write({type:'stop',target:id,at:Date.parse(end)})
+  await db.notion.run()
+  const [page]=remote.pages
+  const expected={start:noteTime==='end'?end:start,end:noteTime==='range'?end:null}
+  const title=noteTime==='end'?'17:30':'16:45'
+  assert.deepEqual(page.properties.时间.date,expected)
+  assert.equal(page.properties.标题.title[0].text.content,title)
+  page.created_time='2026-12-23T00:00:00.000Z'
+  page.properties.时间.date={start:page.created_time,end:null}
+  page.properties.标题.title=[{plain_text:'19:00'}]
+  const now=Date.now()
+  t.mock.method(Date,'now',()=>now+31000)
+  await db.notion.run()
+  assert.deepEqual(page.properties.时间.date,expected)
+  assert.equal(page.properties.标题.title[0].text.content,title)
+  assert.deepEqual(Object.keys(remote.calls.at(-1).body.properties).sort(),['时间','标题'])
+  page.properties.标题.title=[{plain_text:'自定义标题'}]
+  write({type:'note',id,notes:'更新'})
+  await db.notion.run()
+  assert.equal(page.properties.标题.title[0].plain_text,'自定义标题')
+  assert.equal(remote.pages.length,1)
+})
