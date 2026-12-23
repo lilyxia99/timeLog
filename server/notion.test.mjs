@@ -740,11 +740,18 @@ for(const noteTime of ['start','range','end'])test('note timestamp reconciliatio
   page.properties.时间.date={start:page.created_time,end:null}
   page.properties.标题.title=[{plain_text:'19:00'}]
   const now=Date.now()
-  t.mock.method(Date,'now',()=>now+31000)
+  let offset=31000
+  t.mock.method(Date,'now',()=>now+offset)
   await db.notion.run()
   assert.deepEqual(page.properties.时间.date,expected)
   assert.equal(page.properties.标题.title[0].text.content,title)
   assert.deepEqual(Object.keys(remote.calls.at(-1).body.properties).sort(),['时间','标题'])
+  page.properties.标题.title=[{plain_text:'19:00'}]
+  offset+=31000
+  await db.notion.run()
+  assert.deepEqual(Object.keys(remote.calls.at(-1).body.properties),['标题'])
+  assert.equal(page.properties.标题.title[0].text.content,title)
+  assert.equal(db.notion.status().pending,0)
   page.properties.标题.title=[{plain_text:'自定义标题'}]
   write({type:'note',id,notes:'更新'})
   await db.notion.run()

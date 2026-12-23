@@ -230,6 +230,9 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       const sameMinute=(a,b)=>a && b?Math.floor(Date.parse(a)/60000)===Math.floor(Date.parse(b)/60000):!a && !b
       if(sameMinute(existing?.start,dates.start) && sameMinute(existing?.end,dates.end))delete properties[f.start]
       for(const name of Object.keys(properties))if(![f.start,f.title,'实际时间'].includes(name))delete properties[name]
+      // A date write can trigger a delayed title rewrite in the destination.
+      // Re-read once after a repair, without resending content or looping.
+      row.recheckTitle=!!properties[f.start] && !!row.noteTemplate && row.verifyTime===true
       if(!Object.keys(properties).length)return row.boundPage
     }else if(note && row.linkOnly){
       if(!matches.length || !actual)return row.boundPage
@@ -486,9 +489,9 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       }
       if(valid()) transaction(()=>{
         const payload={pageId,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs}
-        if(notes && config.noteTime && !row.verifyTime && !row.linkOnly){
+        if(notes && config.noteTime && (!row.verifyTime || row.recheckTitle) && !row.linkOnly){
           db.prepare("UPDATE notion_jobs SET payload=?,due=?,attempts=0,error=NULL WHERE scope=? AND key=? AND revision=?")
-            .run(JSON.stringify({...payload,verifyTime:true,previousTime:row.previousTime}),Date.now()+30000,...args)
+            .run(JSON.stringify({...payload,verifyTime:row.recheckTitle?'afterDate':true,previousTime:row.previousTime}),Date.now()+30000,...args)
           return
         }
         if(created && plans && row.occurrence && !f.end && config.dateMode==='range'){
