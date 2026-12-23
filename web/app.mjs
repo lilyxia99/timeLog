@@ -43,7 +43,8 @@ systemDark.onchange=setTheme
 setTheme()
 const zonePicker=$('#zone')
 const zoneKey='timelog.zone:'+location.pathname
-const systemZone=Intl.DateTimeFormat().resolvedOptions().timeZone
+let systemZone=Intl.DateTimeFormat().resolvedOptions().timeZone
+let systemOffset=new Date().getTimezoneOffset()
 zonePicker.add(new Option('跟随系统 · '+systemZone,''))
 const popular={'America/New_York':'纽约','Asia/Shanghai':'北京 / 上海','America/Los_Angeles':'洛杉矶','Europe/London':'伦敦','Asia/Tokyo':'东京','Asia/Hong_Kong':'香港','UTC':'协调世界时'}
 for(const id of new Set([...Object.keys(popular),...(Intl.supportedValuesOf?.('timeZone')??[])])){
@@ -51,15 +52,32 @@ for(const id of new Set([...Object.keys(popular),...(Intl.supportedValuesOf?.('t
 }
 zonePicker.value=localStorage.getItem(zoneKey)??''
 if(zonePicker.selectedIndex<0)zonePicker.value=''
-setZone(zonePicker.value)
-let sourceZone,rawState
+setZone(zonePicker.value||systemZone)
+let sourceZone,serverZone,rawState
 function viewData(data){
   return {...data,todos:data.todos.map(t=>t.startTs?t:{...t,date:dayStart(instant(wall(t.date,sourceZone)))})}
 }
+// Keep the cached midnights and the wall clock in the same zone until
+// the entire view can switch together, including after waking from sleep.
+function refreshZone(){
+  if(document.hidden || !state || inlineNote || controls.busy() || $('dialog[open]'))return
+  const next=Intl.DateTimeFormat().resolvedOptions().timeZone
+  systemOffset=new Date().getTimezoneOffset()
+  if(next===systemZone)return
+  systemZone=next
+  zonePicker.options[0].textContent='跟随系统 · '+next
+  if(!serverZone)sourceZone=next
+  if(!zonePicker.value)applyZone()
+}
+window.addEventListener('focus',refreshZone)
+document.addEventListener('visibilitychange',refreshZone)
 zonePicker.onchange=()=>{
-  const today=day===latestDay,previous=wall(day)
   localStorage.setItem(zoneKey,zonePicker.value)
-  setZone(zonePicker.value)
+  applyZone()
+}
+function applyZone(){
+  const today=day===latestDay,previous=wall(day)
+  setZone(zonePicker.value||systemZone)
   latestDay=dayStart(Date.now())
   day=today?latestDay:dayStart(instant(previous))
   controls.cancel()
@@ -325,7 +343,8 @@ function render(data,status) {
     state?.undo?.operationId===data.undo?.operationId && !status.conflict && $('#conflict').hidden
   const storeChanged=data.store!==state?.store
   rawState=data
-  sourceZone=status.calendarZone||systemZone
+  serverZone=status.calendarZone
+  sourceZone=serverZone||systemZone
   state=viewData(data)
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
@@ -379,6 +398,7 @@ function render(data,status) {
 function tick() {
   if (document.hidden) return
   const now=Date.now()
+  if(new Date(now).getTimezoneOffset()!==systemOffset)refreshZone()
   if (latestDay!==dayStart(now)) {
     if(day===latestDay) day=dayStart(now)
     latestDay=dayStart(now)
