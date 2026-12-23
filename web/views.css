@@ -746,8 +746,8 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
 .usage-filter button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
 .custom-dates input{flex:1;min-width:0;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px}
 @media(max-width:480px){.distribution .pills button{font-size:11px;padding-inline:0}.distribution .scopes{gap:1px}}
-#noteCodes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-#noteCodes button{background:var(--soft,#e7edea);font-size:12px;padding:5px 8px;min-height:32px}
+.noteCodes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.noteCodes button{background:var(--soft,#e7edea);font-size:12px;padding:5px 8px;min-height:32px}
 #noteExample{overflow-wrap:anywhere;font-size:14px;color:var(--brand)}
 
 .catalog-bar{display:flex;align-items:center;justify-content:space-between;font-weight:600;gap:8px;margin-bottom:8px}
@@ -766,3 +766,11 @@ body[data-view=weekTodo] .weekly:not(.fit .weekly){height:clamp(460px,66vh,880px
   .catalog-grid .rule-item{gap:5px}
   .catalog-grid .heading button{padding-inline:0;font-size:12px}
 }
+
+.todo[style]{background:color-mix(in srgb,var(--task-color) 14%,transparent);border-radius:9px;padding-inline:8px;margin-block:4px;border-left:3px solid color-mix(in srgb,var(--task-color) 65%,transparent)}
+.naming,.project-map{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.naming input:not([type=checkbox]),.project-map input[type=search]{width:100%;min-width:0}
+.project-map>div{max-height:210px;overflow:auto;overscroll-behavior:contain}
+.project-map label[hidden]{display:none!important}
+.project-map label:has(:disabled){opacity:.55}
+.project-map label input{flex:none}

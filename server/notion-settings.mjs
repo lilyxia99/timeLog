@@ -44,7 +44,28 @@ function route(input,categories){
     if(!categories.some(c=>c.id===id) || !uuid(page)) throw new Invalid('分类页面编号无效')
     categoryPages[id]=page
   }
-  return {dataSourceId,kind,...(Object.keys(categoryPages).length?{categoryPages}:{}),...(input.exclude?{exclude:true}:{}),fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
+  const extra={}
+  if(input.titleTemplate!==undefined){
+    if(input.titleTemplate!==null){
+      try{noteTitle(input.titleTemplate,Date.now(),'UTC','分类')}
+      catch(e){throw new Invalid(e.message)}
+    }
+    extra.titleTemplate=input.titleTemplate?.trim()??null
+  }
+  if(input.projectGroups && kind==='plans' && fields.category){
+    const seen=new Set()
+    extra.projectGroups={}
+    for(const [id,pages] of Object.entries(input.projectGroups)){
+      if(!categories.some(c=>c.id===id) || (ids && ids.includes(id)===!!input.exclude)) continue
+      if(!Array.isArray(pages))throw new Invalid('项目列表无效')
+      for(const page of pages){
+        if(!uuid(page)||seen.has(page))throw new Invalid('同一项目只能对应一个分类')
+        seen.add(page)
+      }
+      extra.projectGroups[id]=pages
+    }
+  }
+  return {dataSourceId,kind,...extra,...(Object.keys(categoryPages).length?{categoryPages}:{}),...(input.exclude?{exclude:true}:{}),fields,dateMode:mode,categories:ids===null?null:[...new Set(ids)].sort()}
 }
 
 // All workers share one request budget, even during discovery and verification.
@@ -242,16 +263,26 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
     }
     try{new Intl.DateTimeFormat('en',{timeZone:body.timeZone})}catch{throw new Invalid('时区无效')}
     for(const r of routes){
+      const prior=config.routes.find(x=>x.dataSourceId===r.dataSourceId && x.kind===r.kind && x.fields.id===r.fields.id)
+      if(prior && r.kind==='plans' && prior.dateMode===r.dateMode && config.timeZone===body.timeZone)
+        r.syncIdentity=prior.syncIdentity??{fields:prior.fields,categories:prior.categories}
       const schema=await client(token,r.dataSourceId,r.fields).verify()
       r.name=title(schema)||r.dataSourceId
       const property=schema.properties[r.fields.category]
       if(property?.type==='relation'){
         const pages=await relationPages(call,property)
+        if(r.projectGroups){
+          const available=new Set(pages.map(p=>p.id))
+          if(Object.values(r.projectGroups).flat().some(id=>!available.has(id)))throw new Invalid('项目不存在，请刷新分类关联')
+          r.projectNames=Object.fromEntries(pages.filter(p=>Object.values(r.projectGroups).some(ids=>ids.includes(p.id))).map(p=>[p.id,p.name]))
+          delete r.categoryPages
+          continue
+        }
         for(const c of read().categories){
           if(r.categories && r.categories.includes(c.id)===!!r.exclude) continue
           if(!pages.some(p=>p.id===r.categoryPages?.[c.id])) throw new Invalid('请选择分类关联页面：'+c.name)
         }
-      }else delete r.categoryPages
+      }else {delete r.categoryPages;delete r.projectGroups}
     }
     if(closed) throw new Invalid('服务正在关闭')
     const rules=config.inbound?.rules.filter(rule=>routes.some(r=>r.dataSourceId===rule.source && r.kind===rule.kind && r.dateMode==='range'))

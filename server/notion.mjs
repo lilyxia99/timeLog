@@ -49,9 +49,9 @@ function carryPlan(page,from,to,category){
 }
 
 // Only validated source IDs and page IDs can be used as path components.
-export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},rule,catalogProperties,actualPage},http,spacing){
+export function destination({dataSourceId:source,token,fields:f,dateMode,categoryPages={},projectGroups,titleTemplate,timeZone,rule,catalogProperties,actualPage},http,spacing){
   // Reuse the import mapping without changing the persistent queue identity.
-  const categoryField=f?.category || rule?.category
+  const categoryField=projectGroups?rule?.category:f?.category || rule?.category
   let schema,last=0
   async function call(path,body,method=body?'POST':'GET',valid){
     const wait=last+spacing-Date.now()
@@ -166,7 +166,8 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
     const properties={
       [f.id]:{rich_text:rich(external)},[f.title]:{title:rich(row.text??row.category)},[f.start]:{date:dates}
     }
-    if(key.startsWith('note:') && matches.length) delete properties[f.title]
+    if((note || titleTemplate) && matches.length) delete properties[f.title]
+    else if(titleTemplate) properties[f.title]={title:rich(noteTitle(titleTemplate,row.startTs??row.date,timeZone,row.category))}
     if(actual && !matches[0]?.properties?.['实际时间']?.relation?.length)
       properties['实际时间']={relation:[{id:actual}]}
     if((linked && !note) || (row.onlyStatus && matches.length)){
@@ -203,6 +204,10 @@ export function destination({dataSourceId:source,token,fields:f,dateMode,categor
       if(row.onlyCategory && matches.length){
         for(const name of Object.keys(properties)) if(name!==categoryField) delete properties[name]
       }
+    }
+    if(row.projectId && projectGroups?.[row.categoryId]?.includes(row.projectId)){
+      if(schema[f.category]?.type!=='relation')throw problem(fieldError)
+      properties[f.category]={relation:[{id:row.projectId}]}
     }
     if(key.startsWith('todo:') && row.occurrence && schema['仅这一次']?.type==='checkbox')
       properties['仅这一次']={checkbox:!!row.exception}
@@ -252,7 +257,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     Object.values(f).some(v=>typeof v!=='string'||!v.trim()) || new Set(Object.values(f)).size!==Object.keys(f).length)
     throw new Invalid(fieldError)
   const remote=destination(config,http,spacing)
-  const identity=[source,read().store,f]
+  const identity=[source,read().store,config.syncIdentity?.fields??f]
   const notes=config.kind==='notes'
   if(notes) identity.push('notes')
   const plans=config.kind==='plans'
@@ -263,7 +268,8 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
   if(tasks) identity.push(config.kind,config.timeZone)
   if(config.exclude) identity.push('exclude')
   const filter=config.categories
-  if(filter) identity.push(filter)
+  const scopedFilter=config.syncIdentity?config.syncIdentity.categories:filter
+  if(scopedFilter) identity.push(scopedFilter)
   if(['start','end'].includes(config.dateMode)) identity.push(config.dateMode)
   // Single-endpoint mappings retain their existing closed-only behavior.
   const live=config.kind==='entries' && ['range','split'].includes(config.dateMode)
@@ -352,7 +358,8 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       old.text===row.text && old.notes===row.notes && old.startTs===row.startTs && old.endTs===row.endTs && old.date===row.date)
     const onlyStatus=tasks && old && old.done!==row.done && old.text===row.text && old.startTs===row.startTs &&
       old.endTs===row.endTs && old.date===row.date && skipCategory
-    put.run(scope,key,randomUUID(),JSON.stringify({move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs,pageId:page.get(scope,key)?.id}))
+    const projectId=plans && row.projectId && (row.projectId!==old?.projectId || payload(row.id).projectId===row.projectId)?row.projectId:undefined
+    put.run(scope,key,randomUUID(),JSON.stringify({projectId,move,onlyStatus,onlyCategory,skipCategory,startTs:row.startTs??row.date,endTs:row.endTs??row.date??row.startTs,pageId:page.get(scope,key)?.id}))
   }
   const current=db.prepare('SELECT 1 FROM notion_jobs WHERE scope=? AND key=? AND revision=?')
   const finish=db.prepare("UPDATE notion_jobs SET status='done',payload=?,error=NULL WHERE scope=? AND key=? AND revision=?")
@@ -430,11 +437,11 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
         if(!accepts(entry)){drop.run(scope,job.key);return}
-        const {move,onlyStatus,onlyCategory,skipCategory,linkOnly,pageId:boundPage}=JSON.parse(job.payload)
-        row={...entry,move,boundPage:(plans || notes || live) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
+        const {projectId,move,onlyStatus,onlyCategory,skipCategory,linkOnly,pageId:boundPage}=JSON.parse(job.payload)
+        row={...entry,projectId,move,boundPage:(plans || notes || live) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}
         if(notes){
           row.endTs=row.startTs
-          row.text=noteTitle(config.getNoteTitle?.()??defaultNoteTitle,row.startTs,config.timeZone,row.category)
+          if(config.titleTemplate===undefined) row.text=noteTitle(config.getNoteTitle?.()??defaultNoteTitle,row.startTs,config.timeZone,row.category)
         }
         if(tasks && !entry.startTs) row.day=calendar.format(entry.date)
       }

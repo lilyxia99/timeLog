@@ -24,48 +24,8 @@ export function notionSettings(categories){
   const toggle=$('#notionEnabled'),file=$('#iosFile'),submit=$('#iosSend')
   let status,active=false,pending=false,queuedAction,timer,selected=[]
   const editor=routeEditor($,categories,()=>status,display)
-  const template=$('#noteTemplate'),saveTitle=$('#saveNoteTitle'),result=$('#noteResult')
-  let editingTitle=false
-  function previewTitle(){
-    const zone=status.timeZone
-    try{
-      const example=instant(Date.UTC(2026,11,22,15,47,5),zone)
-      $('#noteExample').textContent='示例 · '+noteTitle(template.value,example,zone,'创作')+'（'+zone+'）'
-      saveTitle.disabled=false
-    }catch(err){
-      $('#noteExample').textContent=err.message
-      saveTitle.disabled=true
-    }
-  }
-  template.oninput=()=>{editingTitle=true;result.textContent='';previewTitle()}
-  for(const [code,label] of Object.entries({YYYY:'年',MM:'月',DD:'日',h:'12 小时',hh:'补零',HH:'24 小时',mm:'分',ss:'秒',A:'AM/PM',分类:'分类名'})){
-    const b=document.createElement('button')
-    b.textContent='{'+code+'} '+label
-    b.onclick=()=>{
-      template.setRangeText('{'+code+'}',template.selectionStart,template.selectionEnd,'end')
-      template.focus()
-      template.oninput()
-    }
-    $('#noteCodes').append(b)
-  }
-  $('#resetNoteTitle').onclick=()=>{template.value=defaultNoteTitle;template.oninput()}
-  saveTitle.onclick=async()=>{
-    $('#noteNaming').inert=true
-    try{
-      const data=await request('notion',{action:'noteTitle',template:template.value})
-      editingTitle=false
-      display(data)
-      result.textContent='已保存到服务器'
-    }catch(err){result.textContent=err.message}
-    finally{$('#noteNaming').inert=false}
-  }
   function display(data){
     status=data
-    $('#noteNaming').hidden=!data.routes?.some(r=>r.kind==='notes')
-    if(!editingTitle && !$('#noteNaming').hidden){
-      template.value=data.noteTitle??defaultNoteTitle
-      previewTitle()
-    }
     $('#notionPull').hidden=!data.inbound || !data.enabled
     $('#futureTasks').hidden=!data.enabled || !data.inbound || !data.routes?.some(r=>r.kind==='plans')
     $('#futureTasks').disabled=pending
@@ -185,6 +145,21 @@ function routeEditor($,categories,status,display){
   const list=$('#sourceList'),cards=$('#routes')
   const labels={title:'标题',id:'唯一编号（文本）',start:'开始时间',end:'结束时间',category:'分类',minutes:'分钟',notes:'备注',done:'完成状态（复选框）'}
   let routes=[],cursor,dirty=false
+  const connect=$('#connectNotion')
+  let snapshot
+  function autoRead(){
+    if(!connect.open || !routes.some(r=>!r.options))return
+    if(panel.inert)return
+    work(async()=>{
+      const failures=[]
+      for(const r of routes){
+        if(r.options)continue
+        try{await schema(r,true)}catch(e){failures.push(r.name+' · '+e.message)}
+      }
+      return failures.join('；')||'字段已读取'
+    })
+  }
+  connect.ontoggle=autoRead
   function load(data,force=false){
     panel.hidden=!data.editable
     if(!data.editable) return
@@ -192,13 +167,17 @@ function routeEditor($,categories,status,display){
     $('#saveKey').textContent=data.hasToken?'更新密钥':'保存密钥'
     $('#keyState').textContent=data.hasToken?'服务器已保存 · 留空沿用':'验证后保存在服务器'
     $('#saveSources').disabled=!!data.enabled
+    $('#saveSources').textContent=data.enabled?'请先暂停自动同步':'保存并验证'
     $('#disconnectNotion').hidden=!data.removable
     $('#disconnectNotion').disabled=data.enabled
     key.placeholder=data.hasToken?'密钥已保存，留空沿用':'输入 API Key'
-    if(!force && (dirty||JSON.stringify(routes)===JSON.stringify(data.routes))) return
+    if(!force && (dirty||snapshot===JSON.stringify(data.routes))) return
+    snapshot=JSON.stringify(data.routes)
     routes=structuredClone(data.routes)
+    for(const r of routes)if(r.kind==='notes' && r.titleTemplate===undefined)r.titleTemplate=data.noteTitle??defaultNoteTitle
     dirty=false
     render()
+    autoRead()
   }
   function render(){
     cards.replaceChildren()
@@ -210,7 +189,7 @@ function routeEditor($,categories,status,display){
       card.className='source-card'
       card.innerHTML=`<div class="row"><strong>${esc(r.name)}</strong><button class="link">移除</button></div>
         <label>同步内容<select data-kind><option value="entries">实际时间块</option><option value="notes">实际时间块备注（独立库）</option><option value="plans">仅计划时间块</option><option value="todos">待办（含计划）</option></select></label>
-        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，首次标题按「情绪备注页面标题」模板生成。清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'时间范围或分列模式下，开始计时就建页，停止时补上结束时间。「正在进行」复选框会同步更新。只写开始或结束时，停表后同步。'}</p>
+        <p class="hint">${notes?'只发送新增或修改的非空备注，日期为实际开始时间，清空备注会保留已有页面。':plans?'只同步有起止时间的计划，不含未排期的待办。':tasks?'未安排时间的待办只写日期，计划写入所选时间范围。可将完成状态映射到复选框。':'时间范围或分列模式下，开始计时就建页，停止时补上结束时间。「正在进行」复选框会同步更新。只写开始或结束时，停表后同步。'}</p>
         <label>同步全部分类<input type="checkbox" ${r.categories===null?'checked':''}></label>
         ${plans && r.categories?`<label>分类筛选<select data-filter><option value="include">只同步所选分类</option><option value="exclude">同步所选以外的分类</option></select></label>`:''}
         <div class="route-choices" ${r.categories===null?'hidden':''}></div>`
@@ -218,6 +197,9 @@ function routeEditor($,categories,status,display){
       kind.value=r.kind??'entries'
       kind.onchange=()=>{
         r.kind=kind.value
+        r.titleTemplate=null
+        delete r.projectGroups
+        delete r.pages
         delete r.exclude
         if(r.kind!=='todos' && r.categories) r.categories=r.categories.filter(id=>id!=='uncategorized')
         if(['entries','notes'].includes(r.kind)) delete r.fields.done
@@ -298,6 +280,7 @@ function routeEditor($,categories,status,display){
           dirty=true
           r.fields[field]=select.value
           if(field==='category'){
+            delete r.projectGroups
             delete r.categoryPages
             delete r.pages
             render()
@@ -307,14 +290,18 @@ function routeEditor($,categories,status,display){
         wrapper.append(select)
         card.append(wrapper)
       }
-      if(r.categoryPages || r.relations?.includes(r.fields.category)){
+      if(r.projectGroups || r.categoryPages || r.relations?.includes(r.fields.category)){
         const button=document.createElement('button')
         button.className='link'
-        button.textContent=r.pages?'刷新分类关联':'查看分类关联'
+        button.textContent=r.pages?'刷新分类关联':r.projectGroups?'编辑关联项目 · 已选 '+Object.values(r.projectGroups).flat().length+' 项':'查看分类关联'
         button.onclick=()=>work(()=>loadPages(r))
         card.append(button)
         if(r.pages) for(const c of categories()){
           if(r.categories && r.categories.includes(c.id)===!!r.exclude) continue
+          if(r.projectGroups){
+            projectPicker(card,r,c)
+            continue
+          }
           const label=document.createElement('label')
           label.textContent=c.name
           const select=document.createElement('select')
@@ -326,8 +313,80 @@ function routeEditor($,categories,status,display){
           card.append(label)
         }
       }
+      naming(card,r)
       cards.append(card)
     }
+  }
+  function naming(card,r){
+    const box=document.createElement('div')
+    box.className='naming'
+    box.innerHTML=`<label>自定义新页面标题<input type="checkbox"></label>
+      <div><input aria-label="标题模板" maxlength="160" spellcheck="false">
+      <p class="hint" aria-live="polite"></p><div class="noteCodes"></div>
+      <button class="link">恢复默认</button> · 仅新建时按开始时间生成</div>`
+    const [toggle,input]=box.querySelectorAll('input')
+    const body=box.querySelector('div')
+    toggle.checked=r.titleTemplate!=null
+    body.hidden=!toggle.checked
+    input.value=r.titleTemplate??defaultNoteTitle
+    const preview=()=>{
+      const zone=status()?.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone
+      const hint=box.querySelector('p')
+      try{
+        hint.textContent='示例 · '+noteTitle(input.value,instant(Date.UTC(2026,11,22,15,47,5),zone),zone,'创作')+'（'+zone+'）'
+        input.setCustomValidity('')
+      }catch(e){hint.textContent=e.message;input.setCustomValidity(e.message)}
+    }
+    input.oninput=toggle.onchange=()=>{
+      dirty=true
+      body.hidden=!toggle.checked
+      r.titleTemplate=toggle.checked?input.value:null
+      preview()
+    }
+    box.querySelector('button').onclick=()=>{input.value=defaultNoteTitle;input.oninput()}
+    for(const [code,label] of Object.entries({YYYY:'年',MM:'月',DD:'日',h:'12 小时',hh:'补零',HH:'24 小时',mm:'分',ss:'秒',A:'AM/PM',分类:'分类名'})){
+      const b=document.createElement('button')
+      b.textContent='{'+code+'} '+label
+      b.onclick=()=>{
+        input.setRangeText('{'+code+'}',input.selectionStart,input.selectionEnd,'end')
+        input.focus()
+        input.oninput()
+      }
+      box.querySelector('.noteCodes').append(b)
+    }
+    preview()
+    card.append(box)
+  }
+  function projectPicker(card,r,c){
+    const box=document.createElement('details')
+    box.className='project-map'
+    box.innerHTML='<summary></summary><input type="search" placeholder="搜索关联页面"><div></div>'
+    const ids=r.projectGroups[c.id]??=[]
+    const update=()=>{box.querySelector('summary').textContent=c.name+' · 已选 '+ids.length+' 项'}
+    update()
+    const list=box.querySelector('div')
+    for(const page of [...r.pages].sort((a,b)=>ids.includes(b.id)-ids.includes(a.id))){
+      const label=document.createElement('label')
+      const check=document.createElement('input')
+      check.type='checkbox'
+      check.checked=ids.includes(page.id)
+      check.disabled=!check.checked && Object.values(r.projectGroups).some(set=>set.includes(page.id))
+      check.dataset.page=page.id
+      check.onchange=()=>{
+        dirty=true
+        if(check.checked)ids.push(page.id)
+        else ids.splice(ids.indexOf(page.id),1)
+        for(const other of card.querySelectorAll('[data-page]'))
+          if(other!==check && other.dataset.page===page.id)other.disabled=check.checked
+        update()
+      }
+      label.append(page.name,check)
+      list.append(label)
+    }
+    box.querySelector('input').oninput=e=>{
+      for(const row of list.children)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())
+    }
+    card.append(box)
   }
   async function work(fn){
     panel.inert=true
@@ -342,6 +401,11 @@ function routeEditor($,categories,status,display){
   async function loadPages(r){
     const {pages}=await call('relation',{dataSourceId:r.dataSourceId,field:r.fields.category})
     r.pages=pages
+    if(r.kind==='plans' && !r.categoryPages){
+      r.projectGroups??={}
+      render()
+      return '可为每个分类勾选多个项目。每个项目只能对应一个分类。'
+    }
     r.categoryPages??={}
     for(const c of categories()){
       const matches=pages.filter(p=>p.name===c.name)
@@ -351,10 +415,15 @@ function routeEditor($,categories,status,display){
     render()
     return '请核对分类和关联页面后保存。'
   }
-  async function schema(r){
+  async function schema(r,automatic=false){
     const {options,relations}=await call('schema',{dataSourceId:r.dataSourceId})
+    if(automatic && !routes.includes(r))return
     r.options=options
     r.relations=relations
+    if(automatic){
+      render()
+      return
+    }
     dirty=true
     for(const field of Object.keys(labels)){
       if(!options[field]?.includes(r.fields[field])) delete r.fields[field]
@@ -411,9 +480,10 @@ function routeEditor($,categories,status,display){
   })
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:status()?.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
-      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages}))})
+      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate}))})
     display(data)
     reset()
+    for(const route of routes)await schema(route,true)
     return routes.length?'已保存，字段验证通过。开启自动同步后开始发送新记录。':'密钥已保存，尚未选择数据库。'
   })
   return {load}

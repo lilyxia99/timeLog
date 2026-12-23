@@ -591,7 +591,7 @@ function taskList(now) {
     const date=ymd(t.date), multi=t.startTs && date!==ymd(t.endTs)
     const when=t.startTs?stamp(t.startTs)+'–'+(multi?ymd(t.endTs)+' ':'')+stamp(t.endTs):'未排时间'
     const cat=category(t.category)
-    return `<div class="todo">
+    return `<div class="todo" style="--task-color:${cat?.colorHex??'transparent'}">
       <input type="checkbox" data-todo="${t.id}" aria-label="完成 ${esc(t.text)}" ${t.done?'checked':''}>
       <button class="task-title" data-${t.startTs?'plan':'memo'}="${t.id}"><span>${t.routine?'↻ ':''}${esc(t.text)}${t.notes?`<small class="task-note">${esc(t.notes)}</small>`:''}<small>${all||multi?date+' · ':''}${when}${cat?' · '+esc(cat.name):''}</small></span></button>
       ${t.startTs?'':`<button class="link" data-plan="${t.id}">安排</button>`}
@@ -764,6 +764,7 @@ dialog.addEventListener('click',e=>{
     if($('#fields .time-pair') && title && title.value===summary.querySelector('span').textContent)
       title.value=option.textContent
     $('#fields [name=category]').value=option.dataset.option
+    $('#fields [name=category]').dispatchEvent(new Event('change'))
     summary.style.cssText=option.style.cssText
     summary.querySelector('span').textContent=option.textContent
     for(const b of picker.querySelectorAll('button')) b.setAttribute('aria-pressed',b===option)
@@ -787,6 +788,26 @@ function edit(title,html,handler,remove,association) {
   const linked=association!==undefined
   const original=association
   $('#fields').innerHTML=html
+  if(linked && $('#fields [name=text]') && $('#fields [name=category]')){
+    const cat=$('#fields [name=category]')
+    const label=document.createElement('label'),select=document.createElement('select')
+    select.name='projectId'
+    label.append('作品 / 项目',select)
+    label.hidden=true
+    cat.closest('.category-field').after(label)
+    request('notion').then(({routes})=>{
+      if(!cat.isConnected)return
+      cat.onchange=()=>{
+        const route=routes?.find(r=>r.projectGroups?.[cat.value]?.length)
+        label.hidden=!route
+        select.replaceChildren(new Option('不指定 · 保留已有关系',''))
+        if(!route)return
+        for(const id of route.projectGroups[cat.value])
+          select.add(new Option(route.projectNames?.[id]??id,id))
+      }
+      cat.onchange()
+    }).catch(()=>{}) // Offline edits keep the existing relation.
+  }
   if(linked){
     const note=$('#fields textarea[name=notes]')?.closest('label')
     if(note)note.insertAdjacentHTML('beforebegin',linkFields(original))
@@ -828,7 +849,9 @@ function edit(title,html,handler,remove,association) {
   $('#form').onsubmit=e=>{
     e.preventDefault()
     try {
-      const op=handler(Object.fromEntries(new FormData(e.target)))
+      const values=Object.fromEntries(new FormData(e.target))
+      const op=handler(values)
+      if(values.projectId)op.projectId=values.projectId
       if(selector){
         const links=readLinks(e.target)
         if(links.routine || original?.routine)op.routine=links.routine

@@ -45,6 +45,14 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding,lin
     const current=plan && localId && read().todos.find(x=>x.id===localId)
     const status=p[rule.status]?.status?.name
     const done=status?status===rule.complete:!!p[rule.done]?.checkbox
+    const projects=p[f.category]?.relation??[]
+    const mapped=Object.entries(r.projectGroups??{}).find(([,ids])=>projects.some(x=>ids.includes(x.id)))?.[0]
+    if(current && mapped && mapped!==current.category && prior && prior.original.category===current.category && (current.startTs || p[f.start]?.date?.start===new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(current.date))){
+      const job=binding(rule.source,localId)
+      if(!job || job.status==='done') write({type:'reclassify',planned:true,category:mapped,id:localId,
+        store:read().store,version:read().version,operationId:randomUUID(),deviceId:r.dataSourceId},
+        {source:r.dataSourceId,done:current.done,statusOnly:true})
+    }
     if(current && rule.status && status && current.done!==done){
       const job=binding(rule.source,localId)
       if((prior || job?.pageId===id) && (!job || job.status==='done')){
@@ -73,7 +81,7 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding,lin
     if(plan && !dates?.start)return
     const title=text(p[f.title]?.title)
     const label=category(p,rule)
-    const categoryId=Object.hasOwn(rule.labels,label)?rule.labels[label]:rule.fallback
+    const categoryId=mapped??(Object.hasOwn(rule.labels,label)?rule.labels[label]:rule.fallback)
     const cat=read().categories.find(c=>c.id===categoryId)
     if(!dates?.start || !cat || (plan && !title)) return 'skip'
     const range=dates.start.includes('T') && dates.end?.includes('T')

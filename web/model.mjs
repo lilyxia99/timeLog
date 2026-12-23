@@ -38,6 +38,13 @@ export function changes(state,op){
       const old=state[key]?.find(t=>t.id===row.id)
       for(const field of ['linkedTodoIds','tagIds','routine','slotIndex','occurrence','exception'])
         if(old?.[field]!==undefined && row[field]===undefined)row[field]=old[field]
+      if(key==='todos'){
+        if(op.projectId!==undefined){
+          requireValue(uuid(op.projectId),'项目编号无效')
+          row.projectId=op.projectId
+        }else if(old?.projectId && old.category===row.category)row.projectId=old.projectId
+        else if(old?.category!==row.category)delete row.projectId
+      }
       if(op.routine!==undefined){
         const rule=state.routines?.find(r=>r.id===op.routine)
         requireValue(rule || op.routine===null,'找不到重复任务')
@@ -199,7 +206,7 @@ function transition(state, op) {
     case 'reclassify': {
       const key=op.planned?'todos':'entries'
       const old=state[key].find(r=>r.id===op.id)
-      requireValue(old?.startTs,'找不到原时间块')
+      requireValue(old && (op.planned || old.startTs),'找不到原时间块')
       const row={...old,category:category()}
       if(op.notes!==undefined) row.notes=text(op.notes)
       if(op.planned && old.text===categories.find(c=>c.id===old.category)?.name)

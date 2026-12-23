@@ -337,6 +337,8 @@ test('Notion imports preserve overlapping plans, wait for dates and backfill onl
   const task=make(id,'2026-12-22',null)
   const plan=make(second,'2026-12-22T11:00:00-05:00','2026-12-22T11:30:00-05:00')
   const overlap={...structuredClone(plan),id:third}
+  const projectId=randomUUID()
+  overlap.properties.项目={relation:[{id:projectId}]}
   const old=make(randomUUID(),'2099-12-24',null)
   old.created_time='2020-01-01'
   const other=make(randomUUID(),'2099-12-25',null)
@@ -370,15 +372,18 @@ test('Notion imports preserve overlapping plans, wait for dates and backfill onl
       }
       return Response.json(page)
     }
-    return Response.json({properties:{...properties,状态:{type:'status',status:{options:[{name:'完成'},{name:'待办'}]}}}})
+    return Response.json({properties:{...properties,项目:{type:'relation'},状态:{type:'status',status:{options:[{name:'完成'},{name:'待办'}]}}}})
   }
   let db=openStore(path)
   const fallback=db.read().snapshot.categories[0].id
+  const artist=db.read().snapshot.categories[1].id
   db.close()
   const fields={title:'标题',start:'时间',id:'ID'}
   const rule={source:sid,kind:'plans',fallback,labels:{},status:'状态',done:'完成',complete:'完成',reopen:'待办'}
   const cfg={token:config.token,timeZone:'America/New_York',routes:[{kind:'plans',dateMode:'range',dataSourceId:sid,fields,categories:null}],
     inbound:{since:Date.now()-1000000,rules:[rule]}}
+  cfg.routes[0].fields.category='项目'
+  cfg.routes[0].projectGroups={[artist]:[randomUUID(),projectId]}
   writeFileSync(settingsPath,JSON.stringify(cfg))
   const options={settingsPath,http,auto:false,spacing:0}
   db=openStore(path,null,options)
@@ -391,6 +396,7 @@ test('Notion imports preserve overlapping plans, wait for dates and backfill onl
   const result=await act('pull')
   assert.equal(result.inbound.error,null)
   assert.equal(result.inbound.count,3)
+  assert.equal(db.read().snapshot.todos.find(r=>r.id===third).category,artist)
   assert.equal(result.inbound.skipped,0)
   assert.equal(result.pending,3)
   assert.deepEqual(versions,[1,2,3])
@@ -690,4 +696,19 @@ test('enabling live sync picks up an active timer, switches close the right page
   assert.equal(page.properties.分钟.number,1)
   assert.equal(remote.pages[1].properties.正在进行.checkbox,true)
   assert.equal(remote.pages[1].properties.时间.date.end,null)
+})
+
+test('project groups only export the chosen page and formatted titles are create-only',async()=>{
+  const remote=mock({...properties,项目:{type:'relation'}})
+  const categoryId=randomUUID(),projectId=randomUUID(),id=randomUUID()
+  const dest=destination({...config,fields:{id:'ID',title:'标题',start:'时间',category:'项目'},
+    projectGroups:{[categoryId]:[randomUUID(),projectId]},titleTemplate:'{HH}:{mm} {分类}',timeZone:'UTC'},remote.http,0)
+  const row={id,categoryId,category:'创作',startTs:60000,endTs:120000,text:'计划'}
+  await dest.send('todo:'+id,{...row,projectId},()=>true)
+  const p=remote.pages[0].properties
+  assert.deepEqual(p.项目.relation,[{id:projectId}])
+  assert.equal(p.标题.title[0].text.content,'00:01 创作')
+  await dest.send('todo:'+id,row,()=>true)
+  const patch=remote.calls.at(-1).body.properties
+  assert.ok(!patch.项目 && !patch.标题)
 })
