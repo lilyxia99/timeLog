@@ -102,7 +102,7 @@ const homeCalendars={grid:'日方块',week:'周视图',compare:'计划与变化'
 const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记录时间',...homeCalendars,stats:'统计',tasks:'当天待办',history:'流水账'}
 let homeCalendar
 
-let home,homeOrder=[],hiddenSummary
+let home,homeOrder=[],homeCols={},homeRatio=39,hiddenSummary
 const views={tasks:{overlay:'计划与变化',todo:'一个个来',weekTodo:'周待办',catalog:'重复和 tag'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const sections={home:homeCalendars,day:{grid:'日方块',week:'周视图',list:'流水账'},...views}
@@ -349,6 +349,10 @@ function render(data,status) {
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
     homeOrder=[...new Set([...loadSet('homeOrder'),...Object.keys(homeSections)])].filter(id=>Object.hasOwn(homeSections,id))
+    try{homeCols=JSON.parse(localStorage.getItem(prefKey('homeCols')))||{}}catch{homeCols={}}
+    homeRatio=Math.min(70,Math.max(25,Number(localStorage.getItem(prefKey('homeRatio')))||39))
+    $('#homeRatio').value=homeRatio
+    $('#homeRatioLabel').textContent=homeRatio+'% / '+(100-homeRatio)+'%'
     tabDefaults()
     try{
       const w=JSON.parse(localStorage.getItem(prefKey('weekWindow')))
@@ -510,18 +514,7 @@ function draw(taskDrag=false) {
 
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
   } else panel.innerHTML=dayView(now)
-  if(isHome){
-    $('.timer').style.order=homeOrder.indexOf('timer')
-    $('.groups').style.order=homeOrder.indexOf('groups')
-    const calIndex=Math.min(...Object.keys(homeCalendars).filter(id=>home.has(id)).map(id=>homeOrder.indexOf(id)),99)
-    const keyOf=el=>el.classList.contains('summary')?'summary':el.classList.contains('homeCalendar')?null:
-      el.classList.contains('distribution')?'stats':el.classList.contains('tasks')?'tasks':
-      el.classList.contains('history')?'history':null
-    for(const el of panel.children){
-      const key=keyOf(el)
-      el.style.order=key?homeOrder.indexOf(key):calIndex
-    }
-  }
+  layoutHome(isHome,panel)
   panel.hidden=isHome && !panel.childElementCount
   if(isHome && !home.size){
     panel.hidden=false
@@ -553,6 +546,29 @@ function draw(taskDrag=false) {
       next.focus({preventScroll:true})
     }
   }
+}
+function layoutHome(isHome,panel){
+  const columns=$('.columns'),aside=$('aside')
+  let col1=$('#homeCol1'),col2=$('#homeCol2')
+  if(!isHome){
+    if(col1){aside.append($('.timer'),$('.groups'));col1.remove();col2.remove()}
+    return
+  }
+  if(!col1){
+    col1=document.createElement('div');col1.id='homeCol1'
+    col2=document.createElement('div');col2.id='homeCol2'
+    columns.append(col1,col2)
+  }
+  columns.style.setProperty('--home-col1',homeRatio+'%')
+  const calIds=Object.keys(homeCalendars).filter(id=>home.has(id))
+  const calKey=calIds.sort((a,b)=>homeOrder.indexOf(a)-homeOrder.indexOf(b))[0]
+  const keyOf=el=>el.classList.contains('summary')?'summary':el.classList.contains('homeCalendar')?calKey:
+    el.classList.contains('distribution')?'stats':el.classList.contains('tasks')?'tasks':
+    el.classList.contains('history')?'history':null
+  const items=[['timer',$('.timer')],['groups',$('.groups')],
+    ...[...panel.children].map(el=>[keyOf(el),el]).filter(([key])=>key)]
+  items.sort((a,b)=>homeOrder.indexOf(a[0])-homeOrder.indexOf(b[0]))
+  for(const [key,el] of items) (homeColOf(key)===1?col1:col2).append(el)
 }
 function dayView(now) {
   const isHome=tab==='home'
@@ -613,14 +629,30 @@ $('#editHome').onclick=()=>{
   $('nav [data-tab=settings]').click()
   $('#homeChoices input').focus()
 }
+const homeColOf=id=>homeCols[id]===2||(homeCols[id]!==1&&!['timer','groups'].includes(id))?2:1
 function drawHomeChoices(){
   $('#homeChoices').innerHTML=homeOrder.map((id,i)=>
     `<div><span>${homeSections[id]}</span>
+    <button type="button" class="home-col" aria-label="${homeSections[id]}所在列" data-home-col="${id}">第${homeColOf(id)}列</button>
     <button type="button" aria-label="${homeSections[id]}上移" data-home-move="-1" data-index="${i}" ${i?'':'disabled'}>↑</button>
     <button type="button" aria-label="${homeSections[id]}下移" data-home-move="1" data-index="${i}" ${i===homeOrder.length-1?'disabled':''}>↓</button>
     <input type="checkbox" data-home="${id}" aria-label="在首页显示${homeSections[id]}" ${home.has(id)?'checked':''}></div>`).join('')
 }
+$('#homeRatio').oninput=e=>{
+  homeRatio=Number(e.target.value)
+  $('#homeRatioLabel').textContent=homeRatio+'% / '+(100-homeRatio)+'%'
+  localStorage.setItem(prefKey('homeRatio'),homeRatio)
+  draw()
+}
 $('#homeChoices').onclick=e=>{
+  const colId=e.target.dataset.homeCol
+  if(colId){
+    homeCols[colId]=homeColOf(colId)===1?2:1
+    localStorage.setItem(prefKey('homeCols'),JSON.stringify(homeCols))
+    drawHomeChoices()
+    draw()
+    return
+  }
   const delta=Number(e.target.dataset.homeMove)
   if(!delta) return
   const i=Number(e.target.dataset.index)

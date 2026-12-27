@@ -42,8 +42,13 @@ h2{font-size:17px;letter-spacing:-.2px;font-weight:630}
 .elapsedRow{display:flex;align-items:baseline;gap:14px;margin-top:16px}
 #elapsed{font-size:clamp(40px,4.1vw,58px);font-weight:500;letter-spacing:0;line-height:1.2}
 #started{font-size:14px;white-space:nowrap}
-body[data-tab=home] .columns{display:flex;flex-direction:column}
-body[data-tab=home] aside,body[data-tab=home] article{display:contents}
+body[data-tab=home] .columns{grid-template-columns:minmax(0,var(--home-col1,39%)) minmax(0,1fr)}
+body[data-tab=home] aside,body[data-tab=home] article{display:none}
+#homeCol1,#homeCol2{display:grid;gap:18px;align-content:start;min-width:0}
+@media(max-width:920px){
+  body[data-tab=home] .columns{grid-template-columns:minmax(0,1fr)}
+  #homeCol1,#homeCol2{gap:14px}
+}
 #runningTitle{margin-top:8px;font-size:17px;font-weight:560;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;cursor:text}
 #runningTitle textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:#ffffff2b;border:1px solid currentColor;border-radius:9px;padding:8px 10px;resize:none;outline:none}
 body.block-view #runningTitle{display:none}
