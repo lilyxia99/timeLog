@@ -1,5 +1,6 @@
 import {stamp} from './timeline.mjs'
-import {shiftDay} from './model.mjs'
+import {wall,instant} from './calendar.mjs'
+import {dayStart,shiftDay} from './model.mjs'
 
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 const hour=3600000
@@ -47,7 +48,7 @@ export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅�
   dialog.querySelector('#keepOriginal').focus()
 }
 
-export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
+export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,message,editTask,scheduleTask}) {
   let sorting,linkSource
   let tool='record',selection,drag,ignore,frame
   const bubble=document.createElement('output')
@@ -149,6 +150,7 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   }
   function refresh(){
     const el=grid()
+    if(drag?.list)return
     if(!el || el.matches('.ledger') || (selection && (selection.viewDay!==day() || selection.week!==el.matches('.weekly') || selection.store!==read().store ||
        selection.compare!==el.classList.contains('compare')))) cancel()
     if(tool==='link' && !panel.querySelector('button[data-tool=link]'))tool='record'
@@ -170,14 +172,14 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     }
     for(const b of panel.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tool)
     paintPreview()
-    const source=tool==='link' && linkSource?.day===day() && read().todos.find(t=>t.id===linkSource.id)
+    const source=tool==='link' && linkSource?.day===day() && read()[linkSource.actual?'entries':'todos'].find(t=>t.id===linkSource.id)
     if(!source)linkSource=null
-    for(const tile of panel.querySelectorAll('.tile[data-plan],.task-title'))
-      tile.classList.toggle('link-source',!!source && (tile.dataset.plan??tile.dataset.memo)===source.id)
+    for(const tile of panel.querySelectorAll('.tile[data-plan],.tile[data-entry],.task-title,[data-all]'))
+      tile.classList.toggle('link-source',!!source && (linkSource.actual?tile.dataset.entry:tile.dataset.plan??tile.dataset.memo??tile.dataset.all)===source.id)
     const foot=panel.querySelector('.calendar .chartfoot span:last-child')
     if(foot){
       foot.dataset.normal??=foot.textContent
-      foot.textContent=tool==='link'?(source?'点实际块关联 · '+source.text:'先点待办，再点实际块'):foot.dataset.normal
+      foot.textContent=tool==='link'?(source?(linkSource.actual?'点待办关联 · '+stamp(source.startTs):'点实际块关联 · '+source.text):'点待办和实际块，顺序不限'):foot.dataset.normal
     }
     for(const b of panel.querySelectorAll('button[data-paint]'))b.disabled=tool==='link'
   }
@@ -259,15 +261,79 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     return {week:!!column,day:date,first:column?Number(lanes[0].dataset.slot):date,planned,lanes,compare:grid().matches('.compare'),
       until:column?Number(lanes.at(-1).dataset.slot)+hour:shiftDay(date,1)}
   }
+  function listTarget(d,under,y){
+    panel.querySelector('.drop-before,.drop-after')?.classList.remove('drop-before','drop-after')
+    d.insert=null
+    const row=under?.closest('.todo')
+    const id=row?.querySelector('[data-grip]')?.dataset.grip
+    const target=read().todos.find(t=>t.id===id)
+    if(!target || target.id===d.task.id || !!target.startTs!==!!d.task.startTs)return
+    const box=row.getBoundingClientRect(),before=y<box.top+box.height/2
+    row.classList.add(before?'drop-before':'drop-after')
+    d.insert={target,before}
+  }
+  function dropList(d){
+    panel.querySelector('.drop-before,.drop-after')?.classList.remove('drop-before','drop-after')
+    const t=d.task
+    if(d.version!==read().version)return message(new Error('记录已更新，请重新拖动'))
+    if(d.insert){
+      const {target,before}=d.insert
+      if(!t.startTs){
+        const ids=[...panel.querySelectorAll('[data-grip]')].map(b=>b.dataset.grip).filter(id=>{
+          const r=read().todos.find(x=>x.id===id)
+          return r && !r.startTs && r.date===target.date && id!==t.id
+        })
+        ids.splice(ids.indexOf(target.id)+(before?0:1),0,t.id)
+        return send({type:'orderTasks',id:t.id,ids,date:sourceDate(target.date)})
+      }
+      const length=t.endTs-t.startTs
+      const startTs=before?target.startTs-length:target.endTs
+      return send({type:'movePlan',id:t.id,startTs,endTs:startTs+length,stack:true})
+    }
+    if(d.hover==null){
+      if(selectedDay()!==d.origin)previewDay(d.origin)
+      return
+    }
+    if(selectedDay()!==d.hover)previewDay(d.hover)
+    if(!t.startTs)return send({type:'retodo',id:t.id,date:sourceDate(d.hover),text:t.text,notes:t.notes,category:t.category,done:t.done})
+    const startTs=instant(+wall(d.hover)+(+wall(t.startTs)-+wall(dayStart(t.startTs))))
+    if(startTs!==t.startTs)send({type:'movePlan',id:t.id,startTs,endTs:startTs+t.endTs-t.startTs,stack:true})
+  }
   function taskPreview(d,x,y){
-    d.menu.classList.add('lifting')
+    d.menu?.classList.add('lifting')
     const under=document.elementFromPoint(x,y)
+    if(d.list)listTarget(d,under,y)
+    const pick=under?.closest('.daystrip [data-pick]')
+    const date=pick?Number(pick.dataset.pick):null
+    if(d.hover!==date){
+      clearTimeout(d.timer)
+      d.hover=date
+      if(date!==null && date!==selectedDay() && drag===d){
+        d.timer=setTimeout(()=>{
+          if(drag===d && d.hover===date)previewDay(date)
+        },350)
+      }
+    }
+    if(pick){
+      selection=null
+      paintPreview()
+      if(drag===d){
+        bubble.textContent=stamp(date,true).slice(5,10)+(d.list?' · 保留原排期':' · 松开移至全天，继续拖到计划栏排时')
+        bubble.classList.remove('warning')
+        bubble.hidden=false
+        bubble.style.left=clamp(x-bubble.offsetWidth/2,4,innerWidth-bubble.offsetWidth-4)+'px'
+        bubble.style.top=Math.max(4,pick.getBoundingClientRect().top-bubble.offsetHeight-6)+'px'
+      }
+      return
+    }
+    if(d.list){bubble.hidden=true;return}
     const lane=under?.closest('.lane')??under?.closest('.weekcol')?.querySelector('.vslot')
     selection=null
     if(!lane || lane.dataset.type!=='plan')return paintPreview()
     Object.assign(d,track(lane))
+    const length=d.task.startTs?d.task.endTs-d.task.startTs:Math.max(30,step)*60000
     const start=Math.min(point(d,x,y),d.until-step*60000)
-    selection={start,end:Math.min(d.until,start+Math.max(30,step)*60000),day:d.day,
+    selection={start,end:d.task.startTs?start+length:Math.min(d.until,start+length),day:d.day,
       viewDay:day(),week:d.week,planned:true,task:d.task,compare:d.compare,version:d.version,store:read().store}
     selection.overlap=overlaps(selection)
     paintPreview()
@@ -340,13 +406,23 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   }
   panel.addEventListener('pointerdown',e=>{
     ignore=null
-    if(e.button!==0 || !e.isPrimary || tool==='link' || tool==='done')return
+    if(e.button!==0 || !e.isPrimary)return
+    const grip=e.target.closest('[data-grip]')
+    if(grip){
+      const task=read().todos.find(t=>t.id===grip.dataset.grip)
+      drag={task,list:true,origin:selectedDay(),pointer:e.pointerId,x0:e.clientX,y0:e.clientY,version:read().version,ready:e.pointerType==='mouse'}
+      panel.setPointerCapture(e.pointerId)
+      const hold=drag
+      hold.press=setTimeout(()=>{if(drag===hold){hold.ready=true;grip.style.color='var(--brand)'}},270)
+      return
+    }
+    if(tool==='link'||tool==='done')return
     const base={pointer:e.pointerId,x0:e.clientX,y0:e.clientY,version:read().version}
     const item=e.target.closest('[data-all]')
-    if(item && tool==='record'){
+    if(item && (tool==='record'||tool==='edit')){
       const task=read().todos.find(t=>t.id===item.dataset.all)
       if(!task || !panel.querySelector('[data-type=plan]'))return
-      drag={...base,task,menu:item.closest('details')}
+      drag={...base,task,origin:day(),menu:item.closest('details')}
       item.setPointerCapture(e.pointerId)
       return
     }
@@ -391,6 +467,14 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     if(!drag || e.pointerId!==drag.pointer) return
     if(!drag.moved && Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<5) return
     if(e.cancelable) e.preventDefault()
+    // Keep capture on the persistent panel when a date switch replaces the grid.
+    if(drag.list && !drag.ready)return
+    if(drag.row && drag.compare && drag.planned && !drag.task && document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-pick]')){
+      drag.task=drag.row
+      drag.origin=day()
+      cancelAnimationFrame(frame)
+    }
+    if(drag.task && !panel.hasPointerCapture(e.pointerId))panel.setPointerCapture(e.pointerId)
     drag.moved=true
     drag.x=e.clientX
     drag.y=e.clientY
@@ -404,17 +488,39 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     const d=drag
     drag=null
     cancelAnimationFrame(frame)
+    clearTimeout(d.press)
+    if(d.list){
+      clearTimeout(d.timer)
+      bubble.hidden=true
+      panel.querySelector('[data-grip="'+d.task.id+'"]')?.style.removeProperty('color')
+      if(d.moved)dropList(d)
+      return
+    }
     if(!d.moved && Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<5) return
     ignore=d.pointer
+    if(d.row && d.compare && d.planned && document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-pick]')){
+      d.task=d.row
+      d.origin??=day()
+    }
     if(d.task){
       taskPreview(d,e.clientX,e.clientY)
-      d.menu.classList.remove('lifting')
-      d.menu.open=false
+      if(d.menu){d.menu.classList.remove('lifting');d.menu.open=false}
+      clearTimeout(d.timer)
+      if(d.hover!=null){
+        const {id,category,text,notes,done}=d.task
+        if(d.version!==read().version)return message(new Error('记录已更新，请重新拖动'))
+        if(day()!==d.hover)previewDay(d.hover)
+        if(d.task.startTs || d.origin!==d.hover)send({type:'retodo',id,date:sourceDate(d.hover),category,text,notes,done})
+        return
+      }
       if(selection?.task?.category){
         const range=selection
         cancel()
-        commitRange(range,null,range.task.category)
-      }else if(!selection)message(new Error('请拖到计划时间栏'))
+        commitRange(range,d.row??null,range.task.category)
+      }else if(!selection){
+        if(day()!==d.origin)previewDay(d.origin)
+        message(new Error('请拖到日期或计划时间栏'))
+      }
       return
     }
     preview(d,e.clientX,e.clientY)
@@ -432,9 +538,17 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   for(const type of ['pointercancel','lostpointercapture']){
     panel.addEventListener(type,e=>{
       if(drag?.pointer!==e.pointerId) return
+      if(type==='lostpointercapture' && drag.task && e.target!==panel && panel.hasPointerCapture(e.pointerId))return
+      const taskDrag=drag.task && drag
+      clearTimeout(drag.timer)
+      clearTimeout(drag.press)
+      if(drag.list)listTarget(drag,null,0)
       ignore=drag.pointer
       drag.menu?.classList.remove('lifting')
-      if(drag.row || drag.task) cancel()
+      if(drag.row || drag.task){
+        cancel()
+        if(taskDrag && selectedDay()!==taskDrag.origin)previewDay(taskDrag.origin)
+      }
       else {drag=null;paintPreview()}
     })
   }
@@ -457,8 +571,19 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
   function plansAt(x,y){
     return [...new Set(document.elementsFromPoint(x,y).filter(el=>el.matches('.tile[data-plan]')).map(el=>el.dataset.plan))]
   }
-  function pickSource(id){
-    linkSource=linkSource?.id===id?null:{id,day:day()}
+  function pickSource(id,actual=false){
+    if(!linkSource || linkSource.actual===actual || linkSource.day!==day()){
+      linkSource={id,actual,day:day()}
+    }else{
+      const todo=read().todos.find(t=>t.id===(actual?linkSource.id:id))
+      const entry=read().entries.find(t=>t.id===(actual?id:linkSource.id))
+      if(todo && entry){
+        if(todo.routine && entry.routine && todo.routine!==entry.routine &&
+          !confirm('此时间块已关联其他重复任务，是否替换？原标签和备注都会保留。'))return
+        send({type:'linkTodo',id:entry.id,todoId:todo.id})
+      }
+      linkSource=null
+    }
     refresh()
   }
   // The chosen plan can be longer or shorter than the topmost block.
@@ -573,16 +698,8 @@ export function gridControls(panel,{read,send,message,editTask,scheduleTask}) {
     }
     if(tool==='link'){
       if(b?.dataset.plan)pickSource(b.dataset.plan)
-      else if(b?.dataset.entry){
-        const todo=read().todos.find(t=>t.id===linkSource?.id)
-        const entry=read().entries.find(t=>t.id===b.dataset.entry)
-        if(!todo || !entry){message(new Error('请先选择待办'));return true}
-        if(todo.routine && entry.routine && todo.routine!==entry.routine &&
-          !confirm('此时间块已关联其他重复任务，是否替换？原标签和备注都会保留。'))return true
-        send({type:'linkTodo',id:entry.id,todoId:todo.id})
-        linkSource=null
-        refresh()
-      }else if(linkSource)pickSource(linkSource.id)
+      else if(b?.dataset.entry)pickSource(b.dataset.entry,true)
+      else {linkSource=null;refresh()}
       return true
     }
     if(tool==='done'){

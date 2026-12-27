@@ -53,26 +53,38 @@ export function fragments(row,slots) {
 }
 const hourName=key=>pad(Math.floor(key))+(Number.isInteger(key)?'':'⁺')
 const dayName=day=>localLabel(day,{month:'long',day:'numeric'})
+export function taskProgress(done,total){
+  const status=!total?'empty':done===total?'complete':'pending'
+  return `<small class="task-progress ${status}" aria-label="待办完成 ${done}/${total}">${done}/${total}</small>`
+}
 function header(days,selected,now,todos) {
   return days.map(({date,rows},i)=>{
     const here=dayStart(now)===date
     const recorded=sum(rows)
     const tasks=todos?.filter(t=>t.startTs?t.startTs<shiftDay(date,1)&&t.endTs>date:dayStart(t.date)===date)
-    const value=tasks?tasks.filter(t=>t.done).length+'/'+tasks.length:recorded?duration(recorded).slice(0,5):'—'
-    return `<button data-pick="${date}" aria-label="${dayName(date)}，${tasks?'待办完成 '+value:'已记录 '+duration(recorded)}"
+    const done=tasks?.filter(t=>t.done).length
+    return `<button data-pick="${date}" aria-label="${dayName(date)}，${tasks?'待办完成 '+done+'/'+tasks.length:'已记录 '+duration(recorded)}"
       ${date===selected?'aria-pressed="true"':''} ${here?'aria-current="date"':''}>
       <span>周${'日一二三四五六'[wall(date).getUTCDay()]}</span><b>${wall(date).getUTCDate()}</b>
-      <small>${value}</small></button>`
+      ${tasks?taskProgress(done,tasks.length):`<small>${recorded?duration(recorded).slice(0,5):'—'}</small>`}</button>`
   }).join('')
 }
-function tag(row,cat,planned,day) {
+export function tagBadges(row,tags){
+  const names=(row.tagIds??[]).map(id=>tags.get(id)).filter(Boolean)
+  return names.map(t=>`<em class="tag-badge" style="background:${esc(t.colorHex)};color:${ink(t.colorHex)}">${esc(t.name)}</em>`).join('')
+}
+function tagPrefix(row,tags){
+  return (row.tagIds??[]).map(id=>tags.get(id)).filter(Boolean).map(t=>'#'+t.name+' ').join('')
+}
+function tag(row,cat,planned,day,tags) {
+  const prefix=tagPrefix(row,tags)
   const end=row.to===shiftDay(day,1)?'24:00':stamp(row.to)
   const name=(planned && row.done?'✓ ':'')+(planned && row.text!==cat.name?row.text+' · ':'')+cat.name
   const details=`${name}  ${stamp(row.from)}–${end}  ${duration(row.to-row.from)}`
-  const label=details+(row.notes?'  '+row.notes:'')
+  const label=prefix+details+(row.notes?'  '+row.notes:'')
   return {
     attrs:`data-${planned?'plan':'entry'}="${row.id}" title="${esc(label)}" aria-label="${esc(label)}"`,
-    name:esc(row.notes?.trim()||name), range:stamp(row.from)+'–'+end
+    badges:tagBadges(row,tags), name:esc(row.notes?.trim()||name), range:stamp(row.from)+'–'+end
   }
 }
 // Blend only the shared interval. Keeping it above the buttons avoids multiplying
@@ -88,35 +100,35 @@ function planLayers(parts,vertical=false){
     return `<i class="plan-layer" aria-hidden="true" style="${position};background-image:${layers}">${active.length}</i>`
   }).join('')
 }
-function track(data,cats,now,planned=false) {
+function track(data,cats,tags,now,planned=false) {
   const layers=new Map(data.slots.map(s=>[s.key,[]]))
   const byHour=new Map(data.slots.map(s=>[s.key,[]]))
   for (const row of data.rows) {
     const c=cats.get(row.category)
-    const label=tag(row,c,planned,data.date)
+    const label=tag(row,c,planned,data.date,tags)
     const parts=fragments(row,data.slots)
     for(const [index,{key,a,b}] of parts.entries()) {
       if(planned)layers.get(key).push({a:100*a,b:100*b,color:c.colorHex})
       byHour.get(key).push(`<button class="tile${!index && row.from===row.startTs?' grip-left':''}${index===parts.length-1 && row.to===row.endTs?' grip-right':''}${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};left:${100*a}%;width:${100*(b-a)}%">
-        <span${row.notes?.trim()?' class="flow-note"':''}>${index && row.notes?.trim()?'':label.name}</span></button>`)
+        <span class="tile-content">${index===0?label.badges:''}<span${row.notes?.trim()?' class="flow-note"':''}>${index && row.notes?.trim()?'':label.name}</span></span></button>`)
     }
   }
   return data.slots.map(s=>{
-    const current=!planned && now>=s.start && now<s.end
+    const current=now>=s.start && now<s.end
     const marker=current?`<i class="needle" style="left:${100*(s.offset+(now-s.start)/hour)}%"></i>`:''
     return `<div class="lane ${current?'current':''}" data-slot="${s.start}" data-offset="${s.offset}" data-type="${planned?'plan':'entry'}">${byHour.get(s.key).join('')}${planLayers(layers.get(s.key))}${marker}</div>`
   })
 }
-function daily(data,plans,cats,now,compare) {
+function daily(data,plans,cats,tags,now,compare) {
   const ticks='<div class="ticks">'+[0,10,20,30,40,50,60].map(n=>`<span>${n}</span>`).join('')+'</div>'
-  const actual=track(data,cats,now)
-  const expected=compare?track({...data,rows:plans},cats,now,true):[]
+  const actual=track(data,cats,tags,now)
+  const expected=compare?track({...data,rows:plans},cats,tags,now,true):[]
   const titles=compare?`<b>计划</b><span></span><b>实际</b>${ticks}`:''
   const rows=data.slots.map((s,i)=>`${expected[i]??''}<span class="hour">${hourName(s.key)}</span>${actual[i]}`).join('')
   return `<div class="daily ${compare?'compare':''}" style="--count:${data.slots.length}">${titles}<span></span>${ticks}${rows}</div>`
 }
-function weekly(days,cats,day,now,planned,from,until) {
+function weekly(days,cats,tags,day,now,planned,from,until) {
   days=days.map(d=>({...d,slots:d.slots.filter(s=>s.key>=from && s.key<until)}))
   const keys=[...new Set(days.flatMap(d=>d.slots.map(s=>s.key)))].sort((a,b)=>a-b)
   const pct=100/keys.length
@@ -129,7 +141,7 @@ function weekly(days,cats,day,now,planned,from,until) {
     const layers=[]
     const blocks=data.rows.map(row=>{
       const c=cats.get(row.category)
-      const label=tag(row,c,planned,data.date)
+      const label=tag(row,c,planned,data.date,tags)
       const segments=[]
       for (const part of fragments(row,data.slots)) {
         const index=keys.indexOf(part.key)
@@ -143,7 +155,7 @@ function weekly(days,cats,day,now,planned,from,until) {
       const canEnd=row.endTs && row.endTs<=last?.end
       return segments.map(({from,to},i)=>`<button class="tile${planned && row.done?' done':''}" ${label.attrs}
         style="${colors(c)};top:${pct*from}%;height:${pct*(to-from)}%">
-        <span${row.notes?.trim()?' class="flow-note"':''}>${label.name}</span><span>${label.range}</span><span>${duration(row.to-row.from)}</span>
+        <span>${label.badges}<span${row.notes?.trim()?' class="flow-note"':''}>${label.name}</span></span><span>${label.range}</span><span>${duration(row.to-row.from)}</span>
         ${canStart && !i?'<i data-resize="start" title="拖动调整开始时间"></i>':''}
         ${canEnd && i===segments.length-1?'<i data-resize="end" title="拖动调整结束时间"></i>':''}</button>`).join('')
     }).join('')
@@ -174,7 +186,9 @@ export const snapOptions=[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟
 function allDay(state,day){
   const rows=state.todos.filter(t=>!t.startTs && dayStart(t.date)===day)
   const pages=Math.ceil(rows.length/4)
-  return `<details class="all-day"><summary>全天待办 ${rows.length} ▾</summary>
+  const remaining=rows.filter(t=>!t.done).length
+  const label=rows.length && !remaining?'<s>全天待办</s>':'全天待办'
+  return `<details class="all-day"><summary><span>${label} ${remaining} ▾</span></summary>
     <div class="all-menu">${pages>1?`<div class="all-pager"><button data-page="-1" disabled>上一页</button><span>1 / ${pages}</span><button data-page="1">下一页</button></div>`:''}
     ${rows.map((t,i)=>{
       const c=state.categories.find(c=>c.id===t.category)
@@ -195,7 +209,8 @@ export function calendarView(state,day,now,mode,icon,tasks=false,windowHours={fr
   const plans=compare?slices(state.todos.filter(t=>t.startTs),day,now):[]
   const cats=new Map(state.categories.map(c=>[c.id,c]))
   const shown=planned?days.map(d=>({...d,rows:slices(state.todos.filter(t=>t.startTs),d.date,now)})):days
-  const grid=week?weekly(shown,cats,day,now,planned,agenda?from:0,agenda?until:24):daily(selected,plans,cats,now,compare)
+  const tags=new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}]))
+  const grid=week?weekly(shown,cats,tags,day,now,planned,agenda?from:0,agenda?until:24):daily(selected,plans,cats,tags,now,compare)
   const rows=week?days.flatMap(d=>d.rows):selected.rows
   const total=sum(rows)
   const live=rows.some(e=>!e.endTs) && (week?days:[selected]).some(d=>d.date===dayStart(now))
@@ -212,6 +227,9 @@ export function calendarView(state,day,now,mode,icon,tasks=false,windowHours={fr
     <div class="actionline">
       ${tasks?allDay(state,day):''}
       <select id="collisionMode" aria-label="记录重叠时"><option value="ask">每次询问</option><option value="overwrite">直接覆盖</option><option value="gaps">只填空白</option></select>
+      ${tasks?`<select id="repeatScope" aria-label="修改重复待办时" title="修改重复待办时，全部修改会保留已完成和单独修改过的待办">
+        <option value="one">重复 · 仅本次</option><option value="all">重复 · 改全部</option><option value="ask">重复 · 每次询问</option>
+      </select>`:''}
       ${agenda?`<div class="hour-window">${hoursPicker('hourFrom',from,0,23,'显示开始小时')}–${hoursPicker('hourUntil',until,1,24,'显示结束小时')}</div>`:''}
       <span id="selection" aria-live="polite"></span><button data-clear hidden>取消</button>
       ${state.undo?'<button data-undo aria-label="撤销上次操作">撤销</button>':''}</div>
@@ -261,12 +279,13 @@ export function flowNotes(panel,state){
   noteLayout?.disconnect()
   const grid=panel.querySelector('.daily')
   if(!grid?.querySelector('.flow-note')) return
+  const tags=new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}]))
   const context=document.createElement('canvas').getContext('2d')
   const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'})
   noteLayout=new ResizeObserver(()=>{
     const remaining=new Map()
     for(const span of grid.querySelectorAll('.flow-note')){
-      const {plan,entry}=span.parentElement.dataset
+      const {plan,entry}=span.closest('.tile').dataset
       const key=plan??entry
       if(!remaining.has(key)){
         const row=(plan?state.todos:state.entries).find(r=>r.id===key)
@@ -288,5 +307,5 @@ export function flowNotes(panel,state){
       remaining.set(key,text.slice(used))
     }
   })
-  for(const node of grid.querySelectorAll('.flow-note')) noteLayout.observe(node.parentElement)
+  for(const node of grid.querySelectorAll('.flow-note')) noteLayout.observe(node.closest('.tile'))
 }

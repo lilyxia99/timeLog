@@ -64,6 +64,13 @@ export function openStore(path,config,notionOptions) {
   const listeners=new Set()
   const notion=notionOptions?.settingsPath?notionSettings(db,()=>state,transaction,notionOptions,config,
     (op,origin)=>store.write(op,origin)):config?notionSync(db,config,()=>state,transaction,notionOptions):null
+  // Keep the binding and original row server-side. Offline replicas receive a removal.
+  const visible=()=>({...state,todos:state.todos.filter(t=>!t.hiddenStatus)})
+  function publicPatch(patch){
+    const hidden=patch.todos?.filter(t=>t.hiddenStatus)
+    if(!hidden?.length)return patch
+    return {...patch,todos:patch.todos.filter(t=>!t.hiddenStatus),deleted:[...patch.deleted??[],...hidden.map(t=>t.id)]}
+  }
   const store={
     notion,
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
@@ -75,8 +82,8 @@ export function openStore(path,config,notionOptions) {
     get version() { return state.version },
     read(since,store) {
       if (store !== state.store || !Number.isSafeInteger(since) || since < Math.max(0,state.version-100) || since > state.version)
-        return {snapshot:state}
-      return {patches:delta.all(since).map(r => JSON.parse(r.patch))}
+        return {snapshot:visible()}
+      return {patches:delta.all(since).map(r => publicPatch(JSON.parse(r.patch)))}
     },
     write(op,origin) {
       if (!op || typeof op.operationId !== 'string') throw new Invalid('缺少操作编号')
@@ -91,14 +98,25 @@ export function openStore(path,config,notionOptions) {
         if (latest.get().version !== state.version) throw new Conflict('请检查是否有多个服务写入')
         if (!['plan','replan','paintPlan','movePlan','seriesPlan'].includes(op.type) && [op.at, op.endTs].some(t => t > Date.now()+60000)) throw new Invalid('请检查设备时间，不能记录未来的时间')
         if(op.type==='generate' && !origin?.scheduler)throw new Invalid('仅服务器可生成重复任务')
-        const patch = {...changes(state,op), version:state.version+1}
-        if(origin?.source && patch.todos) patch.todos[0].done=origin.done
+        let delta
+        if(origin?.visibility){
+          const row={...state.todos.find(t=>t.id===op.id)}
+          if(!row.id)throw new Invalid('待办已移除')
+          if(op.hiddenStatus)row.hiddenStatus=op.hiddenStatus
+          else delete row.hiddenStatus
+          delta={todos:[row]}
+        }else delta=changes(visible(),op)
+        const patch = {...delta, version:state.version+1}
+        if(origin?.source && !origin.visibility && patch.todos) patch.todos[0].done=origin.done
         for (const kind of collections) {
           for (const row of patch[kind] ?? []) save.run(row.id,kind,JSON.stringify(row))
         }
         for (const id of patch.deleted ?? []) remove.run(id)
         if(origin?.source) notion.bind(patch,origin)
-        else if(!origin?.catalog) notion?.capture(patch,origin?.scheduler)
+        else if(op.type==='orderTasks'){
+          const moved=patch.todos.find(t=>t.id===op.id)
+          if(state.todos.find(t=>t.id===op.id).date!==moved.date)notion?.capture({todos:[moved]})
+        }else if(!origin?.catalog) notion?.capture(patch,origin?.scheduler)
         record.run(patch.version, op.operationId, body, JSON.stringify(patch))
         return {version:patch.version,patch}
       })

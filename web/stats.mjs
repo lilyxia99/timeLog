@@ -1,6 +1,6 @@
 import {wall,instant,localLabel} from './calendar.mjs'
 import {dayStart,shiftDay,slices,goalKinds} from './model.mjs'
-import {colors,duration,esc,pad,stamp,weekDays} from './timeline.mjs'
+import {tagBadges,colors,duration,esc,pad,stamp,weekDays} from './timeline.mjs'
 
 export const scopes={actual:'当天实际',planned:'当天计划',target:'目标分配',month:'当月平均',history:'历史累计'}
 const presentations={desc:'降序',asc:'升序',clock:'实际分布'}
@@ -242,31 +242,73 @@ export function distributionView(state,day,now,options) {
 }
 
 export const summaryNames={morning:'早上总结',evening:'夜间总结'}
-export function noteFeed(state,day,{search,ascending,limit}) {
-  const cutoff=shiftDay(day,1), query=search.toLowerCase().trim()
+function noteCalendar(rows,day,mode){
+  const month=mode==='month', anchor=wall(day)
+  const first=month?shiftDay(day,1-anchor.getUTCDate()):day
+  const start=weekDays(first)[0]
+  const end=wall(first)
+  if(month) end.setUTCMonth(end.getUTCMonth()+1,0)
+  const last=weekDays(instant(end))[6]
+  const counts=new Map()
+  for(const row of rows){
+    const date=ymd(row.startTs)
+    counts.set(date,(counts.get(date)||0)+1)
+  }
+  let cells=''
+  for(let date=start;date<=last;date=shiftDay(date,1)){
+    const n=counts.get(ymd(date))||0
+    cells+=`<button data-date="${date}" aria-pressed="${date===day}" aria-label="${ymd(date)}，${n} 条备注"
+      class="${month && wall(date).getUTCMonth()!==anchor.getUTCMonth()?'outside':''}">${wall(date).getUTCDate()}<small>${n||'–'}</small></button>`
+  }
+  return `<div class="heading"><button class="link" data-turn="-1">‹ 上${month?'月':'周'}</button>
+    <b>${month?ymd(day).slice(0,7):ymd(start)+' 至 '+ymd(last)}</b><button class="link" data-turn="1">下${month?'月':'周'} ›</button></div>
+    <div class="memo-grid">${weekDays(day).map(d=>'<small>周'+'日一二三四五六'[wall(d).getUTCDay()]+'</small>').join('')}${cells}</div>
+    <p class="hint">日期下方为备注数，点日期查看当天全文</p>`
+}
+export function noteFeed(state,day,{search,ascending,noteMode='list',noteRange='7',extra=0,since,until}) {
+  const calendar=noteMode!=='list', custom=noteRange==='custom'
+  const from=calendar?day:custom?since:noteRange==='all'?-Infinity:shiftDay(day,1-Number(noteRange)-extra)
+  const to=!calendar && custom?until:day
+  const cutoff=shiftDay(to,1), query=search.toLowerCase().trim()
   const names=new Map(state.categories.map(c=>[c.id,c]))
   names.set('morning',{colorHex:'#e4ae25',name:summaryNames.morning})
   names.set('evening',{colorHex:'#6f67b1',name:summaryNames.evening})
   const summaries=(state.summaries??[]).map(s=>({...s,startTs:s.date,category:s.kind}))
-  const rows=state.entries.concat(summaries).filter(e=>e.startTs<cutoff && e.notes.trim() &&
+  const matches=state.entries.concat(summaries).filter(e=> e.notes.trim() &&
     (e.notes+' '+names.get(e.category).name).toLowerCase().includes(query))
-    .sort((a,b)=>(ascending?1:-1)*(a.startTs-b.startTs))
+  const rank=e=>e.kind==='morning'?-1:e.kind==='evening'?1:0
+  const rows=matches.filter(e=>e.startTs>=from && e.startTs<cutoff)
+    .sort((a,b)=>(ascending?1:-1)*(dayStart(a.startTs)-dayStart(b.startTs)||rank(a)-rank(b)||a.startTs-b.startTs))
+  const more=!calendar && !custom && matches.some(e=>e.startTs<from)
+  const intro=calendar?noteCalendar(matches,day,noteMode):
+    `<p class="hint">${Number.isFinite(from)?ymd(from)+' 至 ':'截至 '}${ymd(to)} · 点备注查看详情</p>`
   let prev
-  const html=rows.slice(0,limit).map(row=>{
+  const html=rows.map(row=>{
     const date=ymd(row.startTs),c=names.get(row.category)
     const header=date!==prev?`<h3>${date}</h3>`:''
     prev=date
-    return `${header}<div class="memo" style="${colors(c)}"><button data-expand-note="${row.id}" aria-expanded="false">
-      <b>${esc(c.name)} <small>${row.kind?'':stamp(row.startTs)+'–'+(row.endTs?stamp(row.endTs):'现在')}</small></b>
-      <span>${esc(row.notes)}</span></button><button class="link" data-note="${row.id}">编辑</button></div>`
+    return `${header}<div class="memo" style="${colors(c)}"><button class="memo-body" data-${row.kind?'note':'entry'}="${row.id}">
+      <b>${esc(c.name)} <small>${row.kind?'':stamp(row.startTs)+'–'+(row.endTs?stamp(row.endTs):'现在')}</small> ${tagBadges(row,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}])))}</b>
+      <span>${esc(row.notes)}</span></button>
+      <button class="link" data-note-day="${row.startTs}" aria-label="跳转到 ${date} 时间轴" title="跳转到 ${date} 时间轴">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
+        </svg>
+      </button><button class="link" data-note="${row.id}">编辑</button></div>`
   }).join('')
-  return html?html+(rows.length>limit?'<button data-more class="link">显示更多</button>':''):'<p class="hint">没有符合条件的备注</p>'
+  return intro+(html||'<p class="hint">没有符合条件的备注</p>')+
+    (more?'<button data-more class="link">加载更早 7 天</button>':'')
 }
 export function waterfallView(state,day,now,options) {
+  const mode=options.noteMode||'list', range=options.noteRange||'7'
   return `<section class="waterfall"><div class="heading"><h2>备注瀑布流</h2><button class="link" data-flip>${options.ascending?'时间正序 ↓':'时间倒序 ↑'}</button></div>
+    <div class="pills">${switches('notemode',{list:'瀑布流',week:'周历',month:'月历'},mode)}</div>
+    ${mode==='list'?`<div class="memo-range"><select aria-label="备注时间范围" id="memoRange">
+      ${Object.entries({7:'近 7 天',30:'近 30 天',all:'全部',custom:'自定义'}).map(([k,v])=>`<option value="${k}" ${k===range?'selected':''}>${v}</option>`).join('')}</select>
+      ${range==='custom'?`<input aria-label="起始日期" type="date" id="since" value="${ymd(options.since)}">至<input aria-label="结束日期" type="date" id="until" value="${ymd(options.until)}">`:''}</div>`:''}
     <input id="searchNotes" type="search" placeholder="搜索备注或分类" aria-label="搜索备注或分类" value="${esc(options.search)}">
     <div class="row">${Object.entries(summaryNames).map(([kind,name])=>`<button class="link" data-summary="${kind}">${name}</button>`).join('')}</div>
-    <p class="hint">截至 <time>${ymd(day)}</time> · 点按展开，双击编辑</p><div id="noteFeed">${noteFeed(state,day,options)}</div></section>`
+    <div id="noteFeed">${noteFeed(state,day,options)}</div></section>`
 }
 
 export function goalSeries(state,day,now,metric='heatmap') {

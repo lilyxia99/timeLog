@@ -25,7 +25,8 @@ export function neighbors(rows,id){
   return i<0?[]:[sorted[i-1],sorted[i+1]]
 }
 function checkedTags(state,ids){
-  requireValue(Array.isArray(ids) && ids.length<=50 && ids.every(id=>state.tags?.some(t=>t.id===id)),'标签不存在或过多')
+  requireValue(Array.isArray(ids) && ids.length<=50,'每条记录最多关联 50 个标签')
+  requireValue(ids.every(id=>state.tags?.some(t=>t.id===id)),'有标签已移除或数据尚未同步，请立即同步后重试')
   return [...new Set(ids)]
 }
 export function changes(state,op){
@@ -36,7 +37,7 @@ export function changes(state,op){
     for(const row of [...(patch[key]??[])]){
       if(!edited.has(row.id))continue
       const old=state[key]?.find(t=>t.id===row.id)
-      for(const field of ['linkedTodoIds','tagIds','routine','slotIndex','occurrence','exception'])
+      for(const field of ['linkedTodoIds','tagIds','routine','slotIndex','occurrence','exception','listOrder'])
         if(old?.[field]!==undefined && row[field]===undefined)row[field]=old[field]
       if(key==='todos'){
         if(op.projectId!==undefined){
@@ -59,20 +60,26 @@ export function changes(state,op){
       if(!old?.occurrence || key!=='todos' || ['check','links'].includes(op.type))continue
       if(!op.following){row.exception=true;continue}
       const rule=state.routines.find(r=>r.id===old.routine)
-      requireValue(rule && row.routine===old.routine && row.startTs && rule.times[old.slotIndex],'请在重复设置中修改规则')
+      requireValue(rule && row.routine===old.routine,'重复任务关联已改变，请重新打开待办')
+      requireValue(row.startTs && row.endTs,'请先选择计划时段')
+      const index=ruleSlot(rule,old)
+      row.slotIndex=index
       const a=wall(row.startTs,rule.zone),b=wall(row.endTs,rule.zone)
       const delta=+a-wall(old.startTs,rule.zone)
       requireValue(+b-a>0 && +b-a<86400000,'重复时段需小于一天')
       const times=rule.times.slice()
-      times[old.slotIndex]=dateKeyTime(a)+'-'+dateKeyTime(b)
+      times[index]=dateKeyTime(a)+'-'+dateKeyTime(b)
       const updated={...rule,name:row.text,notes:row.notes??'',category:row.category,tagIds:row.tagIds??[],times}
       requireValue(validRule(updated),'请检查重复时段')
       patch.routines=[updated]
-      const future=state.todos.filter(t=>t.routine===rule.id && t.occurrence && t.startTs>old.startTs &&
+      const related=state.todos.filter(t=>t.routine===rule.id && t.occurrence && t.startTs &&
+        (op.allOccurrences===true || t.startTs>old.startTs) &&
         !t.done && !t.exception && !patch.todos.some(x=>x.id===t.id) && !patch.deleted?.includes(t.id))
-      for(const t of future){
+      for(const t of related){
         const changes={category:row.category,tagIds:updated.tagIds,text:row.text,notes:updated.notes}
-        if(t.slotIndex===old.slotIndex){
+        if(ruleSlot(rule,t)===index && (index<rule.times.length ||
+          (t.slotIndex===old.slotIndex && dateKeyTime(wall(t.startTs,rule.zone))===dateKeyTime(wall(old.startTs,rule.zone))))){
+          changes.slotIndex=index
           const start=+wall(t.startTs,rule.zone)+delta
           changes.date=changes.startTs=instant(start,rule.zone)
           changes.endTs=instant(start+(+b-a),rule.zone)
@@ -84,6 +91,19 @@ export function changes(state,op){
     }
   }
   return patch
+}
+// Existing occurrences may predate slot indices or a reordering of the rule.
+function ruleSlot(rule,todo){
+  const {times,zone}=rule
+  const start=dateKeyTime(wall(todo.startTs,zone))
+  const end=dateKeyTime(wall(todo.endTs,zone))
+  const exact=times.indexOf(start+'-'+end)
+  if(exact>=0)return exact
+  if(Number.isInteger(todo.slotIndex) && times[todo.slotIndex])return todo.slotIndex
+  const sameStart=times.findIndex(t=>t.startsWith(start+'-'))
+  if(sameStart>=0)return sameStart
+  // Restore a missing slot without replacing a different daily period.
+  return times.length
 }
 function dateKeyTime(d){return d.toISOString().slice(11,16)}
 function transition(state, op) {
@@ -139,17 +159,19 @@ function transition(state, op) {
     }
     return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
   }
+  function linkTask(entry,todo,starting=false){
+    requireValue(todo && entry,'待办或时间块已移除')
+    const rule=state.routines?.find(r=>r.id===todo.routine)
+    const linked=new Set(entry.linkedTodoIds??[])
+    const categoryName=categories.find(c=>c.id===todo.category)?.name
+    const includeTitle=starting && (!todo.notes || (todo.text!==categoryName && todo.text!==todo.notes))
+    const notes=[entry.notes,includeTitle?todo.text:null,linked.has(todo.id)?null:todo.notes].filter(Boolean).join('\n')
+    linked.add(todo.id)
+    const tagIds=checkedTags(state,[...new Set([...(entry.tagIds??[]),...(todo.tagIds??[]),...(rule?.tagIds??[])])])
+    return {...entry,notes:text(notes),linkedTodoIds:[...linked],tagIds,...(rule?{routine:rule.id}:{})}
+  }
   switch(op.type) {
-    case 'linkTodo':{
-      const todo=todos.find(t=>t.id===op.todoId)
-      requireValue(todo && target,'待办或时间块已移除')
-      const rule=state.routines?.find(r=>r.id===todo.routine)
-      const linked=new Set(target.linkedTodoIds??[])
-      const notes=[target.notes,linked.has(todo.id)?null:todo.notes].filter(Boolean).join('\n')
-      linked.add(todo.id)
-      const tagIds=checkedTags(state,[...new Set([...(target.tagIds??[]),...(todo.tagIds??[]),...(rule?.tagIds??[])])])
-      return {entries:[{...target,notes:text(notes),linkedTodoIds:[...linked],tagIds,...(rule?{routine:rule.id}:{})}]}
-    }
+    case 'linkTodo':return {entries:[linkTask(target,todos.find(t=>t.id===op.todoId))]}
     case 'links':{
       const todo=todos.find(t=>t.id===op.id)
       requireValue(todo||target,'找不到记录')
@@ -189,6 +211,12 @@ function transition(state, op) {
       if ((current?.id ?? null) !== op.target) throw new Conflict('计时已经改变')
       const row = {id:fresh(), category:category(), startTs:time(op.at), endTs:null, notes:text(op.notes ?? '')}
       requireValue(entries.every(e => !e.endTs || e.endTs <= row.startTs), '开始时间与已有记录重叠')
+      if(op.todoId!==undefined){
+        const todo=todos.find(t=>t.id===op.todoId)
+        requireValue(todo && (!todo.category || todo.category===row.category),'待办已移除或分类已改变')
+        requireValue(!current?.linkedTodoIds?.includes(todo.id),'该待办正在计时')
+        Object.assign(row,linkTask(row,todo,true))
+      }
       return {entries:current ? [close(),row] : [row]}
     }
     case 'stop': return {entries:[close()]}
@@ -371,6 +399,17 @@ function transition(state, op) {
         0<=startMin && startMin<endMin && endMin<=1440,'请在一天内分配时间，结束需晚于开始')
       requireValue(allocations.every(a=>a.id===op.id || endMin<=a.startMin || startMin>=a.endMin),'与已有分配重叠，请调整时段')
       return {allocations:[{id:op.id,startMin,endMin,category:category()}]}
+    }
+    case 'orderTasks':{
+      const ids=op.ids
+      requireValue(Array.isArray(ids) && ids.includes(op.id) && new Set(ids).size===ids.length)
+      const byId=new Map(todos.map(t=>[t.id,t]))
+      const date=time(op.date)
+      return {todos:ids.map((id,listOrder)=>{
+        const row=byId.get(id)
+        requireValue(row && !row.startTs && (id===op.id || row.date===date))
+        return {...row,date,listOrder}
+      })}
     }
     case 'retodo':
     case 'todo': {

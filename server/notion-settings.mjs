@@ -45,6 +45,11 @@ function route(input,categories){
     categoryPages[id]=page
   }
   const extra={}
+  if(kind==='plans' && input.excludedStatuses!==undefined){
+    const values=input.excludedStatuses
+    if(!Array.isArray(values)||values.length>100||values.some(v=>typeof v!=='string'||!v))throw new Invalid('请重新选择排除状态')
+    if(values.length)extra.excludedStatuses=[...new Set(values)]
+  }
   if(kind==='notes' && input.noteTime!==undefined){
     if(!['start','range','end'].includes(input.noteTime))throw new Invalid('请选择备注日期对应的时间')
     extra.noteTime=input.noteTime
@@ -250,7 +255,9 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
       const options={}
       for(const [key,allowed] of Object.entries(types))
         options[key]=Object.keys(source.properties).filter(p=>allowed.includes(source.properties[p].type))
-      return {name:title(source),options,relations:options.category.filter(k=>source.properties[k].type==='relation')}
+      const statusField=config.inbound?.rules.find(r=>r.source===sourceId(body.dataSourceId) && r.kind==='plans')?.status
+      const statuses=source.properties[statusField]?.status?.options.map(o=>o.name)
+      return {statusField,statuses,name:title(source),options,relations:options.category.filter(k=>source.properties[k].type==='relation')}
     }
     if(body.action==='saveKey'){
       if(!body.token) throw new Invalid('请输入新密钥')
@@ -271,6 +278,11 @@ export function notionSettings(db,read,transaction,{settingsPath:path,http=fetch
       if(prior && r.kind==='plans' && prior.dateMode===r.dateMode && config.timeZone===body.timeZone)
         r.syncIdentity=prior.syncIdentity??{fields:prior.fields,categories:prior.categories}
       const schema=await client(token,r.dataSourceId,r.fields).verify()
+      if(r.excludedStatuses){
+        const field=config.inbound?.rules.find(x=>x.source===r.dataSourceId && x.kind===r.kind)?.status
+        const allowed=schema.properties[field]?.status?.options
+        if(r.excludedStatuses.some(v=>!allowed?.some(o=>o.name===v)))throw new Invalid('排除状态已变更，请刷新字段')
+      }
       r.name=title(schema)||r.dataSourceId
       const property=schema.properties[r.fields.category]
       if(property?.type==='relation'){

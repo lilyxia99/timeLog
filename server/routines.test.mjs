@@ -98,3 +98,21 @@ test('repair only the automatic 15 minute deadline on creation',()=>{
  date.end='2026-12-22T18:51:00-05:00'
  assert.equal(defaultDeadline(p,row,'deadline'),false)
 })
+
+test('following edit restores a removed evening slot and leaves morning appointments alone',()=>{
+  const db=openStore(':memory:')
+  try{
+    const read=()=>db.read().snapshot
+    const category=read().categories[0].id,id=randomUUID()
+    const send=op=>db.write({deviceId:randomUUID(),operationId:randomUUID(),version:db.version,store:read().store,category,...op})
+    const schedule={...rule,type:'routine',id,name:'喂狗',tagIds:[]}
+    send(schedule)
+    generate(db,Date.parse('2025-03-05T12:00Z'))
+    const [,evening,morning,next]=read().todos
+    send({...schedule,times:[rule.times[0]]})
+    send({type:'movePlan',id:evening.id,startTs:evening.startTs-600000,endTs:evening.endTs-600000,following:true})
+    assert.deepEqual(read().routines[0].times,['08:30-08:40','18:20-18:30'])
+    assert.equal(read().todos.find(t=>t.id===morning.id).startTs,morning.startTs)
+    assert.equal(read().todos.find(t=>t.id===next.id).startTs,next.startTs-600000)
+  }finally{db.close()}
+})

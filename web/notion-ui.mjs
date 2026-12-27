@@ -233,6 +233,30 @@ function routeEditor($,categories,status,display){
         }
         card.querySelector('.route-choices').append(b)
       }
+      if(plans && (r.statuses?.length || r.excludedStatuses?.length)){
+        const excluded=new Set(r.excludedStatuses??[])
+        const heading=document.createElement('h3'),buttons=document.createElement('div'),help=document.createElement('p')
+        heading.textContent='排除状态 · '+(r.statusField||'状态')
+        buttons.className='route-choices'
+        help.className='hint'
+        help.textContent='选中的状态不会出现在待办中。保留 Notion 原页，状态改回后自动恢复。'
+        for(const name of new Set([...(r.statuses??[]),...excluded])){
+          const button=document.createElement('button')
+          button.type='button'
+          button.textContent=name
+          button.style.cssText='--fill:var(--brand);--ink:var(--surface,white)'
+          button.setAttribute('aria-pressed',excluded.has(name))
+          button.onclick=()=>{
+            if(excluded.has(name))excluded.delete(name)
+            else excluded.add(name)
+            r.excludedStatuses=[...excluded]
+            dirty=true
+            button.setAttribute('aria-pressed',excluded.has(name))
+          }
+          buttons.append(button)
+        }
+        card.append(heading,buttons,help)
+      }
       const reload=document.createElement('button')
       reload.className='link'
       reload.textContent=r.options?'刷新字段':'读取可用字段'
@@ -427,8 +451,10 @@ function routeEditor($,categories,status,display){
     return '请核对分类和关联页面后保存。'
   }
   async function schema(r,automatic=false){
-    const {options,relations}=await call('schema',{dataSourceId:r.dataSourceId})
+    const {options,relations,statusField,statuses}=await call('schema',{dataSourceId:r.dataSourceId})
     if(automatic && !routes.includes(r))return
+    r.statusField=statusField
+    r.statuses=statuses
     r.options=options
     r.relations=relations
     if(automatic){
@@ -491,7 +517,7 @@ function routeEditor($,categories,status,display){
   })
   $('#saveSources').onclick=()=>work(async()=>{
     const data=await call('save',{timeZone:status()?.timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
-      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate,noteTime})=>({dataSourceId,fields,categories,dateMode,kind,exclude,categoryPages,projectGroups,titleTemplate,noteTime:kind==='notes'?noteTime??'start':undefined}))})
+      routes:routes.map(({dataSourceId,fields,categories,dateMode,kind,excludedStatuses,exclude,categoryPages,projectGroups,titleTemplate,noteTime})=>({dataSourceId,fields,categories,dateMode,kind,excludedStatuses,exclude,categoryPages,projectGroups,titleTemplate,noteTime:kind==='notes'?noteTime??'start':undefined}))})
     display(data)
     reset()
     for(const route of routes)await schema(route,true)

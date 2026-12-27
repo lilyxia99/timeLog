@@ -302,6 +302,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
     if(row && accepts(row) && !binding(row.id))queue(row)
   }
   const accepts=row=>{
+    if(row?.hiddenStatus)return false
     if(notes) return !!row?.notes?.trim() && (config.noteTime!=='end' || row.endTs>row.startTs) && row.startTs>0 && (!filter || filter.includes(row.category))
     const original=row && config.origin?.(row.id)
     if(original) return original.source===source && (tasks || row.endTs>row.startTs)
@@ -461,6 +462,7 @@ export function notionSync(db,config,read,transaction,{http=fetch,spacing=400,au
       }
       else {
         const state=read(),entry=state[collection].find(r=>prefix+r.id===job.key)
+        if(entry?.hiddenStatus){finish.run(job.payload,...args);return}
         if(!accepts(entry)){drop.run(scope,job.key);return}
         const {projectId,move,onlyStatus,onlyCategory,skipCategory,linkOnly,pageId:boundPage}=JSON.parse(job.payload)
         row={...entry,projectId,move,boundPage:(plans || notes || live) && boundPage,linkOnly:notes && linkOnly,imported:!!config.origin?.(entry.id),onlyStatus,onlyCategory,skipCategory,categoryId:entry.category,category:state.categories.find(c=>c.id===entry.category)?.name??'未分类'}

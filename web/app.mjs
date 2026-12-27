@@ -1,7 +1,7 @@
 import {patterns,dateKey} from './routines.mjs'
 import {setZone,wall,instant,parseClock,localLabel,localTime} from './calendar.mjs'
 import {dayStart, shiftDay, slices, neighbors} from './model.mjs'
-import {flowNotes,tools,repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
+import {tagBadges,flowNotes,tools,repeatRanges,calendarView, colors, duration, esc, ink, stamp, sum, snapOptions, taskProgress, taskStrip, weekDays, setWeekStart} from './timeline.mjs'
 import {scopes,switches,categorySelect,ymd,distributionView,noteFeed,waterfallView,goalsView,editAllocation,editGoal,summaryNames} from './stats.mjs'
 import {connect,request} from './sync.mjs'
 import {notionSettings} from './notion-ui.mjs'
@@ -213,7 +213,7 @@ function selectView(view){
   }else enterTab(view)
   for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',b.dataset.tab===tab)
 }
-const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,limit:40,metric:'heatmap'}
+const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,extra:0,metric:'heatmap'}
 let taskScope='1'
 let customDays=5,visibleDays=31
 const notion=notionSettings(()=>state.categories)
@@ -245,7 +245,7 @@ $('#copyAPI').onclick=async e=>{
   }catch{copy.textContent='请长按地址复制'}
   setTimeout(()=>{copy.textContent='复制接口地址'},2000)
 }
-const controls=gridControls($('#panel'),{read:()=>state,send,message,editTask,scheduleTask:t=>editEntry(t,null,true)})
+const controls=gridControls($('#panel'),{selectedDay:()=>day,sourceDate:d=>instant(Date.parse(ymd(d)+'T00:00Z'),sourceZone),previewDay:date=>{day=date;draw(true)},read:()=>state,send,message,editTask,scheduleTask:t=>editEntry(t,null,true)})
 const modeKeys={record:'Shift+R',edit:'Shift+T',done:'Shift+W'}
 const modeNames={record:'记录',edit:'修改',done:'完成'}
 const modePref=preference+':keys'
@@ -410,10 +410,10 @@ function tick() {
   const remaining=$('[data-until]')
   if(remaining) remaining.textContent=duration(Number(remaining.dataset.until)-now)
 }
-function draw() {
+function draw(taskDrag=false) {
   // Keep the live textarea, caret and IME composition intact during sync.
   if(!state || inlineNote) return
-  if(controls.busy()){
+  if(controls.busy() && taskDrag!==true){
     // Preserve the captured pointer across WebSocket updates.
     if(!draw.deferred){
       draw.deferred=setTimeout(()=>{draw.deferred=null;draw()},120)
@@ -492,7 +492,6 @@ function draw() {
   const panel=$('#panel')
   const focused=panel.contains(document.activeElement)?document.activeElement:null
   const order=focused?[...panel.querySelectorAll('button,input')].indexOf(focused):-1
-  const expanded=[...panel.querySelectorAll('[data-expand-note][aria-expanded=true]')].map(b=>b.dataset.expandNote)
   if(mini) panel.innerHTML=taskList(now)
   else if(tab==='tasks' && selected.tasks==='catalog') panel.innerHTML=catalogView()
   else if(tab==='tasks') {
@@ -504,9 +503,8 @@ function draw() {
     if(selected.stats==='waterfall' && $('#noteFeed')){
       $('#noteFeed').innerHTML=noteFeed(state,day,options)
       $('.waterfall [data-flip]').textContent=options.ascending?'时间正序 ↓':'时间倒序 ↑'
-      $('.waterfall time').textContent=ymd(day)
+
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
-    for(const id of expanded) panel.querySelector(`[data-expand-note="${id}"]`)?.setAttribute('aria-expanded',true)
   } else panel.innerHTML=dayView(now)
   panel.hidden=isHome && !panel.childElementCount
   if(isHome && !home.size){
@@ -523,6 +521,7 @@ function draw() {
     if(tagPalette)palette.innerHTML=state.tags.map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors(category(t.category))}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
     palette.prepend(switcher)
   }
+  if($('#repeatScope')) $('#repeatScope').value=repeatScope()
   controls.refresh()
   for(const button of panel.querySelectorAll('button[data-tool]')){
     const id=button.dataset.tool,key=modeKeys[id]
@@ -557,7 +556,7 @@ function dayView(now) {
       const active=!e.endTs && live
       return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times" title="修改模式下长按时间拖动排序">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
         <span class="block" title="${esc(c.name)}"><b ${e.notes?.trim()?'hidden':''}>${esc(c.name)}</b><small data-quick-note>${esc(drafts.get(e.id)?.failed?'未保存 · '+drafts.get(e.id).value:e.notes||'添加备注')}</small></span>
-        <span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span>${icon('right')}</button>`
+        <span class="entry-meta"><span class="entry-tags">${tagBadges(e,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}])))}</span><span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span></span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}`
   if(!isHome)return `<section class="history ledger" data-day="${day}"><div>${history}</div>${tools(state.categories,false,icon)}</section>`
   return content+`<section class="history">${history}</section>`
@@ -606,16 +605,19 @@ function taskList(now) {
   const count=list && !all?(taskScope==='custom'?customDays:Number(taskScope)||1):1
   const until=shiftDay(day,count)
   const todos=state.todos.filter(t=>all || (t.startTs?t.startTs<until&&t.endTs>day:t.date>=day && t.date<until))
-    .sort((a,b)=>a.date-b.date)
+    .sort((a,b)=>a.date-b.date || (a.listOrder??0)-(b.listOrder??0))
   const item=t=>{
     const date=ymd(t.date), multi=t.startTs && date!==ymd(t.endTs)
     const when=t.startTs?stamp(t.startTs)+'–'+(multi?ymd(t.endTs)+' ':'')+stamp(t.endTs):'未排时间'
     const cat=category(t.category)
+    const timing=running?.linkedTodoIds?.includes(t.id)
+    const action=timing?'正在计时':cat?'开始计时':'选择分类计时'
     return `<div class="todo" style="--task-color:${cat?.colorHex??'transparent'}">
+      <button class="todo-grip" data-grip="${t.id}" aria-label="长按拖动待办" title="长按排序或拖至日期"><i></i></button>
       <input type="checkbox" data-todo="${t.id}" aria-label="完成 ${esc(t.text)}" ${t.done?'checked':''}>
       <button class="task-title" data-${t.startTs?'plan':'memo'}="${t.id}"><span>${t.routine?'↻ ':''}${esc(t.text)}${t.notes?`<small class="task-note">${esc(t.notes)}</small>`:''}<small>${all||multi?date+' · ':''}${when}${cat?' · '+esc(cat.name):''}</small></span></button>
       ${t.startTs?'':`<button class="link" data-plan="${t.id}">安排</button>`}
-      <button class="link" data-${t.startTs?'plan':'memo'}="${t.id}">编辑</button>
+      <button class="link task-play" data-start-task="${t.id}" title="${action}" aria-label="${action} · ${esc(t.text)}" ${timing?'disabled':''}>${icon(timing?'clock':'play')}</button>
       <button data-remove="${t.id}" aria-label="删除待办">${icon('close')}</button></div>`
   }
   const completed=todos.filter(t=>t.done),pending=todos.filter(t=>!t.done)
@@ -624,11 +626,11 @@ function taskList(now) {
     const date=shiftDay(day,i)
     const rows=todos.filter(t=>dayStart(Math.max(day,t.date))===date)
     const title=localLabel(date,{month:'short',day:'numeric',weekday:'short'})
-    return `<div class="agenda"><div class="heading"><h3>${title} · ${rows.length}</h3>
+    return `<div class="agenda"><div class="heading"><h3>${title} ${taskProgress(rows.filter(t=>t.done).length,rows.length)}</h3>
       <button class="link" data-new-on="${date}" aria-label="${title} 添加待办">${icon('plus')}</button></div>
       ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
   }).join('')+(count>visibleDays?'<button class="link" data-more-days>查看更多日期</button>':''):''
-  return `<section class="tasks"><div class="heading"><h2>待办事项</h2>${list&&state.undo?.todos?'<button class="link" data-undo>撤销上次操作</button>':''}<span>${completed.length} / ${todos.length}</span></div>
+  return `<section class="tasks"><div class="heading"><h2>待办事项</h2>${list&&state.undo?.todos?'<button class="link" data-undo>撤销上次操作</button>':''}${taskProgress(completed.length,todos.length)}</div>
     ${list?taskStrip(state.todos,day,now)+`<div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
       ${taskScope==='custom'?`<label class="days-input">从所选日期起 <input id="daysCount" type="number" min="1" value="${customDays}"> 天</label>`:''}`:''}
     <div class="row"><button class="link" id="newTask">${icon('plus')}添加待办</button>
@@ -661,7 +663,7 @@ function completionField(row){
 function editTask(row,date=day) {
   edit(row?'编辑待办':'添加待办',`<label>内容<input required name="text" maxlength="300" value="${esc(row?.text??'')}"></label>
     <label>日期<input type="date" name="date" required value="${ymd(row?.date??date)}"></label>
-    ${categorySelect(state.categories,row?.category,true)}${completionField(row)}${noteField(row)}`,
+    ${categorySelect(state.categories,row?.category,true)}${noteField(row)}${completionField(row)}`,
     f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,done:!!f.done,date:instant(Date.parse(f.date+'T00:00Z'),sourceZone)}),row?.id,row??null)
   if(row) notionPages(row)
 }
@@ -675,9 +677,9 @@ function catalogView(){
       const active=rules?r===rule:rule?.tagIds.includes(r.id)
       const related=rules?state.tags.filter(t=>r.tagIds.includes(t.id)):state.routines.filter(t=>t.tagIds.includes(r.id))
       const info=rules?(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):esc(category(r.category).name)
-      return `<button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
+      return `<div class="catalog-item"><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
         <i class="dot" style="background:${category(r.category).colorHex}"></i>
-        <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>`
+        <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
     }).join('')
     return `<section><div class="heading"><h3>${label} · ${state[key].length}</h3><button class="link" data-kind="${key}">＋ 新建</button></div>${items||'<p class="hint">暂无'+label+'</p>'}</section>`
   }
@@ -695,7 +697,9 @@ function catalogClick({kind,id}){
   send({...rule,type:'routine',tagIds:[...tagIds]})
 }
 function tagChecks(row){
-  return `<div class="tag-list" role="group" aria-label="关联标签">${(state.tags??[]).map(t=>`<label style="${colors(category(t.category))}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
+  const linked=new Set(row?.tagIds)
+  const sorted=[...(state.tags??[])].sort((a,b)=>Number(linked.has(b.id))-Number(linked.has(a.id)))
+  return `<div class="tag-caption">关联标签（Tag） · 可多选</div><div class="tag-list" role="group" aria-label="关联标签">${sorted.map(t=>`<label style="${colors(category(t.category))}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
 }
 function linkFields(row){
   const names=state.todos.filter(t=>row?.linkedTodoIds?.includes(t.id)).map(t=>esc(t.text))
@@ -739,16 +743,85 @@ function editDefinition(key,row){
     const div=document.createElement('div')
     div.className='row'
     div.innerHTML=`<input type="time" aria-label="开始" name="from" required value="${t.slice(0,5)}"> – <input type="time" aria-label="结束" name="to" required value="${t.slice(6)}"><button type="button" aria-label="移除时段">×</button>`
-    div.querySelector('button').onclick=()=>div.remove()
-    $('#times').append(div)
+    timeRail(div)
   }
   ;(row?.times??['08:00-08:30']).forEach(add)
   $('#addTime').onclick=()=>add('09:00-09:30')
+}
+function timeRail(div){
+  const [a,b]=div.querySelectorAll('input')
+  const rail=document.createElement('div')
+  rail.className='time-rail'
+  rail.hidden=true
+  rail.innerHTML=`<div class="rail-track"><div class="rail-bar"><i data-edge="start"></i><i data-edge="end"></i></div></div><div class="rail-labels"></div>`
+  const track=rail.firstChild,bar=track.firstChild
+  const toggle=document.createElement('button')
+  toggle.type='button'
+  toggle.className='link'
+  toggle.textContent='显示时间轴'
+  const wrap=document.createElement('div')
+  wrap.append(div,toggle,rail)
+  $('#times').append(wrap)
+  div.querySelector('button').onclick=()=>wrap.remove()
+  const clock=n=>new Date(((n%1440+1440)%1440)*60000).toISOString().slice(11,16)
+  let origin,span,drag
+  function paint(){
+    const start=a.valueAsNumber/60000
+    const length=(b.valueAsNumber/60000-start+1440)%1440
+    if(!length){bar.hidden=true;return}
+    bar.hidden=false
+    if(!drag){
+      span=Math.max(240,Math.ceil(length/60)*60+120)
+      origin=Math.floor((start-(span-length)/2)/30)*30
+      rail.lastChild.innerHTML=[0,1,2,3,4].map(i=>'<span>'+clock(origin+i*span/4)+'</span>').join('')
+    }
+    const x=drag?.start??start
+    bar.style.left=(x-origin)*100/span+'%'
+    bar.style.width=length*100/span+'%'
+  }
+  toggle.onclick=()=>{
+    rail.hidden=!rail.hidden
+    toggle.textContent=rail.hidden?'显示时间轴':'收起时间轴'
+    paint()
+  }
+  div.oninput=paint
+  bar.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    const from=a.valueAsNumber/60000
+    drag={x:e.clientX,edge:e.target.dataset.edge,from,to:from+(b.valueAsNumber/60000-from+1440)%1440}
+    bar.setPointerCapture(e.pointerId)
+  }
+  bar.onpointermove=e=>{
+    if(!drag||!bar.hasPointerCapture(e.pointerId))return
+    const step=controls.getStep()
+    const delta=Math.round((e.clientX-drag.x)*span/track.clientWidth/step)*step
+    let {from,to,edge}=drag
+    if(edge==='start')from=Math.max(origin,to-1439,Math.min(to-1,from+delta))
+    else if(edge==='end')to=Math.min(origin+span,from+1439,Math.max(from+1,to+delta))
+    else{
+      const shift=Math.max(origin-from,Math.min(origin+span-to,delta))
+      from+=shift;to+=shift
+    }
+    drag.start=from
+    a.value=clock(from);b.value=clock(to)
+    paint()
+  }
+  bar.onlostpointercapture=()=>{drag=null;paint()}
+}
+function repeatScope(){
+  const value=localStorage.getItem(prefKey('repeatScope'))
+  return ['all','ask'].includes(value)?value:'one'
 }
 function askSeries(op,submit){
   const old=state.todos.find(r=>r.id===op.id)
   if(!old?.occurrence || old.exception || !['replan','movePlan','seriesPlan','reclassify'].includes(op.type) ||
     op.following!==undefined || (op.routine!==undefined && op.routine!==old.routine))return false
+  const scope=repeatScope()
+  if(scope==='one')return false
+  if(scope==='all'){
+    submit({...op,following:true,allOccurrences:true})
+    return true
+  }
   const modal=$('#seriesScope')
   modal.onclick=e=>{
     const b=e.target.closest('button')
@@ -780,9 +853,6 @@ dialog.addEventListener('click',e=>{
   const option=e.target.closest('[data-option]')
   if(option){
     const summary=picker.querySelector('summary')
-    const title=$('#fields [name=text]')
-    if($('#fields .time-pair') && title && title.value===summary.querySelector('span').textContent)
-      title.value=option.textContent
     $('#fields [name=category]').value=option.dataset.option
     $('#fields [name=category]').dispatchEvent(new Event('change'))
     summary.style.cssText=option.style.cssText
@@ -808,13 +878,13 @@ function edit(title,html,handler,remove,association) {
   const linked=association!==undefined
   const original=association
   $('#fields').innerHTML=html
-  if(linked && $('#fields [name=text]') && $('#fields [name=category]')){
+  if(linked && $('#fields [name=done]') && $('#fields [name=category]')){
     const cat=$('#fields [name=category]')
     const label=document.createElement('label'),select=document.createElement('select')
     select.name='projectId'
     label.append('作品 / 项目',select)
     label.hidden=true
-    cat.closest('.category-field').after(label)
+    $('#fields [name=notes]').closest('label').after(label)
     request('notion').then(({routes})=>{
       if(!cat.isConnected)return
       cat.onchange=()=>{
@@ -829,9 +899,10 @@ function edit(title,html,handler,remove,association) {
     }).catch(()=>{}) // Offline edits keep the existing relation.
   }
   if(linked){
-    const note=$('#fields textarea[name=notes]')?.closest('label')
-    if(note)note.insertAdjacentHTML('beforebegin',linkFields(original))
-    else $('#fields').insertAdjacentHTML('beforeend',linkFields(original))
+    $('#fields').insertAdjacentHTML('beforeend',linkFields(original))
+    const repeat=$('#fields [name=repeat]')
+    const routine=$('#fields [name=routine]')
+    if(repeat && routine)repeat.closest('label').after(routine.closest('label'))
   }
   const selector=$('#fields [name=routine]')
   if(selector)for(const box of document.querySelectorAll('#fields [name=tagId]')){
@@ -847,6 +918,8 @@ function edit(title,html,handler,remove,association) {
     if(!r)return
     $('#fields [data-option="'+r.category+'"]')?.click()
     for(const box of document.querySelectorAll('#fields [name=tagId]'))if(r.tagIds.includes(box.value))box.checked=true
+    const list=$("#fields .tag-list")
+    if(list)list.scrollLeft=0
   }
   $('#remove').hidden=!remove
   async function commit(command) {
@@ -889,6 +962,14 @@ function edit(title,html,handler,remove,association) {
     $('#form h2').autofocus=true
   }else if(note && ((block && (remove || $('#fields .finish-timer'))) || !$('#fields input:not([type=hidden])'))) note.autofocus=true
   dialog.showModal()
+  if(note){
+    const fitNote=()=>{
+      note.style.height='auto'
+      note.style.height=(note.scrollHeight+note.offsetHeight-note.clientHeight)+'px'
+    }
+    fitNote()
+    note.addEventListener('input',fitNote)
+  }
   $('#form h2').autofocus=false
   if(note?.autofocus){
     note.focus()
@@ -1000,11 +1081,10 @@ function editEntry(row,slot,planned=false) {
   }
   const parse=(v,original)=>original && Date.parse(stamp(original,true)+'Z')===Date.parse(v+'Z')?original:parseClock(v)
   if(!planned && row && !row.endTs){
-    edit('编辑计时中的时间块',`${categorySelect(state.categories,row.category)}
+    edit('编辑计时中的时间块',`${categorySelect(state.categories,row.category)}${noteField(row)}
       <div class="time-pair">${endpoint('start','开始',row.startTs)}${endpoint('end','结束',now)}</div>
       <label class="finish-timer"><input type="checkbox" name="finish">指定结束时间并停止计时</label>
-      <div class="hint">默认继续计时。修改会应用到整段记录，包括跨天部分。</div>
-      ${noteField(row)}`,f=>{
+      <div class="hint">默认继续计时。修改会应用到整段记录，包括跨天部分。</div>`,f=>{
         const at=Date.now()
         const startTs=parse(f.startDate+'T'+f.start,row.startTs)
         const endTs=f.finish?parse(f.endDate+'T'+f.end):null
@@ -1026,17 +1106,16 @@ function editEntry(row,slot,planned=false) {
     finish.onchange()
     return
   }
-  const fields=`${categorySelect(state.categories,row?.category)}
+  const fields=`${categorySelect(state.categories,row?.category)}${noteField(row)}
     <div class="time-pair">${endpoint('start','开始',start)}${endpoint('end','结束',end)}</div>
-    ${planned?`<label>计划名称<input name="text" maxlength="300" required value="${esc(row?.text??'')}"></label>${completionField(row)}`:''}
+    ${planned?completionField(row):''}
     <div class="repeat-row"><label>重复<select name="repeat">
       <option value="">不重复</option><option value="daily">每天</option><option value="weekday">工作日（周一至五）</option>
       <option value="weekly">每周</option><option value="monthly">每月</option>
     </select></label>
     <label hidden>次数（含本次）<input type="number" inputmode="numeric" name="count" value="7" min="2" max="90" disabled></label>
     <label hidden>方向<select name="direction"><option value="1">向后排</option><option value="-1" ${planned?'':'selected'}>向前补</option></select></label></div>
-    <div class="hint" id="repeatPreview" aria-live="polite" hidden></div>
-    ${noteField(row)}`
+    <div class="hint" id="repeatPreview" aria-live="polite" hidden></div>`
   const title=planned?(row?(row.startTs?(row.exception?'编辑计划 · 仅这一次':'编辑计划'):'安排待办'):'新建计划'):(row?'编辑时间块':'补录时间')
   function ranges(f){
     return repeatRanges(parse(f.startDate+'T'+f.start,row?.startTs),parse(f.endDate+'T'+f.end,row?.endTs),
@@ -1045,8 +1124,10 @@ function editEntry(row,slot,planned=false) {
   const commitMerge=edit(title,fields,f=>{
     const dates=ranges(f)
     const [startTs,endTs]=Number(f.direction)<0?dates.at(-1):dates[0]
+    // Preserve custom task and Notion titles when editing a scheduled plan.
+    const text=planned && row?.text && row.text!==category(row.category)?.name ? row.text : category(f.category).name
     return {type:planned?(row?'replan':'plan'):(row?'edit':'add'),id:row?.id??crypto.randomUUID(),
-      startTs,endTs,category:f.category,notes:f.notes,ranges:dates,...(planned?{text:f.text,done:!!f.done}:{})}
+      startTs,endTs,category:f.category,notes:f.notes,ranges:dates,...(planned?{text,done:!!f.done}:{})}
   },row?.startTs?row.id:null,row??null)
   const form=$('#form'),preview=$('#repeatPreview')
   function previewDates(){
@@ -1078,15 +1159,26 @@ function editEntry(row,slot,planned=false) {
 }
 function send(op) { if(askSeries(op,send))return; client.send(op,state.version).catch(e=>{message(e);draw()}) }
 const chooser=$('#chooseDialog')
-$('#choose').onclick=()=>{
-  chooser.querySelector('.choices').innerHTML=$('#categories').innerHTML
+function startCategory(category,todoId){
+  send({type:'start',id:crypto.randomUUID(),category,todoId,at:Date.now(),target:running?.id??null})
+}
+function chooseCategory(todoId){
+  const choices=chooser.querySelector('.choices')
+  choices.innerHTML=$('#categories').innerHTML
+  if(todoId)for(const button of choices.querySelectorAll('button:disabled'))button.disabled=false
+  choices.onclick=e=>{
+    const id=e.target.closest('[data-cat]')?.dataset.cat
+    if(!id)return
+    chooser.close()
+    startCategory(id,todoId)
+  }
   chooser.showModal()
 }
+$('#choose').onclick=()=>chooseCategory()
 chooser.querySelector('.heading button').onclick=()=>chooser.close()
-$('#categories').onclick=chooser.querySelector('.choices').onclick=e=>{
-  if(chooser.open) chooser.close()
+$('#categories').onclick=e=>{
   const id=e.target.closest('[data-cat]')?.dataset.cat
-  if(id) send({type:'start',id:crypto.randomUUID(),category:id,at:Date.now(),target:running?.id??null})
+  if(id)startCategory(id)
 }
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
 $('#runningNote').onclick=()=>editNote(running.id)
@@ -1126,6 +1218,13 @@ function focusGrid() {
   $('#expand')?.focus({preventScroll:true})
 }
 document.addEventListener('keydown',e=>{
+  if(e.key==='Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing &&
+     e.target.matches('#dialog[open] #fields textarea[name=notes]')){
+    e.preventDefault()
+    if(!e.repeat && !$('#save').disabled && !$('dialog[open]:not(#dialog)'))
+      $('#form').requestSubmit($('#save'))
+    return
+  }
   const character=/^Digit[0-9]$/.test(e.code)?e.code.slice(-1):e.key
   if(!e.defaultPrevented && !e.repeat && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey &&
      /^[a-z0-9]$/i.test(character) && !e.target.isContentEditable &&
@@ -1164,6 +1263,11 @@ $('#panel').onclick=e=>{
     if(lane?.matches('.lane')) fillSlot(lane,e.clientX)
     return
   }
+  if(b.dataset.playKind){
+    const row=state[b.dataset.playKind].find(x=>x.id===b.dataset.id)
+    if(row)send({type:'start',id:crypto.randomUUID(),category:row.category,tagIds:b.dataset.playKind==='tags'?[row.id]:row.tagIds,...(b.dataset.playKind==='routines'?{routine:row.id,notes:row.name}:{}),at:Date.now(),target:running?.id??null})
+    return
+  }
   if(b.id==='catalogMode'){linkCatalog=!linkCatalog;chosenRule=null;draw();return}
   if(b.dataset.kind && b.closest('.catalog-grid'))return catalogClick(b.dataset)
   if(b.dataset.summaryId){
@@ -1199,6 +1303,11 @@ $('#panel').onclick=e=>{
     return
   }
   if(b.hasAttribute('data-schedule')) return editEntry(null,null,true)
+  if(b.dataset.startTask){
+    const task=state.todos.find(t=>t.id===b.dataset.startTask)
+    if(!task || running?.linkedTodoIds?.includes(task.id))return
+    return task.category?startCategory(task.category,task.id):chooseCategory(task.id)
+  }
   if(b.dataset.plan) return editEntry(state.todos.find(t=>t.id===b.dataset.plan),null,true)
   if(b.id==='newTask' || b.hasAttribute('data-quick-task')) return editTask()
   const d=b.dataset
@@ -1228,10 +1337,32 @@ $('#panel').onclick=e=>{
   if('allocate' in d) return editAllocation(edit,state,d.allocate)
   if(d.metric){options.metric=d.metric;draw();return}
   if('flip' in d){options.ascending=!options.ascending;draw();return}
-  if('more' in d){options.limit+=40;draw();return}
+  if(d.notemode){
+    options.noteMode=d.notemode
+    options.extra=0
+    $('#panel').innerHTML=''
+    draw()
+    return
+  }
+  if(d.turn){
+    const date=wall(day)
+    if(options.noteMode==='month'){
+      date.setUTCMonth(date.getUTCMonth()+Number(d.turn),1)
+      day=instant(date)
+    }else day=shiftDay(day,7*Number(d.turn))
+    draw()
+    return
+  }
+  if('more' in d){options.extra+=7;draw();return}
   if(d.summary) return editSummary(d.summary,state.summaries?.find(s=>s.kind===d.summary && dayStart(s.date)===day))
   if(d.note) return editNote(d.note)
-  if(d.expandNote) return b.setAttribute('aria-expanded',b.getAttribute('aria-expanded')!=='true')
+  if(d.noteDay){
+    day=dayStart(Number(d.noteDay))
+    selectView('grid')
+    draw()
+    window.scrollTo(0,0)
+    return
+  }
   if(b.hasAttribute('data-add')) editEntry()
   if(b.dataset.entry && e.target.closest('[data-quick-note]')) return writeInline(b)
   if(b.dataset.entry) editEntry(state.entries.find(r=>r.id===b.dataset.entry))
@@ -1363,17 +1494,42 @@ function editNote(id) {
   edit('编辑备注',`<label>备注<textarea name="notes" maxlength="10000" rows="9">${esc(row.notes)}</textarea></label>`,
     f=>({type:'note',id,notes:f.notes}))
 }
-$('#panel').ondblclick=e=>{
-  const id=e.target.closest('[data-expand-note]')?.dataset.expandNote
-  if(id) editNote(id)
-}
+window.addEventListener('scroll',()=>{
+  const more=$('#noteFeed [data-more]')
+  if(more && window.scrollY>0 && more.getBoundingClientRect().top<=innerHeight) more.click()
+},{passive:true})
 $('#panel').oninput=e=>{
   if(e.target.id!=='searchNotes') return
   options.search=e.target.value
-  options.limit=40
+  options.extra=0
   $('#noteFeed').innerHTML=noteFeed(state,day,options)
 }
 $('#panel').onchange=e=>{
+  const {id,value}=e.target
+  if(id==='repeatScope'){
+    localStorage.setItem(prefKey('repeatScope'),value)
+    return
+  }
+  if(id==='memoRange'){
+    options.noteRange=value
+    options.extra=0
+    if(value==='custom'){
+      options.since=shiftDay(day,-6)
+      options.until=day
+    }
+    $('#panel').innerHTML=''
+    return draw()
+  }
+  if(id==='since'||id==='until'){
+    if(!value){e.target.value=ymd(options[id]);return}
+    options[id]=parseClock(value+'T00:00')
+    if(options.since>options.until){
+      const other=id==='since'?'until':'since'
+      options[other]=options[id]
+      $('#'+other).value=value
+    }
+    return draw()
+  }
   const filter=e.target.dataset.statFilter
   if(filter==='dimension' || filter==='period'){
     options[filter]=e.target.value
@@ -1390,7 +1546,6 @@ $('#panel').onchange=e=>{
     draw()
     return
   }
-  const id=e.target.id
   if(['hourFrom','hourUntil','weekKind'].includes(id)){
     const n=Number(e.target.value)
     if(id==='weekKind')weekWindow.kind=e.target.value

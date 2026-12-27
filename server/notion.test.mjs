@@ -349,6 +349,7 @@ test('Notion imports preserve overlapping plans, wait for dates and backfill onl
   const http=async(url,{method,body})=>{
     if(url.endsWith('/query')){
       const query=JSON.parse(body)
+      if(query.filter.or)return Response.json({results:[]})
       if(query.filter.property==='时间'){
         assert.ok(query.filter.date.on_or_after)
         return Response.json(query.start_cursor?{results:[other,old]}:{results:[old],next_cursor:'again'})
@@ -382,6 +383,7 @@ test('Notion imports preserve overlapping plans, wait for dates and backfill onl
   const rule={source:sid,kind:'plans',fallback,labels:{},status:'状态',done:'完成',complete:'完成',reopen:'待办'}
   const cfg={token:config.token,timeZone:'America/New_York',routes:[{kind:'plans',dateMode:'range',dataSourceId:sid,fields,categories:null}],
     inbound:{since:Date.now()-1000000,rules:[rule]}}
+  cfg.routes[0].excludedStatuses=['放弃']
   cfg.routes[0].fields.category='项目'
   cfg.routes[0].projectGroups={[artist]:[randomUUID(),projectId]}
   writeFileSync(settingsPath,JSON.stringify(cfg))
@@ -407,19 +409,29 @@ test('Notion imports preserve overlapping plans, wait for dates and backfill onl
   db=openStore(path,null,options)
   await act('pull')
   assert.equal(db.version,3)
+  plan.properties.状态.status.name='放弃'
+  await act('pull')
+  assert.ok(!db.read().snapshot.todos.some(t=>t.id===second))
+  assert.deepEqual(db.read(3,db.read().snapshot.store).patches[0].deleted,[second])
+  plan.properties.状态.status.name='完成'
+  await act('pull')
+  assert.ok(db.read().snapshot.todos.some(t=>t.id===second))
   overlap.properties.ID.rich_text=[{plain_text:'manual'}]
   for(let i=0;i<3;i++)await db.notion.run()
   assert.deepEqual(new Set(ids),new Set([id,second]))
   assert.equal(db.notion.status().pending,0)
   writer(db)({type:'check',id,done:false})
   await act('pull')
-  assert.equal(db.version,4)
+  assert.equal(db.version,6)
   await db.notion.run()
   assert.deepEqual(writes[0],{状态:{status:{name:'待办'}},完成:{checkbox:false}})
   writer(db)({type:'check',id,done:true})
   await db.notion.run()
   assert.deepEqual(writes[1],{状态:{status:{name:'完成'}},完成:{checkbox:true}})
   task.properties.状态.status.name='放弃'
+  await act('pull')
+  assert.ok(!db.read().snapshot.todos.some(t=>t.id===id))
+  task.properties.状态.status.name='待办'
   await act('pull')
   assert.equal(db.read().snapshot.todos.find(t=>t.id===id).done,false)
   assert.equal(db.notion.status().pending,0)

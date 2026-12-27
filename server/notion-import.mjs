@@ -29,10 +29,15 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding,lin
   }
   let future,timer,busy=false,closed=false,lastCheck,error,skipped=0
   const cursor=new Map()
+  let checkedConfig
   const active=()=>!closed && !!getConfig().inbound && enabled()
   function status(){
     if(!getConfig().inbound) return
     return {future,since:getConfig().inbound.since,lastCheck,error,busy,skipped,count:count.get(scope).n}
+  }
+  function visibility(row,source,hiddenStatus){
+    write({type:'visibility',id:row.id,hiddenStatus,version:read().version,store:read().store,
+      operationId:randomUUID(),deviceId:source},{source,statusOnly:true,visibility:true})
   }
   function ingest(page,r,rule,zone){
     const id=page.id,f=r.fields,p=page.properties
@@ -42,8 +47,20 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding,lin
     const prior=find(id)
     if(prior && prior.source!==r.dataSourceId) return
     const localId=prior?id:key.startsWith('todo:')?key.slice(5):null
-    const current=plan && localId && read().todos.find(x=>x.id===localId)
+    let current=plan && localId && read().todos.find(x=>x.id===localId)
     const status=p[rule.status]?.status?.name
+    if(plan && status && r.excludedStatuses?.includes(status)){
+      if(current && (prior || binding(rule.source,localId)?.pageId===id) &&
+         current.hiddenStatus?.name!==status)
+        visibility(current,rule.source,{source:rule.source,name:status})
+      return
+    }
+    if(current?.hiddenStatus){
+      if(!status || current.hiddenStatus.source!==rule.source ||
+         (!prior && binding(rule.source,localId)?.pageId!==id))return
+      visibility(current,rule.source,null)
+      current=read().todos.find(t=>t.id===localId)
+    }
     const done=status?status===rule.complete:!!p[rule.done]?.checkbox
     const projects=p[f.category]?.relation??[]
     const mapped=Object.entries(r.projectGroups??{}).find(([,ids])=>projects.some(x=>ids.includes(x.id)))?.[0]
@@ -150,9 +167,32 @@ export function incoming(db,read,write,getConfig,client,enabled,auto,binding,lin
     let wait=15000
     try{
       skipped=0
+      if(checkedConfig!==config){
+        cursor.clear()
+        for(const row of read().todos){
+          const hidden=row.hiddenStatus
+          if(hidden && !config.routes.some(r=>r.dataSourceId===hidden.source && r.excludedStatuses?.includes(hidden.name)))
+            visibility(row,hidden.source,null)
+        }
+        checkedConfig=config
+      }
       for(const rule of inbound.rules){
         const route=config.routes.find(r=>r.dataSourceId===rule.source && r.kind===rule.kind)
         if(!route || route.dateMode!=='range') throw new Invalid('导入规则与数据库设置不一致')
+        // Check older linked tasks once, without importing unrelated history.
+        if(!cursor.has(rule.source) && route.excludedStatuses?.length && rule.status){
+          let start_cursor
+          do{
+            const pages=await client()('data_sources/'+rule.source+'/query',{
+              filter:{or:route.excludedStatuses.map(equals=>({property:rule.status,status:{equals}}))},
+              page_size:100,start_cursor})
+            if(!valid())return
+            for(const page of pages.results)
+              if(route.excludedStatuses.includes(page.properties?.[rule.status]?.status?.name))
+                ingest(page,route,rule,config.timeZone)
+            start_cursor=pages.next_cursor
+          }while(start_cursor)
+        }
         const since=cursor.get(rule.source)??inbound.since
         let retry=false
         const timestamp=(key,ms)=>({timestamp:key,[key]:{on_or_after:new Date(ms).toISOString()}})

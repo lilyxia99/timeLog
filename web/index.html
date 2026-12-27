@@ -186,9 +186,9 @@
 <button value="one">仅这一次</button><button value="future">本次及以后</button><button class="link">取消</button></dialog>
 <dialog id="planPicker"  aria-labelledby="planQuestion"><div class="heading"><h2 id="planQuestion"></h2><button aria-label="取消" type="button">×</button></div><div class="plan-list"></div></dialog>
 <dialog id="chooseDialog"><div class="heading"><h2>选择分类计时</h2><button aria-label="关闭"><i data-icon="close"></i></button></div><div class="choices"></div></dialog>
-<dialog id="dialog"><form id="form"><div class="heading"><h2></h2><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button></div>
+<dialog id="dialog"><form id="form"><div class="heading"><button id="cancel" type="button" aria-label="取消"><i data-icon="close"></i></button><h2></h2><button type="submit" class="primary" id="save" title="保存 (⌘ + Enter)" aria-keyshortcuts="Meta+Enter Control+Enter">保存</button></div>
 <div id="fields"></div><p role="alert" id="formError"></p>
-<div class="row"><button type="button" id="remove">删除</button><button class="primary" id="save">保存</button></div>
+<button type="button" id="remove">删除</button>
 </form></dialog>
 <dialog id="mergeDialog" aria-labelledby="mergeTitle">
 <h2 id="mergeTitle">合并后以哪条为主？</h2>
