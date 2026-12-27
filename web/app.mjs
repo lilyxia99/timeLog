@@ -385,7 +385,11 @@ function render(data,status) {
   timer.classList.toggle('tracking',!!running)
   timer.style.setProperty('--fill',active?.colorHex??'#103f36')
   timer.style.setProperty('--ink',active?ink(active.colorHex):'#ffffff')
-  $('#running').innerHTML=icon('clock')+(active?esc(active.name):'尚未计时')
+  const runningTitle=running?.notes?.trim()?running.notes.trim():active?.name
+  $('#running').innerHTML=icon('clock')+(active?esc(runningTitle):'尚未计时')
+  const titleEl=$('#runningTitle')
+  titleEl.hidden=!running
+  if(running && !titleEl.querySelector('textarea')) titleEl.textContent=runningTitle
   $('#choose').textContent=running?'切换分类':'开始计时'
   $('#started').textContent=running?stamp(running.startTs)+' 开始':''
   $('#stop').hidden=$('#runningNote').hidden=!running
@@ -1182,6 +1186,7 @@ $('#categories').onclick=e=>{
 }
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
 $('#runningNote').onclick=()=>editNote(running.id)
+$('#runningTitle').onclick=()=>editRunningTitle()
 $('#cancel').onclick=()=>dialog.close()
 function editCategory(row){
   edit(row?'编辑分类':'新建分类',`<label>名称<input required maxlength="24" name="name" value="${esc(row?.name??'')}"></label>
@@ -1486,6 +1491,41 @@ function writeInline(entry){
   input.setSelectionRange(input.value.length,input.value.length)
   input.scrollTop=input.scrollHeight
   requestAnimationFrame(position)
+}
+function editRunningTitle() {
+  if(!running || inlineNote) return
+  const id=running.id, original=running.notes??'', fallback=category(running.category)?.name??''
+  const box=$('#runningTitle')
+  const input=document.createElement('textarea')
+  input.name='notes'; input.maxLength=10000; input.placeholder='添加备注'
+  input.setAttribute('aria-label','备注')
+  input.value=original
+  box.replaceChildren(input)
+  inlineNote=box
+  const fit=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,innerHeight*0.4)+'px'}
+  fit()
+  input.oninput=fit
+  let done=false
+  const finish=async save=>{
+    if(done) return
+    done=true
+    const value=input.value
+    inlineNote=null
+    box.textContent=(save?value:original).trim()||fallback
+    if(save && value!==original){
+      try{ await client.send({type:'note',id,notes:value},state.version) }
+      catch(err){ message(err) }
+    }
+    draw()
+  }
+  input.onblur=()=>finish(true)
+  input.onkeydown=e=>{
+    if(e.isComposing) return
+    if(e.key==='Escape'){e.preventDefault();input.onblur=null;finish(false)}
+    if(e.key==='Enter' && (e.metaKey||e.ctrlKey)){e.preventDefault();input.blur()}
+  }
+  input.focus({preventScroll:true})
+  input.setSelectionRange(input.value.length,input.value.length)
 }
 function editNote(id) {
   const summary=state.summaries?.find(s=>s.id===id)
