@@ -48,7 +48,7 @@ export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅�
   dialog.querySelector('#keepOriginal').focus()
 }
 
-export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,message,editTask,scheduleTask}) {
+export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,message,editTask,scheduleTask,quickTodo}) {
   let sorting,linkSource,assignSource
   let tool='record',selection,drag,ignore,frame
   const bubble=document.createElement('output')
@@ -185,13 +185,16 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     }
     for(const b of panel.querySelectorAll('button[data-paint]'))b.disabled=tool==='link'
     if(tool==='assign'){
-      for(const tile of panel.querySelectorAll('.tile[data-entry]'))
+      for(const tile of panel.querySelectorAll('.tile[data-entry],.ledger .entry[data-entry]'))
         tile.classList.toggle('link-source',assignSource?.kind==='entry' && tile.dataset.entry===assignSource.id)
+      for(const tile of panel.querySelectorAll('.tile[data-plan],.task-title'))
+        tile.classList.toggle('link-source',assignSource?.kind==='todo' &&
+          (tile.dataset.plan??tile.dataset.memo)===assignSource.id)
       for(const b of panel.querySelectorAll('button[data-paint]'))
         b.classList.toggle('assign-source',!!assignSource && assignSource.kind!=='entry' &&
           (assignSource.kind==='tag'?b.dataset.tag===assignSource.id:!b.dataset.tag && b.dataset.paint===assignSource.id))
-      if(foot)foot.textContent=!assignSource?'点分类/标签或实际时间块，顺序不限':
-        assignSource.kind==='entry'?'再点分类或标签，应用到这个时间块':'再点实际时间块完成关联'
+      if(foot)foot.textContent=!assignSource?'点分类/标签或时间块/待办，顺序不限':
+        assignSource.kind==='entry'||assignSource.kind==='todo'?'再点分类或标签，应用到选中的块':'再点时间块或待办完成关联'
     }
   }
   function point(d,x,y){
@@ -582,10 +585,19 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
   function plansAt(x,y){
     return [...new Set(document.elementsFromPoint(x,y).filter(el=>el.matches('.tile[data-plan]')).map(el=>el.dataset.plan))]
   }
-  function applyAssign(source,entry){
+  function applyAssign(source,target){
+    const planned=target.kind==='todo'
+    const row=read()[planned?'todos':'entries'].find(r=>r.id===target.id)
+    if(!row)return
     if(source.kind==='category'){
-      if(entry.category!==source.id)send({type:'reclassify',id:entry.id,planned:false,category:source.id})
-    }else if(!(entry.tagIds??[]).includes(source.id))send({type:'tagEntry',id:entry.id,tagId:source.id})
+      if(row.category!==source.id)send({type:'reclassify',id:row.id,planned,category:source.id})
+    }else if(!(row.tagIds??[]).includes(source.id))send({type:'tagEntry',id:row.id,planned,tagId:source.id})
+  }
+  function assignTarget(kind,id){
+    if(assignSource && assignSource.kind!=='entry' && assignSource.kind!=='todo'){
+      applyAssign(assignSource,{kind,id});assignSource=null
+    }else assignSource={kind,id}
+    refresh()
   }
   function pickSource(id,actual=false){
     if(!linkSource || linkSource.actual===actual || linkSource.day!==day()){
@@ -691,12 +703,14 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     }
     if(b?.dataset.paint && tool==='assign'){
       const source=b.dataset.tag?{kind:'tag',id:b.dataset.tag}:{kind:'category',id:b.dataset.paint}
-      if(assignSource?.kind==='entry'){
-        const entry=read().entries.find(r=>r.id===assignSource.id)
-        if(entry)applyAssign(source,entry)
-        assignSource=null
+      if(assignSource?.kind==='entry'||assignSource?.kind==='todo'){
+        applyAssign(source,assignSource);assignSource=null
       }else assignSource=source
       refresh()
+      return true
+    }
+    if(b?.dataset.paint && tool==='record' && b.closest('.todo-tools')){
+      quickTodo?.(b.dataset.paint,b.dataset.tag)
       return true
     }
     if(b?.dataset.paint){
@@ -713,6 +727,14 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       }
       return true
     }
+    if(tool==='assign' && b?.matches('.task-title')){
+      assignTarget('todo',b.dataset.plan??b.dataset.memo)
+      return true
+    }
+    if(tool==='assign' && b?.closest('.ledger') && b?.dataset.entry){
+      assignTarget('entry',b.dataset.entry)
+      return true
+    }
     if(tool==='link' && b?.matches('.task-title')){
       pickSource(b.dataset.plan??b.dataset.memo)
       return true
@@ -723,12 +745,9 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       if(ids.length>1){choosePlan(ids);return true}
     }
     if(tool==='assign'){
-      if(b?.dataset.entry){
-        const entry=read().entries.find(r=>r.id===b.dataset.entry)
-        if(entry && assignSource && assignSource.kind!=='entry'){applyAssign(assignSource,entry);assignSource=null}
-        else assignSource={kind:'entry',id:b.dataset.entry}
-      }else assignSource=null
-      refresh()
+      if(b?.dataset.entry)assignTarget('entry',b.dataset.entry)
+      else if(b?.dataset.plan)assignTarget('todo',b.dataset.plan)
+      else {assignSource=null;refresh()}
       return true
     }
     if(tool==='link'){

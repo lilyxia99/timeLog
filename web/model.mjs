@@ -249,9 +249,11 @@ function transition(state, op) {
       requireValue(target, '记录不存在')
       return {entries:[{...target, notes:text(op.notes)}]}
     case 'tagEntry':{
-      requireValue(target,'记录不存在')
-      const tagIds=checkedTags(state,[...new Set([...(target.tagIds??[]),op.tagId])])
-      return {entries:[{...target,tagIds}],undo:{entries:[target],operationId:op.operationId}}
+      const key=op.planned?'todos':'entries'
+      const row=state[key].find(r=>r.id===op.id)
+      requireValue(row,'记录不存在')
+      const tagIds=checkedTags(state,[...new Set([...(row.tagIds??[]),op.tagId])])
+      return {[key]:[{...row,tagIds}],undo:{[key]:[row],operationId:op.operationId}}
     }
     case 'merge':
     case 'mergePlan': {
@@ -428,7 +430,8 @@ function transition(state, op) {
       if(op.type==='todo') fresh()
       else requireValue(previous,'找不到原待办')
       return {todos:[{id:op.id, date:time(op.date), text:title, ...taskNotes(previous), done:completion(previous),
-        ...(op.category?{category:category()}:{})}]}
+        ...(op.category?{category:category()}:{}),
+        ...(op.tagIds!==undefined?{tagIds:checkedTags(state,op.tagIds)}:{})}]}
     }
     case 'check': {
       const todo = todos.find(t => t.id === op.id)

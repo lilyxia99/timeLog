@@ -245,7 +245,7 @@ $('#copyAPI').onclick=async e=>{
   }catch{copy.textContent='请长按地址复制'}
   setTimeout(()=>{copy.textContent='复制接口地址'},2000)
 }
-const controls=gridControls($('#panel'),{selectedDay:()=>day,sourceDate:d=>instant(Date.parse(ymd(d)+'T00:00Z'),sourceZone),previewDay:date=>{day=date;draw(true)},read:()=>state,send,message,editTask,scheduleTask:t=>editEntry(t,null,true)})
+const controls=gridControls($('#panel'),{selectedDay:()=>day,sourceDate:d=>instant(Date.parse(ymd(d)+'T00:00Z'),sourceZone),previewDay:date=>{day=date;draw(true)},read:()=>state,send,message,editTask,scheduleTask:t=>editEntry(t,null,true),quickTodo:(category,tag)=>editTask(null,day,{category,tagIds:tag?[tag]:[]})})
 const modeKeys={record:'Shift+R',edit:'Shift+T',done:'Shift+W'}
 const modeNames={record:'记录',edit:'修改',done:'完成'}
 const modePref=preference+':keys'
@@ -710,7 +710,7 @@ function taskList(now) {
       ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
   }).join('')+(count>visibleDays?'<button class="link" data-more-days>查看更多日期</button>':''):''
   return `<section class="tasks"><div class="heading"><h2>待办事项</h2>${list&&state.undo?.todos?'<button class="link" data-undo>撤销上次操作</button>':''}${taskProgress(completed.length,todos.length)}</div>
-    ${list?taskStrip(state.todos,day,now)+`<div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
+    ${list?taskStrip(state.todos,day,now)+`<div class="todo-tools">${tools(state.categories,false,icon,false,true)}</div><div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
       ${taskScope==='custom'?`<label class="days-input">从所选日期起 <input id="daysCount" type="number" min="1" value="${customDays}"> 天</label>`:''}`:''}
     <div class="row"><button class="link" id="newTask">${icon('plus')}添加待办</button>
     ${tab==='tasks'?`<button class="link" data-schedule>${icon('plus')}时间块</button>`:''}</div>
@@ -739,11 +739,11 @@ function notionPages(row){
 function completionField(row){
   return `<label class="finish-timer"><input type="checkbox" name="done" ${row?.done?'checked':''}>已完成</label>`
 }
-function editTask(row,date=day) {
+function editTask(row,date=day,preset=null) {
   edit(row?'编辑待办':'添加待办',`<label>内容<input required name="text" maxlength="300" value="${esc(row?.text??'')}"></label>
     <label>日期<input type="date" name="date" required value="${ymd(row?.date??date)}"></label>
-    ${categorySelect(state.categories,row?.category,true)}${noteField(row)}${completionField(row)}`,
-    f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,done:!!f.done,date:instant(Date.parse(f.date+'T00:00Z'),sourceZone)}),row?.id,row??null)
+    ${categorySelect(state.categories,row?.category??preset?.category,true)}${noteField(row)}${completionField(row)}`,
+    f=>({type:row?'retodo':'todo',id:row?.id??crypto.randomUUID(),text:f.text,notes:f.notes,category:f.category,done:!!f.done,date:instant(Date.parse(f.date+'T00:00Z'),sourceZone),...(preset?.tagIds?{tagIds:preset.tagIds}:{})}),row?.id,row??null)
   if(row) notionPages(row)
 }
 

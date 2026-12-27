@@ -173,10 +173,11 @@ function strip(days,day,now,todos) {
 export function taskStrip(todos,day,now) {
   return strip(weekDays(day).map(date=>({date,rows:[]})),day,now,todos)
 }
-export function tools(categories,compare,icon,link=false) {
-  const modes=compare?{record:'记录',edit:'修改',done:'完成'}:{record:'记录',edit:'修改'}
+export function tools(categories,compare,icon,link=false,simple=false) {
+  const modes=simple?{record:'记录',assign:'关联'}:
+    compare?{record:'记录',edit:'修改',done:'完成'}:{record:'记录',edit:'修改'}
   if(link)modes.link='关联'
-  else modes.assign='关联'
+  if(!simple)modes.assign='关联'
   return `<div class="tools">
     <div class="palette">${categories.map(c=>`<button data-paint="${c.id}" style="${colors(c)}" title="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>
     <div class="tool-tabs" role="group" aria-label="方块交互模式">${Object.entries(modes).map(([id,name])=>

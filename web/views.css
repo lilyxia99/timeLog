@@ -866,3 +866,11 @@ small.task-progress.pending,.daystrip button small.task-progress.pending{color:#
 body.fit .timer #choose,body.slim-clock .timer #choose{display:none!important}
 body.fit #runningNote span,body.slim-clock #runningNote span{display:none}
 .palette button.assign-source{outline:3px solid var(--brand);outline-offset:-3px}
+
+.todo-tools{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin-bottom:6px}
+.todo-tools .tools{display:flex;gap:8px;align-items:stretch}
+.todo-tools .palette{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.todo-tools .palette button{min-height:36px;padding:0 12px;border-radius:9px;border:0;font:inherit;cursor:pointer}
+.todo-tools .tool-tabs{display:flex;flex-direction:column;gap:6px}
+.todo-tools .tool-tabs button{min-height:36px;padding:0 12px;border-radius:9px;font:inherit;cursor:pointer}
+.ledger .entry.link-source{outline:3px solid var(--brand);outline-offset:-3px}
