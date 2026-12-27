@@ -391,7 +391,11 @@ function render(data,status) {
   timer.style.setProperty('--fill',active?.colorHex??'#103f36')
   timer.style.setProperty('--ink',active?ink(active.colorHex):'#ffffff')
   const runningTitle=running?.notes?.trim()?running.notes.trim():active?.name
-  $('#running').innerHTML=icon('clock')+(active?esc(runningTitle):'尚未计时')
+  const runNote=running?.notes?.trim()
+  $('#running').classList.toggle('has-note',!!runNote)
+  $('#running').title=running?'点击编辑备注':''
+  $('#running').innerHTML=icon('clock')+(active?
+    `<span class="run-cat">${esc(active.name)}</span>`+(runNote?`<span class="run-note">${esc(runNote)}</span>`:''):'尚未计时')
   const titleEl=$('#runningTitle')
   titleEl.hidden=!running
   if(running && !titleEl.querySelector('textarea')) titleEl.textContent=runningTitle
@@ -1255,7 +1259,12 @@ $('#categories').onclick=e=>{
   if(id)startCategory(id)
 }
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
-$('#runningNote').onclick=()=>editNote(running.id)
+$('#runningNote').onclick=()=>{
+  // On the phone compact bar the pencil switches category; tapping the title edits the note.
+  if(document.body.classList.contains('block-view') && innerWidth<=760) chooseCategory()
+  else editNote(running.id)
+}
+$('#running').onclick=()=>{if(running) editNote(running.id)}
 $('#runningTitle').onclick=()=>editRunningTitle()
 $('#cancel').onclick=()=>dialog.close()
 function editCategory(row){

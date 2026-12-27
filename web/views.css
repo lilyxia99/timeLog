@@ -271,6 +271,8 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
   .block-view #started,.block-view .timer:not(.tracking) #elapsed{display:none}
   .block-view .timer .heading{min-width:0}
   .block-view .timer #running{font-size:13px;gap:5px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .block-view .run-note{margin-left:8px}
+  @media(max-width:760px){body.block-view .timer #choose{display:none!important}}
   .block-view #running svg{width:15px;vertical-align:middle;margin-right:5px}
   body.block-view:not(.mini) .elapsedRow{margin:0 auto 0 2px;flex:none}
   body.block-view:not(.mini) #elapsed{font-size:17px;font-weight:600}
@@ -515,6 +517,7 @@ body.slim-clock:not(.fit) aside{margin-bottom:12px}
 body.slim-clock:not(.mini) .timer.tracking{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;border-radius:11px}
 .slim-clock .timer .heading{min-width:0}
 .slim-clock .timer #running{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:14px}
+.slim-clock .run-note{margin-left:8px}
 .slim-clock #running svg{vertical-align:middle;margin-right:6px;width:16px}
 body.slim-clock:not(.mini) .elapsedRow{margin:0 auto 0 0;flex:none}
 body.slim-clock:not(.mini) #elapsed{font-size:17px;font-weight:600}

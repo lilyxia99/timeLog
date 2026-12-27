@@ -41,7 +41,13 @@ h2{font-size:17px;letter-spacing:-.2px;font-weight:630}
 .timer h2{font-weight:500;font-size:15px}
 .elapsedRow{display:flex;align-items:baseline;gap:14px;margin-top:16px}
 #elapsed{font-size:clamp(40px,4.1vw,58px);font-weight:500;letter-spacing:0;line-height:1.2}
-#started{font-size:14px;white-space:nowrap}
+#started{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;margin:20px 0 0 4px;vertical-align:top;min-height:36px}
+#running{cursor:pointer;border-radius:10px;padding:6px 8px;margin:-6px -8px;transition:box-shadow .15s,background .15s}
+@media(hover:hover){#running:hover{background:#ffffff2b;box-shadow:0 0 0 2px currentColor,0 4px 14px #0003}}
+.run-note{font-weight:400;opacity:.8}
+.timer:not(.tracking) #running{cursor:default}
+body:not([data-tab=home]) #runningTitle{display:none}
+body:not(.block-view):not(.slim-clock) #running.has-note .run-cat{display:none}
 body[data-tab=home] .columns{grid-template-columns:minmax(0,var(--home-col1,39%)) minmax(0,1fr)}
 body[data-tab=home] aside{display:none}
 body[data-tab=home] .columns{display:block}
