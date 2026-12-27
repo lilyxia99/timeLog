@@ -429,6 +429,12 @@ function draw(taskDrag=false) {
     }
     return
   }
+  const oldHome=$('#homeCol1')
+  if(oldHome){
+    $('aside').append($('.timer'),$('.groups'))
+    oldHome.remove()
+    $('#homeCol2')?.remove()
+  }
   const now=Date.now()
   const isHome=tab==='home'
   const timeline=!mini && tab==='day'
@@ -557,13 +563,13 @@ function layoutHome(isHome,panel){
   if(!col1){
     col1=document.createElement('div');col1.id='homeCol1'
     col2=document.createElement('div');col2.id='homeCol2'
-    columns.append(col1,col2)
+    panel.append(col1,col2)
   }
   columns.style.setProperty('--home-col1',homeRatio+'%')
   const calIds=Object.keys(homeCalendars).filter(id=>home.has(id))
   const calKey=calIds.sort((a,b)=>homeOrder.indexOf(a)-homeOrder.indexOf(b))[0]
   const keyOf=el=>el.classList.contains('summary')?'summary':el.classList.contains('homeCalendar')?calKey:
-    el.classList.contains('distribution')?'stats':el.classList.contains('tasks')?'tasks':
+    el.classList.contains('homeStats')?'stats':el.classList.contains('tasks')?'tasks':
     el.classList.contains('history')?'history':null
   const items=[['timer',$('.timer')],['groups',$('.groups')],
     ...[...panel.children].map(el=>[keyOf(el),el]).filter(([key])=>key)]
@@ -578,7 +584,7 @@ function dayView(now) {
   const show=key=>!isHome || home.has(key)
   const summary=isHome && show('summary')?summaryView(rows,now,live):''
   const tasks=isHome && home.has('tasks')?taskList(now):''
-  const charts=isHome && home.has('stats')?distributionView(state,day,now,options):''
+  const charts=isHome && home.has('stats')?`<div class="homeStats">${distributionView(state,day,now,options)}</div>`:''
   const calendar=isHome?homeCalendarView(now):''
   const calIndex=Math.min(...Object.keys(homeCalendars).filter(id=>home.has(id)).map(id=>homeOrder.indexOf(id)),99)
   const parts=[[homeOrder.indexOf('summary'),summary],[calIndex,calendar],[homeOrder.indexOf('stats'),charts],[homeOrder.indexOf('tasks'),tasks]]
