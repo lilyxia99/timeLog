@@ -145,7 +145,7 @@ export function breakdown(state,day,now,options){
       if(!groups.has(id)){
         const item=names.get(id)
         const cat=dimension==='category'?item:state.categories.find(c=>c.id===item?.category)
-        groups.set(id,{id,name:item?.name??(dimension==='tags'?'无标签':'未关联'),color:cat?.colorHex??'#909c99',ms:0,hours:Array(24).fill(0)})
+        groups.set(id,{id,name:item?.name??(dimension==='tags'?'无标签':'未关联'),color:item?.colorHex??cat?.colorHex??'#909c99',ms:0,hours:Array(24).fill(0)})
       }
       return groups.get(id)
     })
@@ -288,7 +288,7 @@ export function noteFeed(state,day,{search,ascending,noteMode='list',noteRange='
     const header=date!==prev?`<h3>${date}</h3>`:''
     prev=date
     return `${header}<div class="memo" style="${colors(c)}"><button class="memo-body" data-${row.kind?'note':'entry'}="${row.id}">
-      <b>${esc(c.name)} <small>${row.kind?'':stamp(row.startTs)+'–'+(row.endTs?stamp(row.endTs):'现在')}</small> ${tagBadges(row,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}])))}</b>
+      <b>${esc(c.name)} <small>${row.kind?'':stamp(row.startTs)+'–'+(row.endTs?stamp(row.endTs):'现在')}</small> ${tagBadges(row,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:t.colorHex??state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}])))}</b>
       <span>${esc(row.notes)}</span></button>
       <button class="link" data-note-day="${row.startTs}" aria-label="跳转到 ${date} 时间轴" title="跳转到 ${date} 时间轴">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -379,12 +379,12 @@ export function goalsView(state,day,now,options) {
     <div class="goals">${cards}</div>`
 }
 
-export function categorySelect(categories,selected,optional=false) {
+export function categorySelect(categories,selected,optional=false,label='分类') {
   // Native option backgrounds are ignored by some mobile pickers.
   const items=optional?[{id:'',name:'无分类'},...categories]:categories
   const current=items.find(c=>c.id===selected)??items[0]
   const style=c=>c.colorHex?colors(c):''
-  return `<div class="category-field">分类
+  return `<div class="category-field">${label}
     <input type="hidden" name="category" value="${current.id}">
     <details class="category-picker">
       <summary style="${style(current)}"><span>${esc(current.name)}</span></summary>

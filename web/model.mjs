@@ -185,6 +185,10 @@ function transition(state, op) {
       const name=text(op.name,100).trim()
       requireValue(name && !state[key]?.some(t=>t.id!==op.id && t.name===name),'请输入不重复的名称')
       const row={id:op.id,name,category:category()}
+      if(key==='tags' && op.colorHex!==undefined){
+        requireValue(typeof op.colorHex==='string' && /^#[a-f0-9]{6}$/i.test(op.colorHex),'配色无效')
+        row.colorHex=op.colorHex
+      } else if(key==='tags' && old?.colorHex) row.colorHex=old.colorHex
       if(key==='routines'){
         const {pattern,param,since,times,enabled,zone}=op
         requireValue(typeof zone==='string' && zone.length<=80)

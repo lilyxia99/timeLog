@@ -318,6 +318,7 @@ $('#resync').onclick=async e=>{
 }
 if(!['grid','list','week'].includes(mode)) mode='grid'
 const category=id=>state.categories.find(c=>c.id===id)
+const tagColor=t=>t.colorHex??category(t.category)?.colorHex??'#17332b'
 function message(e) {
   $('#toast').textContent=e.message
   $('#toast').hidden=false
@@ -537,7 +538,7 @@ function draw(taskDrag=false) {
     switcher.textContent=tagPalette?'标签 ⇄':'分类 ⇄'
     switcher.title=tagPalette?'切换到分类':'切换到标签'
     switcher.onclick=()=>{tagPalette=!tagPalette;draw()}
-    if(tagPalette)palette.innerHTML=state.tags.map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors(category(t.category))}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
+    if(tagPalette)palette.innerHTML=state.tags.map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors({colorHex:tagColor(t)})}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
     palette.prepend(switcher)
   }
   if($('#repeatScope')) $('#repeatScope').value=repeatScope()
@@ -601,7 +602,7 @@ function dayView(now) {
       const active=!e.endTs && live
       return `<button class="entry" style="${colors(c)}" data-entry="${e.id}"><span class="times" title="修改模式下长按时间拖动排序">${stamp(e.from)}<br>${active?'现在':e.to===shiftDay(day,1)?'24:00':stamp(e.to)}</span>
         <span class="block" title="${esc(c.name)}"><b ${e.notes?.trim()?'hidden':''}>${esc(c.name)}</b><small data-quick-note>${esc(drafts.get(e.id)?.failed?'未保存 · '+drafts.get(e.id).value:e.notes||'添加备注')}</small></span>
-        <span class="entry-meta"><span class="entry-tags">${tagBadges(e,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}])))}</span><span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span></span>${icon('right')}</button>`
+        <span class="entry-meta"><span class="entry-tags">${tagBadges(e,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:tagColor(t)}])))}</span><span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span></span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}`
   if(!isHome)return `<section class="history ledger" data-day="${day}"><div>${history}</div>${tools(state.categories,false,icon)}</section>`
   const historyHtml=`<section class="history">${history}</section>`
@@ -756,7 +757,7 @@ function catalogView(){
       const related=rules?state.tags.filter(t=>r.tagIds.includes(t.id)):state.routines.filter(t=>t.tagIds.includes(r.id))
       const info=rules?(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):esc(category(r.category).name)
       return `<div class="catalog-item"><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
-        <i class="dot" style="background:${category(r.category).colorHex}"></i>
+        <i class="dot" style="background:${rules?category(r.category).colorHex:tagColor(r)}"></i>
         <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
     }).join('')
     return `<section><div class="heading"><h3>${label} · ${state[key].length}</h3><button class="link" data-kind="${key}">＋ 新建</button></div>${items||'<p class="hint">暂无'+label+'</p>'}</section>`
@@ -777,7 +778,7 @@ function catalogClick({kind,id}){
 function tagChecks(row){
   const linked=new Set(row?.tagIds)
   const sorted=[...(state.tags??[])].sort((a,b)=>Number(linked.has(b.id))-Number(linked.has(a.id)))
-  return `<div class="tag-caption">关联标签（Tag） · 可多选</div><div class="tag-list" role="group" aria-label="关联标签">${sorted.map(t=>`<label style="${colors(category(t.category))}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
+  return `<div class="tag-caption">关联标签（Tag） · 可多选</div><div class="tag-list" role="group" aria-label="关联标签">${sorted.map(t=>`<label style="${colors({colorHex:tagColor(t)})}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
 }
 function linkFields(row){
   const names=state.todos.filter(t=>row?.linkedTodoIds?.includes(t.id)).map(t=>esc(t.text))
@@ -793,7 +794,9 @@ function readLinks(form){
 function editDefinition(key,row){
   const rule=key==='routines'
   const prompts={daily:'',interval:'间隔天数（如 2）',weekly:'星期几（周一为 1，多个用英文逗号分隔）',monthly:'每月几号（1–31，短月跳过）',nth:'第几个星期几（如 2,5 表示第二个周五）'}
-  const html=`<label>名称<input name="name" maxlength="100" required value="${esc(row?.name??'')}"></label>`+categorySelect(state.categories,row?.category)+
+  const html=`<label>名称<input name="name" maxlength="100" required value="${esc(row?.name??'')}"></label>`+
+    (rule?categorySelect(state.categories,row?.category):
+      `<div class="tag-cat-row">${categorySelect(state.categories,row?.category,false,'默认分类')}<label>配色<input type="color" name="colorHex" value="${row?.colorHex??category(row?.category)?.colorHex??'#7fb069'}"></label></div>`)+
     (rule?`<label>重复方式<select name="pattern">${Object.entries(patterns).map(([v,n])=>`<option value="${v}" ${row?.pattern===v?'selected':''}>${n}</option>`).join('')}</select></label>
     <label id="ruleParam"><span></span><input name="param" value="${esc(row?.param??'')}"></label>
     <label>生效日期<input type="date" name="since" required value="${row?.since??dateKey(wall(Date.now(),sourceZone))}"></label>
@@ -803,6 +806,7 @@ function editDefinition(key,row){
     <p class="hint">每周五生成下周计划。规则变更用于下一批，已排期的计划可在详情中选择「本次及以后」。</p>`:'')
   edit((row?'编辑':'新建')+(rule?'重复待办':'标签'),html,f=>{
     const op={type:rule?'routine':'tag',id:row?.id??crypto.randomUUID(),name:f.name,category:f.category}
+    if(!rule)op.colorHex=f.colorHex
     if(rule){
       const data=new FormData($('#form')),ends=data.getAll('to')
       Object.assign(op,{times:data.getAll('from').map((a,i)=>a+'-'+ends[i]),enabled:!!f.enabled,tagIds:data.getAll('tagId'),

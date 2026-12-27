@@ -856,3 +856,8 @@ small.task-progress.pending,.daystrip button small.task-progress.pending{color:#
 .entry-tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px}
 .entry .entry-tags .tag-badge{display:inline-block;flex:none;width:auto;margin:0}
 .entry-meta .length{margin-left:0}
+
+.tag-cat-row{display:flex;gap:14px;align-items:end}
+.tag-cat-row .category-field{flex:1;min-width:0}
+.tag-cat-row label{flex:none}
+.tag-cat-row input[type=color]{display:block;width:64px;height:44px;padding:2px;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer}
