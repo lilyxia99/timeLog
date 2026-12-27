@@ -1265,7 +1265,7 @@ $('#categories').onclick=e=>{
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
 $('#runningNote').onclick=()=>{
   // On the phone compact bar the pencil switches category; tapping the title edits the note.
-  if(document.body.classList.contains('block-view') && innerWidth<=760) chooseCategory()
+  if(document.body.classList.contains('block-view')||document.body.classList.contains('slim-clock')) chooseCategory()
   else editNote(running.id)
 }
 $('#running').onclick=()=>{if(running) editNote(running.id)}
