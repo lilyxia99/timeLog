@@ -879,3 +879,6 @@ body.fit #runningNote span,body.slim-clock #runningNote span{display:none}
 .todo-tools .palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));overflow:visible}
 .todo-tools .palette button{min-height:40px;flex:none}
 .tile.link-source,.task-title.link-source{outline:3px solid var(--brand);outline-offset:-3px;box-shadow:inset 0 0 0 2px #fff}
+body.slim-clock .timer-actions,body.fit .timer-actions{flex-wrap:nowrap;margin:0;flex:none}
+body.slim-clock .timer .heading,body.fit .timer .heading{flex:1 1 auto;min-width:0}
+body.slim-clock .timer #stop,body.fit .timer #stop{white-space:nowrap}
