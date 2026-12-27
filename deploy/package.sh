@@ -21,5 +21,6 @@ cp deploy/Dockerfile deploy/Dockerfile.dockerignore "$stage/app/"
 cp deploy/compose.notion.yaml deploy/compose.yaml deploy/Caddyfile.snippet deploy/README.md "$stage/deploy/"
 sed "s/__RELEASE_ID__/$version/" deploy/.env.example > "$stage/deploy/.env.example"
 printf '%s\n' "$version" > "$stage/app/RELEASE"
+chmod -R a+rX "$stage"
 COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$stage" app deploy
 (cd dist && shasum -a 256 "$archive" > "$archive.sha256" && cat "$archive.sha256")
