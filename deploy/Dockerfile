@@ -5,6 +5,7 @@ RUN cd server && npm ci --omit=dev --ignore-scripts --no-fund --no-audit && mkdi
 COPY server/*.mjs ./server/
 COPY web/ ./web/
 RUN node --test server/*.test.mjs
+RUN chmod -R a+rX /opt/timelog/server /opt/timelog/web
 USER node
 ENV NODE_ENV=production DATA_DIR=/data PORT=4317
 EXPOSE 4317
