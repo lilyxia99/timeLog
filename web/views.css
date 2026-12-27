@@ -29,7 +29,13 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
 .pills.sort{margin:12px auto 0;max-width:340px;background:none}
 .sort button{color:var(--muted);font-size:13px}
 .sort [aria-pressed=true]{background:#e1f4ea;box-shadow:none}
-.dist-body{margin-top:14px;display:grid;grid-template-columns:minmax(240px,1fr) minmax(260px,1.15fr);align-items:center;gap:26px}
+.distribution{container-type:inline-size;min-width:0;overflow:hidden}
+.dist-body{margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:26px}
+@container (max-width:640px){
+  .dist-body{grid-template-columns:minmax(0,1fr);gap:8px}
+  .distribution .pills{overflow-x:auto;scrollbar-width:none}
+  .distribution .pills button{flex:1 0 auto;white-space:nowrap}
+}
 .wheel{position:relative;display:grid;place-items:center;width:min(100%,312px);aspect-ratio:1;margin:auto}
 .wheel>span{position:absolute;font-size:12px;color:var(--muted)}
 .wheel>span:nth-child(1){top:0}

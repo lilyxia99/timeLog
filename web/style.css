@@ -47,6 +47,7 @@ body[data-tab=home] aside{display:none}
 body[data-tab=home] .columns{display:block}
 body[data-tab=home] #panel{display:grid;grid-template-columns:minmax(0,var(--home-col1,39%)) minmax(0,1fr);gap:18px}
 #homeCol1,#homeCol2{display:grid;gap:18px;align-content:start;min-width:0}
+#homeCol1>*,#homeCol2>*{min-width:0;max-width:100%}
 @media(max-width:920px){
   body[data-tab=home] #panel{grid-template-columns:minmax(0,1fr)}
   #homeCol1,#homeCol2{gap:14px}
