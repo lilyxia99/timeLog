@@ -884,3 +884,14 @@ body.slim-clock .timer .heading,body.fit .timer .heading{flex:1 1 auto;min-width
 body.slim-clock .timer #stop,body.fit .timer #stop{white-space:nowrap}
 body.block-view .timer-actions{flex-wrap:nowrap}
 body.block-view .timer #stop{white-space:nowrap}
+
+.entry.writing{grid-template-columns:auto minmax(0,1fr) 150px;column-gap:12px}
+.entry.writing .entry-meta{display:contents}
+.entry.writing .entry-tags{grid-column:3;grid-row:1;align-self:start}
+.entry.writing .length{grid-column:1;grid-row:2;align-self:end}
+.entry.writing .block b{grid-column:2;grid-row:1}
+.entry.writing .inline-note{display:contents}
+.entry.writing .inline-note textarea{grid-column:2;grid-row:1/-1}
+.entry.writing .block b:not([hidden])~.inline-note textarea{grid-row:2}
+.entry.writing .note-actions{grid-column:3;grid-row:2;align-self:end;justify-self:end;display:flex;margin-top:0}
+@media(max-width:640px){.entry.writing{grid-template-columns:auto minmax(0,1fr) 96px}}

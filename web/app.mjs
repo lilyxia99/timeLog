@@ -1510,12 +1510,11 @@ function writeInline(entry){
   const editor=document.createElement('div')
   editor.className='inline-note'
   editor.innerHTML=`<textarea name="notes" rows="2" maxlength="10000" aria-label="流水账备注" placeholder="添加备注"></textarea>
-    <div class="note-actions"><button hidden type="button" class="note-discard">放弃修改</button><button type="button" class="note-grip" aria-label="拖动调整输入框高度" title="拖动调整高度">═</button>
-    <button type="button" class="note-save">保存</button></div>`
+    <div class="note-actions"><button hidden type="button" class="note-discard">放弃修改</button><button type="button" class="note-save">保存</button></div>`
   const label=card.querySelector('[data-quick-note]')
   label.replaceWith(editor)
   entry.replaceWith(card)
-  const input=editor.querySelector('textarea'), grip=editor.querySelector('.note-grip')
+  const input=editor.querySelector('textarea')
   const events=new AbortController(),{signal}=events
   const viewport=window.visualViewport
   const room=()=>viewport?.height??innerHeight
@@ -1535,18 +1534,6 @@ function writeInline(entry){
     input.style.height=Math.max(56,Math.min(input.scrollHeight,room()*0.65))+'px'
   }
   input.oninput=fit
-  grip.onpointerdown=e=>{
-    e.preventDefault()
-    grip.setPointerCapture(e.pointerId)
-    const start=e.clientY,initial=input.offsetHeight
-    grip.onpointermove=m=>{if(grip.hasPointerCapture(m.pointerId)) size(initial+m.clientY-start)}
-  }
-  grip.onkeydown=e=>{
-    if(['ArrowUp','ArrowDown'].includes(e.key)){
-      e.preventDefault()
-      size(input.offsetHeight+(e.key==='ArrowUp'?-24:24))
-    }
-  }
   let saving=false
   function save(next){
     if(saving) return
