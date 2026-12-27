@@ -553,12 +553,15 @@ form .finish-timer input{width:20px;height:20px;accent-color:var(--brand)}
 .daily[data-tool=edit] .tile.grip-left{padding-left:7px}
 
 .history:has(.writing){margin-bottom:65dvh}
-.entry.writing{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;font-weight:500}
+.entry.writing{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:start;font-weight:500}
+.entry.writing .times{grid-column:1;grid-row:1}
 .entry.writing .block{display:contents}
-.entry.writing .length{grid-column:3;grid-row:1}
+.entry.writing .block b{grid-column:2;grid-row:1}
+.entry.writing .entry-meta{grid-column:1;grid-row:2;align-self:end}
 .entry.writing svg{display:none}
-.inline-note{grid-column:1/-1;min-width:0}
-.inline-note textarea{display:block;height:clamp(100px,20dvh,200px);min-height:80px;max-height:65dvh;
+.inline-note{grid-column:2;grid-row:1/-1;min-width:0}
+.entry.writing .block b:not([hidden])~.inline-note{grid-row:2}
+.inline-note textarea{display:block;width:100%;box-sizing:border-box;min-height:56px;max-height:65dvh;
   font:400 16px/1.5 system-ui;resize:vertical;overflow-y:auto;overscroll-behavior:contain;
   color:#172e29;background:#fffffff2;border:1px solid #0003;outline-offset:1px}
 .inline-note textarea:focus{outline:2px solid var(--ink)}
