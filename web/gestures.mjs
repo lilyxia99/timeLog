@@ -146,7 +146,6 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     drag=null
     selection=null
     linkSource=null
-    assignSource=null
     paintPreview()
   }
   function refresh(){
@@ -156,7 +155,11 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
        selection.compare!==el.classList.contains('compare')))) cancel()
     if(tool==='link' && !panel.querySelector('button[data-tool=link]'))tool='record'
     if(tool==='assign' && !panel.querySelector('button[data-tool=assign]'))tool='record'
-    if(!el) return
+    if(!el){
+      for(const b of panel.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed',b.dataset.tool===tool)
+      if(tool==='assign')paintAssign()
+      return
+    }
     if(selection && !selection.move){
       if(selection.task){
         const task=read().todos.find(t=>t.id===selection.task.id)
@@ -184,18 +187,20 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       foot.textContent=tool==='link'?(source?(linkSource.actual?'点待办关联 · '+stamp(source.startTs):'点实际块关联 · '+source.text):'点待办和实际块，顺序不限'):foot.dataset.normal
     }
     for(const b of panel.querySelectorAll('button[data-paint]'))b.disabled=tool==='link'
-    if(tool==='assign'){
-      for(const tile of panel.querySelectorAll('.tile[data-entry],.ledger .entry[data-entry]'))
-        tile.classList.toggle('link-source',assignSource?.kind==='entry' && tile.dataset.entry===assignSource.id)
-      for(const tile of panel.querySelectorAll('.tile[data-plan],.task-title'))
-        tile.classList.toggle('link-source',assignSource?.kind==='todo' &&
-          (tile.dataset.plan??tile.dataset.memo)===assignSource.id)
-      for(const b of panel.querySelectorAll('button[data-paint]'))
-        b.classList.toggle('assign-source',!!assignSource && assignSource.kind!=='entry' &&
-          (assignSource.kind==='tag'?b.dataset.tag===assignSource.id:!b.dataset.tag && b.dataset.paint===assignSource.id))
-      if(foot)foot.textContent=!assignSource?'点分类/标签或时间块/待办，顺序不限':
-        assignSource.kind==='entry'||assignSource.kind==='todo'?'再点分类或标签，应用到选中的块':'再点时间块或待办完成关联'
-    }
+    if(tool==='assign')paintAssign(foot)
+  }
+  function paintAssign(foot){
+    for(const tile of panel.querySelectorAll('.tile[data-entry],.ledger .entry[data-entry]'))
+      tile.classList.toggle('link-source',assignSource?.kind==='entry' && tile.dataset.entry===assignSource.id)
+    for(const tile of panel.querySelectorAll('.tile[data-plan],.task-title'))
+      tile.classList.toggle('link-source',assignSource?.kind==='todo' &&
+        (tile.dataset.plan??tile.dataset.memo)===assignSource.id)
+    for(const b of panel.querySelectorAll('button[data-paint]'))
+      b.classList.toggle('assign-source',!!assignSource && assignSource.kind!=='entry' && assignSource.kind!=='todo' &&
+        (assignSource.kind==='tag'?b.dataset.tag===assignSource.id:!b.dataset.tag && b.dataset.paint===assignSource.id))
+    if(foot)foot.textContent=!assignSource?'点分类/标签、实际块或待办块，顺序不限':
+      assignSource.kind==='entry'?'再点分类/标签应用，或点待办块关联':
+      assignSource.kind==='todo'?'再点分类/标签应用，或点实际块关联':'再点时间块或待办完成关联'
   }
   function point(d,x,y){
     const rect=d.lanes[0].getBoundingClientRect()
@@ -602,9 +607,19 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
   function assignTarget(kind,id){
     if(assignSource && assignSource.kind!=='entry' && assignSource.kind!=='todo'){
       applyAssign(assignSource,{kind,id});assignSource=null
+    }else if(assignSource && assignSource.kind!==kind){
+      const entry=read().entries.find(r=>r.id===(kind==='entry'?id:assignSource.id))
+      const todo=read().todos.find(t=>t.id===(kind==='todo'?id:assignSource.id))
+      if(entry && todo){
+        if(todo.routine && entry.routine && todo.routine!==entry.routine &&
+          !confirm('此时间块已关联其他重复任务，是否替换？原标签和备注都会保留。'))return
+        send({type:'linkTodo',id:entry.id,todoId:todo.id})
+        message({message:'关联成功 · 待办的备注和标签已追加到实际时间块'})
+      }
+      assignSource=null
     }else{
       assignSource={kind,id}
-      message({message:'已选中'+(kind==='todo'?'待办':'时间块')+' · 再点分类或标签'})
+      message({message:'已选中'+(kind==='todo'?'待办块':'实际时间块')+' · 再点分类/标签，或点另一类时间块关联'})
     }
     refresh()
   }
@@ -700,6 +715,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     if(b?.dataset.tool){
       if(tool===b.dataset.tool) return true
       tool=b.dataset.tool
+      assignSource=null
       cancel()
       refresh()
       return true
