@@ -272,7 +272,7 @@ body[data-view=overlay] .calendar .link{gap:3px;padding-inline:5px}
   .block-view .timer .heading{min-width:0}
   .block-view .timer #running{font-size:13px;gap:5px;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .block-view .run-note{margin-left:8px}
-  @media(max-width:760px){body.block-view .timer #choose{display:none!important}}
+  @media(max-width:760px){body.block-view .timer #choose{display:none!important}.block-view #running.has-note .run-cat{display:none}.block-view .run-note{margin-left:0}}
   .block-view #running svg{width:15px;vertical-align:middle;margin-right:5px}
   body.block-view:not(.mini) .elapsedRow{margin:0 auto 0 2px;flex:none}
   body.block-view:not(.mini) #elapsed{font-size:17px;font-weight:600}
