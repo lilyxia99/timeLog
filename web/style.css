@@ -39,7 +39,11 @@ h2{font-size:17px;letter-spacing:-.2px;font-weight:630}
 .timer{background:var(--fill,#103f36);color:var(--ink,white);border:0;padding:26px 28px}
 .timer .heading>span{color:inherit}
 .timer h2{font-weight:500;font-size:15px}
-#elapsed{font-size:clamp(40px,4.1vw,58px);font-weight:500;letter-spacing:0;line-height:1.2;margin-top:16px}
+.elapsedRow{display:flex;align-items:baseline;gap:14px;margin-top:16px}
+#elapsed{font-size:clamp(40px,4.1vw,58px);font-weight:500;letter-spacing:0;line-height:1.2}
+#started{font-size:14px;white-space:nowrap}
+body[data-tab=home] .columns{display:flex;flex-direction:column}
+body[data-tab=home] aside,body[data-tab=home] article{display:contents}
 #runningTitle{margin-top:8px;font-size:17px;font-weight:560;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;cursor:text}
 #runningTitle textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:#ffffff2b;border:1px solid currentColor;border-radius:9px;padding:8px 10px;resize:none;outline:none}
 body.block-view #runningTitle{display:none}
@@ -113,7 +117,8 @@ form p,#remove{color:#b62d29;margin-block:12px}
   body[data-tab="tasks"] aside,body[data-tab="stats"] aside{display:none}
   section{padding:16px}
   .timer{padding:20px}
-  #elapsed{font-size:42px;margin-top:10px}
+  .elapsedRow{margin-top:10px}
+  #elapsed{font-size:42px}
   #categories{gap:7px;margin-top:8px}
   #categories button{padding:0 8px;height:43px}
   .entry{gap:10px}
@@ -209,9 +214,11 @@ body[data-view=week] .columns{grid-template-columns:minmax(300px,32%) minmax(0,1
   body:not(.mini) .timer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 6px;padding:14px 16px}
   body:not(.mini) .timer .heading{grid-column:1;justify-content:start;flex-wrap:wrap;gap:5px 10px}
   body:not(.mini) .timer h2{font-size:14px}
-  body:not(.mini) #elapsed{grid-row:2;grid-column:1;font-size:32px;margin:0}
+  body:not(.mini) .elapsedRow{grid-row:2;grid-column:1;margin:0}
+  body:not(.mini) #elapsed{font-size:32px}
   body:not(.mini) #runningTitle{grid-row:3;grid-column:1;margin-top:2px;font-size:15px}
-  body:not(.mini) .timer:not(.tracking) #elapsed{grid-column:2;grid-row:1;font-size:25px}
+  body:not(.mini) .timer:not(.tracking) .elapsedRow{grid-column:2;grid-row:1;margin:0}
+  body:not(.mini) .timer:not(.tracking) #elapsed{font-size:25px}
   body:not(.mini) .timer :is(#stop,#runningNote){margin:0;min-height:34px;padding:0 10px;font-size:13px}
   #stop{grid-row:1/3;grid-column:2}
   #runningNote{grid-row:1/3;grid-column:3}

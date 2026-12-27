@@ -102,7 +102,7 @@ const homeCalendars={grid:'日方块',week:'周视图',compare:'计划与变化'
 const homeSections={timer:'计时器',groups:'分类快捷键',summary:'已记录时间',...homeCalendars,stats:'统计',tasks:'当天待办',history:'流水账'}
 let homeCalendar
 
-let home,hiddenSummary
+let home,homeOrder=[],hiddenSummary
 const views={tasks:{overlay:'计划与变化',todo:'一个个来',weekTodo:'周待办',catalog:'重复和 tag'},stats:{pie:'时间分布',waterfall:'备注瀑布流',goals:'一个小目标'}}
 const selected={tasks:'overlay',stats:'pie'}
 const sections={home:homeCalendars,day:{grid:'日方块',week:'周视图',list:'流水账'},...views}
@@ -348,6 +348,7 @@ function render(data,status) {
   state=viewData(data)
   if(storeChanged){
     home=loadSet('home',['timer','groups','summary'])
+    homeOrder=[...new Set([...loadSet('homeOrder'),...Object.keys(homeSections)])].filter(id=>Object.hasOwn(homeSections,id))
     tabDefaults()
     try{
       const w=JSON.parse(localStorage.getItem(prefKey('weekWindow')))
@@ -472,8 +473,7 @@ function draw(taskDrag=false) {
     setupShortcut()
     $('#precision').value=controls.getStep()
     $('#syncState').textContent=$('#sync').textContent
-    $('#homeChoices').innerHTML=Object.entries(homeSections).map(([id,name])=>
-      `<label>${name}<input type="checkbox" data-home="${id}" ${home.has(id)?'checked':''}></label>`).join('')
+    drawHomeChoices()
     $('#swatches').innerHTML=state.categories.map(c=>`<button data-category-edit="${c.id}" style="${colors(c)}">${esc(c.name)}</button>`).join('')
     return
   }
@@ -510,6 +510,18 @@ function draw(taskDrag=false) {
 
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
   } else panel.innerHTML=dayView(now)
+  if(isHome){
+    $('.timer').style.order=homeOrder.indexOf('timer')
+    $('.groups').style.order=homeOrder.indexOf('groups')
+    const calIndex=Math.min(...Object.keys(homeCalendars).filter(id=>home.has(id)).map(id=>homeOrder.indexOf(id)),99)
+    const keyOf=el=>el.classList.contains('summary')?'summary':el.classList.contains('homeCalendar')?null:
+      el.classList.contains('distribution')?'stats':el.classList.contains('tasks')?'tasks':
+      el.classList.contains('history')?'history':null
+    for(const el of panel.children){
+      const key=keyOf(el)
+      el.style.order=key?homeOrder.indexOf(key):calIndex
+    }
+  }
   panel.hidden=isHome && !panel.childElementCount
   if(isHome && !home.size){
     panel.hidden=false
@@ -552,7 +564,10 @@ function dayView(now) {
   const tasks=isHome && home.has('tasks')?taskList(now):''
   const charts=isHome && home.has('stats')?distributionView(state,day,now,options):''
   const calendar=isHome?homeCalendarView(now):''
-  const content=summary+calendar+charts+tasks
+  const calIndex=Math.min(...Object.keys(homeCalendars).filter(id=>home.has(id)).map(id=>homeOrder.indexOf(id)),99)
+  const parts=[[homeOrder.indexOf('summary'),summary],[calIndex,calendar],[homeOrder.indexOf('stats'),charts],[homeOrder.indexOf('tasks'),tasks]]
+    .filter(([,html])=>html).sort((a,b)=>a[0]-b[0])
+  const content=parts.map(([,html])=>html).join('')
   if(!show('history')) return content
   const history=`<div class="heading"><h2>流水账</h2>${state.undo&&!calendar?'<button class="link" data-undo>撤销上次操作</button>':''}<button class="link" data-add>${icon('plus')}补录</button></div>
     ${rows.map(e=>{
@@ -563,7 +578,8 @@ function dayView(now) {
         <span class="entry-meta"><span class="entry-tags">${tagBadges(e,new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}])))}</span><span class="length" ${active?'data-since="'+e.from+'"':''}>${duration(e.to-e.from)}</span></span>${icon('right')}</button>`
     }).join('')||`<div class="empty">${icon('clock')}<b>这一天还没有记录</b><button data-add>补录一段时间</button></div>`}`
   if(!isHome)return `<section class="history ledger" data-day="${day}"><div>${history}</div>${tools(state.categories,false,icon)}</section>`
-  return content+`<section class="history">${history}</section>`
+  const historyHtml=`<section class="history">${history}</section>`
+  return [...parts,[homeOrder.indexOf('history'),historyHtml]].sort((a,b)=>a[0]-b[0]).map(([,html])=>html).join('')
 }
 function homeCalendarView(now){
   const enabled=Object.entries(homeCalendars).filter(([id])=>home.has(id))
@@ -596,6 +612,22 @@ function summaryView(rows,now,live){
 $('#editHome').onclick=()=>{
   $('nav [data-tab=settings]').click()
   $('#homeChoices input').focus()
+}
+function drawHomeChoices(){
+  $('#homeChoices').innerHTML=homeOrder.map((id,i)=>
+    `<div><span>${homeSections[id]}</span>
+    <button type="button" aria-label="${homeSections[id]}上移" data-home-move="-1" data-index="${i}" ${i?'':'disabled'}>↑</button>
+    <button type="button" aria-label="${homeSections[id]}下移" data-home-move="1" data-index="${i}" ${i===homeOrder.length-1?'disabled':''}>↓</button>
+    <input type="checkbox" data-home="${id}" aria-label="在首页显示${homeSections[id]}" ${home.has(id)?'checked':''}></div>`).join('')
+}
+$('#homeChoices').onclick=e=>{
+  const delta=Number(e.target.dataset.homeMove)
+  if(!delta) return
+  const i=Number(e.target.dataset.index)
+  homeOrder.splice(i+delta,0,...homeOrder.splice(i,1))
+  saveSet('homeOrder',homeOrder)
+  drawHomeChoices()
+  draw()
 }
 $('#homeChoices').onchange=e=>{
   const id=e.target.dataset.home
