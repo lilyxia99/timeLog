@@ -882,3 +882,5 @@ body.fit #runningNote span,body.slim-clock #runningNote span{display:none}
 body.slim-clock .timer-actions,body.fit .timer-actions{flex-wrap:nowrap;margin:0;flex:none}
 body.slim-clock .timer .heading,body.fit .timer .heading{flex:1 1 auto;min-width:0}
 body.slim-clock .timer #stop,body.fit .timer #stop{white-space:nowrap}
+body.block-view .timer-actions{flex-wrap:nowrap}
+body.block-view .timer #stop{white-space:nowrap}
