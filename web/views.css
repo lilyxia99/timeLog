@@ -895,3 +895,6 @@ body.block-view .timer #stop{white-space:nowrap}
 .entry.writing .block b:not([hidden])~.inline-note textarea{grid-row:2}
 .entry.writing .note-actions{grid-column:3;grid-row:2;align-self:end;justify-self:end;display:flex;margin-top:0}
 @media(max-width:640px){.entry.writing{grid-template-columns:auto minmax(0,1fr) 96px}}
+
+.entry{gap:6px}
+.entry-meta{margin-right:-4px}

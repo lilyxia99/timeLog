@@ -18,7 +18,7 @@ const paths={
   shrink:'M9 4v5H4M20 9h-5V4M4 15h5v5M15 20v-5h5',
   clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v6l4 2',
   stats:'M4 20V11M12 20V4M20 20V8',tasks:'M9 5H4v15h15v-6M9 11l3 3L21 4',
-  stop:'M6 6h12v12H6z',note:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
+  stop:'M6 6h12v12H6z',note:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',swap:'M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4',
   calendar:'M3 6h18v15H3zM3 11h18M8 3v5M16 3v5',plus:'M12 5v14M5 12h14',
   left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',close:'M6 6l12 12M6 18L18 6',
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',play:'M8 5l11 7-11 7z',check:'M4 13l5 5L20 6'
@@ -1263,11 +1263,7 @@ $('#categories').onclick=e=>{
   if(id)startCategory(id)
 }
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
-$('#runningNote').onclick=()=>{
-  // On the phone compact bar the pencil switches category; tapping the title edits the note.
-  if(document.body.classList.contains('slim-clock')||document.body.classList.contains('fit')) chooseCategory()
-  else editNote(running.id)
-}
+$('#runningNote').onclick=()=>{if(running)chooseCategory()}
 $('#running').onclick=()=>{
   if(!running || inlineNote) return
   if(document.body.classList.contains('slim-clock')||document.body.classList.contains('fit')) editNote(running.id)
