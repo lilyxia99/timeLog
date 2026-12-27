@@ -1268,7 +1268,39 @@ $('#runningNote').onclick=()=>{
   if(document.body.classList.contains('block-view')||document.body.classList.contains('slim-clock')) chooseCategory()
   else editNote(running.id)
 }
-$('#running').onclick=()=>{if(running) editNote(running.id)}
+$('#running').onclick=()=>{
+  if(!running || inlineNote) return
+  if(document.body.classList.contains('block-view')||document.body.classList.contains('slim-clock')) editNote(running.id)
+  else editRunningInline()
+}
+function editRunningInline(){
+  const id=running.id,original=running.notes??'',box=$('#running')
+  const input=document.createElement('textarea')
+  input.name='notes';input.maxLength=10000;input.placeholder='添加备注'
+  input.setAttribute('aria-label','备注');input.value=original
+  box.replaceChildren(input)
+  inlineNote=box
+  const fit=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,innerHeight*0.5)+'px'}
+  fit();input.oninput=fit
+  let done=false
+  const finish=async save=>{
+    if(done)return;done=true
+    const value=input.value;inlineNote=null
+    if(save && value!==original){
+      try{await client.send({type:'note',id,notes:value},state.version)}
+      catch(err){message(err)}
+    }
+    draw()
+  }
+  input.onblur=()=>finish(true)
+  input.onkeydown=e=>{
+    if(e.isComposing)return
+    if(e.key==='Escape'){e.preventDefault();input.onblur=null;finish(false)}
+    if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();input.blur()}
+  }
+  input.focus({preventScroll:true})
+  input.setSelectionRange(input.value.length,input.value.length)
+}
 $('#runningTitle').onclick=()=>editRunningTitle()
 $('#cancel').onclick=()=>dialog.close()
 function editCategory(row){
