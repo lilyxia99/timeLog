@@ -152,7 +152,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
   function refresh(){
     const el=grid()
     if(drag?.list)return
-    if(!el || el.matches('.ledger') || (selection && (selection.viewDay!==day() || selection.week!==el.matches('.weekly') || selection.store!==read().store ||
+    if(!el || (selection && (selection.viewDay!==day() || selection.week!==el.matches('.weekly') || selection.store!==read().store ||
        selection.compare!==el.classList.contains('compare')))) cancel()
     if(tool==='link' && !panel.querySelector('button[data-tool=link]'))tool='record'
     if(tool==='assign' && !panel.querySelector('button[data-tool=assign]'))tool='record'
@@ -590,13 +590,22 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     const row=read()[planned?'todos':'entries'].find(r=>r.id===target.id)
     if(!row)return
     if(source.kind==='category'){
-      if(row.category!==source.id)send({type:'reclassify',id:row.id,planned,category:source.id})
-    }else if(!(row.tagIds??[]).includes(source.id))send({type:'tagEntry',id:row.id,planned,tagId:source.id})
+      const name=read().categories.find(c=>c.id===source.id)?.name
+      if(row.category!==source.id){send({type:'reclassify',id:row.id,planned,category:source.id});message({message:'关联成功 · 已改为分类「'+name+'」'})}
+      else message({message:'已经是分类「'+name+'」'})
+    }else{
+      const name=read().tags?.find(t=>t.id===source.id)?.name
+      if(!(row.tagIds??[]).includes(source.id)){send({type:'tagEntry',id:row.id,planned,tagId:source.id});message({message:'关联成功 · 已加标签「'+name+'」'})}
+      else message({message:'已经有标签「'+name+'」'})
+    }
   }
   function assignTarget(kind,id){
     if(assignSource && assignSource.kind!=='entry' && assignSource.kind!=='todo'){
       applyAssign(assignSource,{kind,id});assignSource=null
-    }else assignSource={kind,id}
+    }else{
+      assignSource={kind,id}
+      message({message:'已选中'+(kind==='todo'?'待办':'时间块')+' · 再点分类或标签'})
+    }
     refresh()
   }
   function pickSource(id,actual=false){
@@ -705,7 +714,11 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       const source=b.dataset.tag?{kind:'tag',id:b.dataset.tag}:{kind:'category',id:b.dataset.paint}
       if(assignSource?.kind==='entry'||assignSource?.kind==='todo'){
         applyAssign(source,assignSource);assignSource=null
-      }else assignSource=source
+      }else{
+        assignSource=source
+        const name=source.kind==='tag'?read().tags?.find(t=>t.id===source.id)?.name:read().categories.find(c=>c.id===source.id)?.name
+        message({message:'已选中'+(source.kind==='tag'?'标签':'分类')+'「'+name+'」 · 再点时间块或待办'})
+      }
       refresh()
       return true
     }
