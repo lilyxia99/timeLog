@@ -863,5 +863,6 @@ small.task-progress.pending,.daystrip button small.task-progress.pending{color:#
 .tag-cat-row input[type=color]{display:block;width:64px;height:44px;padding:2px;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer}
 
 .slim-clock #runningTitle{display:none!important}
-body.block-view .timer #choose,body.slim-clock .timer #choose{display:none!important}
-body.block-view #runningNote span,body.slim-clock #runningNote span{display:none}
+body.fit .timer #choose,body.slim-clock .timer #choose{display:none!important}
+body.fit #runningNote span,body.slim-clock #runningNote span{display:none}
+.palette button.assign-source{outline:3px solid var(--brand);outline-offset:-3px}

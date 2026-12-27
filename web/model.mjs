@@ -248,6 +248,11 @@ function transition(state, op) {
     case 'note':
       requireValue(target, '记录不存在')
       return {entries:[{...target, notes:text(op.notes)}]}
+    case 'tagEntry':{
+      requireValue(target,'记录不存在')
+      const tagIds=checkedTags(state,[...new Set([...(target.tagIds??[]),op.tagId])])
+      return {entries:[{...target,tagIds}],undo:{entries:[target],operationId:op.operationId}}
+    }
     case 'merge':
     case 'mergePlan': {
       const key=op.type==='merge'?'entries':'todos'

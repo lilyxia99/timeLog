@@ -49,7 +49,7 @@ export function askOverlap(description,choices,onGap,onOverwrite,gapLabel='仅�
 }
 
 export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,message,editTask,scheduleTask}) {
-  let sorting,linkSource
+  let sorting,linkSource,assignSource
   let tool='record',selection,drag,ignore,frame
   const bubble=document.createElement('output')
   bubble.className='range-preview'
@@ -146,6 +146,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     drag=null
     selection=null
     linkSource=null
+    assignSource=null
     paintPreview()
   }
   function refresh(){
@@ -154,6 +155,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     if(!el || el.matches('.ledger') || (selection && (selection.viewDay!==day() || selection.week!==el.matches('.weekly') || selection.store!==read().store ||
        selection.compare!==el.classList.contains('compare')))) cancel()
     if(tool==='link' && !panel.querySelector('button[data-tool=link]'))tool='record'
+    if(tool==='assign' && !panel.querySelector('button[data-tool=assign]'))tool='record'
     if(!el) return
     if(selection && !selection.move){
       if(selection.task){
@@ -182,6 +184,15 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       foot.textContent=tool==='link'?(source?(linkSource.actual?'点待办关联 · '+stamp(source.startTs):'点实际块关联 · '+source.text):'点待办和实际块，顺序不限'):foot.dataset.normal
     }
     for(const b of panel.querySelectorAll('button[data-paint]'))b.disabled=tool==='link'
+    if(tool==='assign'){
+      for(const tile of panel.querySelectorAll('.tile[data-entry]'))
+        tile.classList.toggle('link-source',assignSource?.kind==='entry' && tile.dataset.entry===assignSource.id)
+      for(const b of panel.querySelectorAll('button[data-paint]'))
+        b.classList.toggle('assign-source',!!assignSource && assignSource.kind!=='entry' &&
+          (assignSource.kind==='tag'?b.dataset.tag===assignSource.id:!b.dataset.tag && b.dataset.paint===assignSource.id))
+      if(foot)foot.textContent=!assignSource?'点分类/标签或实际时间块，顺序不限':
+        assignSource.kind==='entry'?'再点分类或标签，应用到这个时间块':'再点实际时间块完成关联'
+    }
   }
   function point(d,x,y){
     const rect=d.lanes[0].getBoundingClientRect()
@@ -416,7 +427,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       hold.press=setTimeout(()=>{if(drag===hold){hold.ready=true;grip.style.color='var(--brand)'}},270)
       return
     }
-    if(tool==='link'||tool==='done')return
+    if(tool==='link'||tool==='done'||tool==='assign')return
     const base={pointer:e.pointerId,x0:e.clientX,y0:e.clientY,version:read().version}
     const item=e.target.closest('[data-all]')
     if(item && (tool==='record'||tool==='edit')){
@@ -571,6 +582,11 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
   function plansAt(x,y){
     return [...new Set(document.elementsFromPoint(x,y).filter(el=>el.matches('.tile[data-plan]')).map(el=>el.dataset.plan))]
   }
+  function applyAssign(source,entry){
+    if(source.kind==='category'){
+      if(entry.category!==source.id)send({type:'reclassify',id:entry.id,planned:false,category:source.id})
+    }else if(!(entry.tagIds??[]).includes(source.id))send({type:'tagEntry',id:entry.id,tagId:source.id})
+  }
   function pickSource(id,actual=false){
     if(!linkSource || linkSource.actual===actual || linkSource.day!==day()){
       linkSource={id,actual,day:day()}
@@ -673,6 +689,16 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       if(undo) send({type:'undoPaint',target:undo.operationId})
       return true
     }
+    if(b?.dataset.paint && tool==='assign'){
+      const source=b.dataset.tag?{kind:'tag',id:b.dataset.tag}:{kind:'category',id:b.dataset.paint}
+      if(assignSource?.kind==='entry'){
+        const entry=read().entries.find(r=>r.id===assignSource.id)
+        if(entry)applyAssign(source,entry)
+        assignSource=null
+      }else assignSource=source
+      refresh()
+      return true
+    }
     if(b?.dataset.paint){
       const category=b.dataset.paint
       if(selection?.invalid){message(new Error(selection.invalid));return true}
@@ -695,6 +721,15 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     if(!selection && b?.dataset.plan && e.detail){
       const ids=plansAt(e.clientX,e.clientY)
       if(ids.length>1){choosePlan(ids);return true}
+    }
+    if(tool==='assign'){
+      if(b?.dataset.entry){
+        const entry=read().entries.find(r=>r.id===b.dataset.entry)
+        if(entry && assignSource && assignSource.kind!=='entry'){applyAssign(assignSource,entry);assignSource=null}
+        else assignSource={kind:'entry',id:b.dataset.entry}
+      }else assignSource=null
+      refresh()
+      return true
     }
     if(tool==='link'){
       if(b?.dataset.plan)pickSource(b.dataset.plan)

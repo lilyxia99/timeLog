@@ -1265,12 +1265,12 @@ $('#categories').onclick=e=>{
 $('#stop').onclick=()=>send({type:'stop',target:running.id,at:Date.now()})
 $('#runningNote').onclick=()=>{
   // On the phone compact bar the pencil switches category; tapping the title edits the note.
-  if(document.body.classList.contains('block-view')||document.body.classList.contains('slim-clock')) chooseCategory()
+  if(document.body.classList.contains('slim-clock')||document.body.classList.contains('fit')) chooseCategory()
   else editNote(running.id)
 }
 $('#running').onclick=()=>{
   if(!running || inlineNote) return
-  if(document.body.classList.contains('block-view')||document.body.classList.contains('slim-clock')) editNote(running.id)
+  if(document.body.classList.contains('slim-clock')||document.body.classList.contains('fit')) editNote(running.id)
   else editRunningInline()
 }
 function editRunningInline(){

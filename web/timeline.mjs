@@ -176,10 +176,11 @@ export function taskStrip(todos,day,now) {
 export function tools(categories,compare,icon,link=false) {
   const modes=compare?{record:'记录',edit:'修改',done:'完成'}:{record:'记录',edit:'修改'}
   if(link)modes.link='关联'
+  else modes.assign='关联'
   return `<div class="tools">
     <div class="palette">${categories.map(c=>`<button data-paint="${c.id}" style="${colors(c)}" title="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>
     <div class="tool-tabs" role="group" aria-label="方块交互模式">${Object.entries(modes).map(([id,name])=>
-      `<button data-tool="${id}">${icon({record:'grid',edit:'note',done:'check',link:'link'}[id])}${name}</button>`).join('')}</div>
+      `<button data-tool="${id}">${icon({record:'grid',edit:'note',done:'check',link:'link',assign:'link'}[id])}${name}</button>`).join('')}</div>
   </div>`
 }
 export const snapOptions=[1,5,10,15,30].map(n=>`<option value="${n}">${n} 分钟</option>`).join('')
@@ -209,7 +210,7 @@ export function calendarView(state,day,now,mode,icon,tasks=false,windowHours={fr
   const plans=compare?slices(state.todos.filter(t=>t.startTs),day,now):[]
   const cats=new Map(state.categories.map(c=>[c.id,c]))
   const shown=planned?days.map(d=>({...d,rows:slices(state.todos.filter(t=>t.startTs),d.date,now)})):days
-  const tags=new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}]))
+  const tags=new Map((state.tags??[]).map(t=>[t.id,{name:t.name,colorHex:t.colorHex??state.categories.find(c=>c.id===t.category)?.colorHex??'#17332b'}]))
   const grid=week?weekly(shown,cats,tags,day,now,planned,agenda?from:0,agenda?until:24):daily(selected,plans,cats,tags,now,compare)
   const rows=week?days.flatMap(d=>d.rows):selected.rows
   const total=sum(rows)

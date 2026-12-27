@@ -47,7 +47,7 @@ h2{font-size:17px;letter-spacing:-.2px;font-weight:630}
 .run-note{font-weight:400;opacity:.8}
 .timer:not(.tracking) #running{cursor:default}
 body:not([data-tab=home]) #runningTitle{display:none}
-body:not(.block-view):not(.slim-clock) #running.has-note .run-cat{display:none}
+body:not(.fit):not(.slim-clock) #running.has-note .run-cat{display:none}
 .run-cat{white-space:nowrap}
 #running textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:#ffffff2b;border:1px solid currentColor;border-radius:9px;padding:8px 10px;resize:none;outline:none}
 .timer-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}
