@@ -921,3 +921,10 @@ body.block-view .timer #stop{white-space:nowrap}
   .todo-tools .tool-tabs{gap:4px}
   .todo-tools .tool-tabs button{min-height:32px;padding:0 8px;font-size:13px;border-radius:8px}
 }
+
+/* Play button beside the category picker in the edit-plan dialog. */
+.category-play-row{display:flex;gap:8px;align-items:stretch;margin-top:7px}
+.category-play-row .category-picker{flex:1;min-width:0;margin-top:0}
+.plan-play{flex:none;width:52px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center}
+.plan-play svg{width:20px;height:20px}
+.plan-play:disabled{opacity:.55}

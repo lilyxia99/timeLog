@@ -1260,6 +1260,29 @@ function editEntry(row,slot,planned=false) {
       startTs,endTs,category:f.category,notes:f.notes,ranges:dates,...(planned?{text,done:!!f.done}:{})}
   },row?.startTs?row.id:null,row??null)
   const form=$('#form'),preview=$('#repeatPreview')
+  if(planned && row){
+    const picker=form.querySelector('.category-picker')
+    const wrap=document.createElement('div')
+    wrap.className='category-play-row'
+    picker.before(wrap)
+    wrap.append(picker)
+    const play=document.createElement('button')
+    play.type='button'
+    play.className='plan-play'
+    const timing=running?.linkedTodoIds?.includes(row.id)
+    play.innerHTML=icon(timing?'clock':'play')
+    play.title=play.ariaLabel=timing?'该待办正在计时':'开始计时并关联此待办'
+    play.disabled=!!timing
+    play.onclick=()=>{
+      const category=form.elements.category.value
+      if(!category)return message(new Error('请先选择分类'))
+      dialog.close()
+      send({type:'start',id:crypto.randomUUID(),category,todoId:row.id,at:Date.now(),
+        target:running?.id??null,linkOverrides:true,linkNotes:form.elements.notes.value,
+        linkTagIds:new FormData(form).getAll('tagId'),linkRoutine:form.elements.routine?.value||null})
+    }
+    wrap.append(play)
+  }
   function previewDates(){
     const enabled=!!form.elements.repeat.value
     for(const control of [form.elements.count,form.elements.direction]) control.parentElement.hidden=!enabled

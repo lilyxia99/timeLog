@@ -159,15 +159,18 @@ function transition(state, op) {
     }
     return {[key]:updated,deleted,undo:{[key]:source?[source,...affected]:affected,deleted:inserted,operationId:op.operationId}}
   }
-  function linkTask(entry,todo,starting=false){
+  function linkTask(entry,todo,starting=false,overrides=null){
     requireValue(todo && entry,'待办或时间块已移除')
-    const rule=state.routines?.find(r=>r.id===todo.routine)
+    const routineId=overrides?overrides.routine:todo.routine
+    const rule=state.routines?.find(r=>r.id===routineId)
+    requireValue(!routineId || rule,'找不到重复任务')
     const linked=new Set(entry.linkedTodoIds??[])
-    const categoryName=categories.find(c=>c.id===todo.category)?.name
-    const includeTitle=starting && (!todo.notes || (todo.text!==categoryName && todo.text!==todo.notes))
-    const notes=[entry.notes,includeTitle?todo.text:null,linked.has(todo.id)?null:todo.notes].filter(Boolean).join('\n')
+    const todoNotes=overrides?overrides.notes:todo.notes
+    const categoryName=categories.find(c=>c.id===entry.category)?.name
+    const includeTitle=starting && (!todoNotes || (todo.text!==categoryName && todo.text!==todoNotes))
+    const notes=[overrides?null:entry.notes,includeTitle?todo.text:null,linked.has(todo.id)?null:todoNotes].filter(Boolean).join('\n')
     linked.add(todo.id)
-    const tagIds=checkedTags(state,[...new Set([...(entry.tagIds??[]),...(todo.tagIds??[]),...(rule?.tagIds??[])])])
+    const tagIds=checkedTags(state,[...new Set([...(entry.tagIds??[]),...(overrides?overrides.tagIds:todo.tagIds??[]),...(rule?.tagIds??[])])])
     return {...entry,notes:text(notes),linkedTodoIds:[...linked],tagIds,...(rule?{routine:rule.id}:{})}
   }
   switch(op.type) {
@@ -217,9 +220,12 @@ function transition(state, op) {
       requireValue(entries.every(e => !e.endTs || e.endTs <= row.startTs), '开始时间与已有记录重叠')
       if(op.todoId!==undefined){
         const todo=todos.find(t=>t.id===op.todoId)
-        requireValue(todo && (!todo.category || todo.category===row.category),'待办已移除或分类已改变')
+        requireValue(todo && (op.linkOverrides || !todo.category || todo.category===row.category),'待办已移除或分类已改变')
         requireValue(!current?.linkedTodoIds?.includes(todo.id),'该待办正在计时')
-        Object.assign(row,linkTask(row,todo,true))
+        // Play from the edit-plan dialog carries the form's current
+        // category/notes/tags/routine, even before the plan is saved.
+        const overrides=op.linkOverrides?{notes:text(op.linkNotes??''),tagIds:op.linkTagIds??[],routine:op.linkRoutine||null}:null
+        Object.assign(row,linkTask(row,todo,true,overrides))
       }
       return {entries:current ? [close(),row] : [row]}
     }
