@@ -898,3 +898,7 @@ body.block-view .timer #stop{white-space:nowrap}
 
 .entry{gap:6px}
 .entry-meta{margin-right:-4px}
+
+/* Keep the duration and tags close to the entry arrow. */
+.entry:not(.writing) .entry-meta{width:auto;align-items:flex-end}
+.entry:not(.writing) .entry-tags{justify-content:flex-end}
