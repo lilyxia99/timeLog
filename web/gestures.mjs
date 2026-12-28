@@ -1,4 +1,4 @@
-import {stamp} from './timeline.mjs'
+import {stamp,ink} from './timeline.mjs'
 import {wall,instant} from './calendar.mjs'
 import {dayStart,shiftDay} from './model.mjs'
 
@@ -55,6 +55,15 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
   bubble.className='range-preview'
   bubble.hidden=true
   document.body.append(bubble)
+  const planStack=document.createElement('div')
+  planStack.className='plan-stack'
+  planStack.hidden=true
+  document.body.append(planStack)
+  const hidePlanStack=()=>{planStack.hidden=true}
+  document.addEventListener('pointerdown',e=>{
+    if(!planStack.hidden && !planStack.contains(e.target))hidePlanStack()
+  },true)
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePlanStack()})
   let step=Number(localStorage.getItem('timelog.snap'))
   if(![1,5,10,15,30].includes(step)) step=15
   const grid=()=>panel.querySelector('.daily,.weekly,.ledger')
@@ -550,7 +559,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     }else if(d.row && selection){
       const range=selection
       cancel()
-      if(d.candidates?.length>1)choosePlan(d.candidates,d)
+      if(d.candidates?.length>1)choosePlan(d.candidates,d,{x:d.x??d.x0,y:d.y??d.y0})
       else commitRange(range,d.row)
     }
   })
@@ -646,16 +655,19 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     if(edge==='end')return [row.startTs,clamp(row.endTs+delta,row.startTs+60000,d.until)]
     return [row.startTs+delta,row.endTs+delta]
   }
-  function choosePlan(ids,gesture){
+  function choosePlan(ids,gesture,point){
     const modal=document.querySelector('#planPicker')
     const done=tool==='done'
-    modal.querySelector('h2').textContent=gesture?'选择要调整时间的计划':tool==='link'?'选择要关联的待办':done?'选择要切换完成状态的计划':'选择要修改的计划'
+    const title=gesture?'选择要调整时间的计划':tool==='link'||tool==='assign'?'选择要关联的待办':done?'选择要切换完成状态的计划':'选择要修改的计划'
+    modal.querySelector('h2').textContent=title
     modal.querySelector('button').onclick=()=>modal.close()
     const rows=read().todos.filter(t=>ids.includes(t.id)).sort((a,b)=>a.startTs-b.startTs)
-    modal.querySelector('.plan-list').replaceChildren(...rows.map(t=>{
+    const buttons=rows.map(t=>{
       const c=read().categories.find(c=>c.id===t.category)
       const button=document.createElement('button')
       button.style.borderLeftColor=c.colorHex
+      button.style.background=c.colorHex
+      button.style.color=ink(c.colorHex)
       const title=document.createElement('b'),detail=document.createElement('small')
       title.textContent=(t.done?'✓ ':'')+t.text
       detail.textContent=stamp(t.startTs)+' – '+stamp(t.endTs)+' · '+c.name+(t.notes?' · '+t.notes:'')
@@ -665,7 +677,8 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
       }
       button.append(title,detail)
       button.onclick=()=>{
-        modal.close()
+        hidePlanStack()
+        if(modal.open)modal.close()
         const row=read().todos.find(r=>r.id===t.id)
         if(!row)return message(new Error('计划已移除'))
         if(gesture){
@@ -674,12 +687,25 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
           if(startTs!==row.startTs || endTs!==row.endTs)
             send({type:'movePlan',id:row.id,startTs,endTs,stack:true})
         }else if(tool==='link')pickSource(row.id)
+        else if(tool==='assign')assignTarget('todo',row.id)
         else if(done)send({type:'check',id:row.id,done:!row.done})
         else scheduleTask(row)
       }
       return button
-    }))
-    modal.showModal()
+    })
+    if(point){
+      const head=document.createElement('small')
+      head.textContent=title+' · '+rows.length+' 个重叠'
+      planStack.replaceChildren(head,...buttons)
+      planStack.hidden=false
+      const w=planStack.offsetWidth,h=planStack.offsetHeight
+      planStack.style.left=Math.min(Math.max(8,point.x-w/2),innerWidth-w-8)+'px'
+      planStack.style.top=(point.y-h-10>=8?point.y-h-10:Math.min(point.y+14,innerHeight-h-8))+'px'
+      buttons[0]?.focus({preventScroll:true})
+    }else{
+      modal.querySelector('.plan-list').replaceChildren(...buttons)
+      modal.showModal()
+    }
   }
   function click(e) {
     const b=e.target.closest('button')
@@ -771,7 +797,7 @@ export function gridControls(panel,{selectedDay,sourceDate,previewDay,read,send,
     if(!e.target.closest('.daily,.weekly')) return false
     if(!selection && b?.dataset.plan && e.detail){
       const ids=plansAt(e.clientX,e.clientY)
-      if(ids.length>1){choosePlan(ids);return true}
+      if(ids.length>1){choosePlan(ids,null,{x:e.clientX,y:e.clientY});return true}
     }
     if(tool==='assign'){
       if(b?.dataset.entry)assignTarget('entry',b.dataset.entry)
