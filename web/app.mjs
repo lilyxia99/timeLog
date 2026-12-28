@@ -409,9 +409,37 @@ function render(data,status) {
   draw()
   tick()
 }
+// Move the red now-line every second without a full redraw, so it keeps
+// tracking the clock even while a gesture/selection/dialog blocks draw()
+// (the 30s redraw alone left it parked at the last record's end).
+function updateNeedles(now=Date.now()) {
+  const hour=3600000
+  for(const lane of document.querySelectorAll('.lane[data-slot]')) {
+    const start=Number(lane.dataset.slot), offset=Number(lane.dataset.offset)||0
+    const current=now>=start && now<start+hour
+    let needle=lane.querySelector(':scope > .needle')
+    if(current) {
+      if(!needle) { needle=document.createElement('i'); needle.className='needle'; lane.append(needle) }
+      needle.style.left=(100*(offset+(now-start)/hour))+'%'
+    } else needle?.remove()
+    lane.classList.toggle('current',current)
+  }
+  for(const col of document.querySelectorAll('.weekcol')) {
+    const cells=[...col.children].filter(el=>el.classList.contains('cell'))
+    const index=cells.findIndex(cell=>cell.dataset.slot &&
+      now>=Number(cell.dataset.slot) && now<Number(cell.dataset.slot)+hour)
+    let needle=col.querySelector(':scope > .needle')
+    if(index>=0) {
+      const cell=cells[index], start=Number(cell.dataset.slot), offset=Number(cell.dataset.offset)||0
+      if(!needle) { needle=document.createElement('i'); needle.className='needle'; col.append(needle) }
+      needle.style.top=(100/cells.length*(index+offset+(now-start)/hour))+'%'
+    } else needle?.remove()
+  }
+}
 function tick() {
   if (document.hidden) return
   const now=Date.now()
+  updateNeedles(now)
   if(new Date(now).getTimezoneOffset()!==systemOffset)refreshZone()
   if (latestDay!==dayStart(now)) {
     if(day===latestDay) day=dayStart(now)
