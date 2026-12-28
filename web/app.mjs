@@ -214,7 +214,7 @@ function selectView(view){
   for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',b.dataset.tab===tab)
 }
 const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,extra:0,metric:'heatmap'}
-let taskScope='1'
+let taskScope='1',todoToolsOpen=false
 let customDays=5,visibleDays=31
 const notion=notionSettings(()=>state.categories)
 function setupShortcut(){
@@ -569,6 +569,26 @@ function draw(taskDrag=false) {
     if(tagPalette)palette.innerHTML=state.tags.map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors({colorHex:tagColor(t)})}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
     palette.prepend(switcher)
   }
+  const todoTools=panel.querySelector('.todo-tools')
+  if(todoTools){
+    const toggle=todoTools.querySelector('.todo-tools-toggle')
+    toggle.onclick=()=>{
+      todoToolsOpen=!todoToolsOpen
+      todoTools.classList.toggle('open',todoToolsOpen)
+      toggle.setAttribute('aria-expanded',todoToolsOpen)
+      toggle.querySelector('span').textContent=todoToolsOpen?'▴':'▾'
+    }
+    // Picking a category/tag on mobile collapses the menu so the todo
+    // list (or the association target) is visible again.
+    todoTools.querySelector('.palette')?.addEventListener('click',e=>{
+      if(e.target.closest('[data-paint]') && matchMedia('(max-width:640px)').matches){
+        todoToolsOpen=false
+        todoTools.classList.remove('open')
+        toggle.setAttribute('aria-expanded','false')
+        toggle.querySelector('span').textContent='▾'
+      }
+    })
+  }
   if($('#repeatScope')) $('#repeatScope').value=repeatScope()
   controls.refresh()
   for(const button of panel.querySelectorAll('button[data-tool]')){
@@ -738,7 +758,7 @@ function taskList(now) {
       ${rows.map(item).join('')||'<small>暂无待办</small>'}</div>`
   }).join('')+(count>visibleDays?'<button class="link" data-more-days>查看更多日期</button>':''):''
   return `<section class="tasks"><div class="heading"><h2>待办事项</h2>${list&&state.undo?.todos?'<button class="link" data-undo>撤销上次操作</button>':''}${taskProgress(completed.length,todos.length)}</div>
-    ${list?taskStrip(state.todos,day,now)+`<div class="todo-tools">${tools(state.categories,false,icon,false,true)}</div><div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
+    ${list?`<div class="todo-sticky">${taskStrip(state.todos,day,now)}<div class="todo-tools${todoToolsOpen?' open':''}"><button class="todo-tools-toggle" aria-expanded="${todoToolsOpen}">分类 / 标签 · 模式 <span>${todoToolsOpen?'▴':'▾'}</span></button><div class="todo-tools-panel">${tools(state.categories,false,icon,false,true)}</div></div></div><div class="pills">${switches('taskscope',{1:'当日',3:'3 天',7:'7 天',custom:'自定义',all:'全部'},taskScope)}</div>
       ${taskScope==='custom'?`<label class="days-input">从所选日期起 <input id="daysCount" type="number" min="1" value="${customDays}"> 天</label>`:''}`:''}
     <div class="row"><button class="link" id="newTask">${icon('plus')}添加待办</button>
     ${tab==='tasks'?`<button class="link" data-schedule>${icon('plus')}时间块</button>`:''}</div>

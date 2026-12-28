@@ -902,3 +902,20 @@ body.block-view .timer #stop{white-space:nowrap}
 /* Keep the duration and tags close to the entry arrow. */
 .entry:not(.writing) .entry-meta{width:auto;align-items:flex-end}
 .entry:not(.writing) .entry-tags{justify-content:flex-end}
+
+/* 一个个来 only: on mobile the category/tag + mode tools collapse into a
+   menu button under the date strip, instead of a sticky palette covering
+   the dates and half the list. Desktop keeps the always-visible toolbar. */
+.todo-sticky{display:contents}
+.todo-tools-toggle{display:none}
+@media(max-width:640px){
+  .todo-sticky{display:block;position:sticky;top:46px;z-index:5;background:var(--surface,white);padding-bottom:6px}
+  .todo-sticky .weekline{position:static}
+  .todo-sticky .todo-tools{position:static;margin-bottom:0;padding:0}
+  .todo-tools-toggle{display:flex;width:100%;min-height:40px;align-items:center;justify-content:space-between;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft,#e8eeeb);color:var(--brand);font:inherit;font-weight:600;cursor:pointer}
+  .todo-tools-panel{display:none}
+  .todo-tools.open .todo-tools-panel{display:block;max-height:55dvh;overflow-y:auto;padding-top:6px}
+  .todo-tools .palette{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .todo-tools .palette button{min-height:38px;font-size:14px}
+  .todo-tools .tool-tabs button{min-height:38px}
+}
