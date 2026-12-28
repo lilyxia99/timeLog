@@ -56,9 +56,15 @@ export async function connect(render, login, error) {
   }
   const update = () => locked(data => display(data,navigator.onLine)).catch(error)
   channel.onmessage = e => e.data==='logout' ? location.reload() : update()
+  let snapshotTaken=false
   async function refresh(data) {
-    const query = data.base ? '?store='+data.base.store+'&since='+data.base.version : ''
+    // First sync of each page load takes a full snapshot. A long-lived
+    // IndexedDB base can predate a collection (e.g. tags): incremental
+    // patches then only add rows created after that base, so older rows
+    // stay invisible forever while the server still rejects duplicates.
+    const query = snapshotTaken && data.base ? '?store='+data.base.store+'&since='+data.base.version : ''
     const response = await request('state'+query)
+    snapshotTaken=true
     verified=true
     data.private = response.private
     data.calendarZone=response.calendarZone
