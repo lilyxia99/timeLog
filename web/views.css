@@ -915,7 +915,9 @@ body.block-view .timer #stop{white-space:nowrap}
   .todo-tools-toggle{display:flex;width:100%;min-height:40px;align-items:center;justify-content:space-between;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft,#e8eeeb);color:var(--brand);font:inherit;font-weight:600;cursor:pointer}
   .todo-tools-panel{display:none}
   .todo-tools.open .todo-tools-panel{display:block;max-height:55dvh;overflow-y:auto;padding-top:6px}
-  .todo-tools .palette{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .todo-tools .palette button{min-height:38px;font-size:14px}
-  .todo-tools .tool-tabs button{min-height:38px}
+  .todo-tools .tools{gap:6px}
+  .todo-tools .palette{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .todo-tools .palette button{min-height:32px;padding:0 6px;font-size:13px;border-radius:8px}
+  .todo-tools .tool-tabs{gap:4px}
+  .todo-tools .tool-tabs button{min-height:32px;padding:0 8px;font-size:13px;border-radius:8px}
 }
