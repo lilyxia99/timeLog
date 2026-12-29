@@ -566,7 +566,7 @@ function draw(taskDrag=false) {
     switcher.textContent=tagPalette?'标签 ⇄':'分类 ⇄'
     switcher.title=tagPalette?'切换到分类':'切换到标签'
     switcher.onclick=()=>{tagPalette=!tagPalette;draw()}
-    if(tagPalette)palette.innerHTML=state.tags.map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors({colorHex:tagColor(t)})}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
+    if(tagPalette)palette.innerHTML=sortedTags().map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors({colorHex:tagColor(t)})}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
     palette.prepend(switcher)
   }
   const todoTools=panel.querySelector('.todo-tools')
@@ -587,6 +587,54 @@ function draw(taskDrag=false) {
         toggle.setAttribute('aria-expanded','false')
         toggle.querySelector('span').textContent='▾'
       }
+    })
+  }
+  // Long-press a tag in the catalog to drag it into a new order; the same
+  // order is used in edit dialogs and the tag palette.
+  for(const item of panel.querySelectorAll('.catalog-item[data-tag-id]')){
+    item.addEventListener('pointerdown',e=>{
+      if(linkCatalog || e.target.closest('.catalog-play'))return
+      const startY=e.clientY
+      let active=false
+      const timer=setTimeout(()=>{
+        active=true
+        item.classList.add('dragging')
+        navigator.vibrate?.(15)
+      },350)
+      const move=ev=>{
+        if(!active){
+          if(Math.abs(ev.clientY-startY)>8)cleanup()
+          return
+        }
+        ev.preventDefault()
+        const siblings=[...item.parentElement.querySelectorAll('.catalog-item[data-tag-id]')]
+        for(const sib of siblings){
+          if(sib===item)continue
+          const r=sib.getBoundingClientRect(),mid=r.top+r.height/2
+          if(ev.clientY<mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_FOLLOWING){item.parentElement.insertBefore(item,sib);break}
+          if(ev.clientY>mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_PRECEDING){item.parentElement.insertBefore(item,sib.nextSibling);break}
+        }
+      }
+      const cleanup=()=>{
+        clearTimeout(timer)
+        removeEventListener('pointermove',move)
+        removeEventListener('pointerup',up)
+        removeEventListener('pointercancel',cleanup)
+      }
+      const up=()=>{
+        const was=active
+        cleanup()
+        if(!was)return
+        item.classList.remove('dragging')
+        suppressTagClick=true
+        setTimeout(()=>suppressTagClick=false,300)
+        const ids=[...item.parentElement.querySelectorAll('.catalog-item[data-tag-id]')].map(el=>el.dataset.tagId)
+        if(ids.join()!==sortedTags().map(t=>t.id).join())send({type:'tagOrder',ids})
+        else draw()
+      }
+      addEventListener('pointermove',move,{passive:false})
+      addEventListener('pointerup',up)
+      addEventListener('pointercancel',cleanup)
     })
   }
   if($('#repeatScope')) $('#repeatScope').value=repeatScope()
@@ -795,16 +843,17 @@ function editTask(row,date=day,preset=null) {
   if(row) notionPages(row)
 }
 
-let tagPalette=false,linkCatalog=false,chosenRule
+let tagPalette=false,linkCatalog=false,chosenRule,suppressTagClick=false
+const sortedTags=()=>[...(state.tags??[])].sort((a,b)=>(a.order??Infinity)-(b.order??Infinity))
 function catalogView(){
   const rule=state.routines.find(r=>r.id===chosenRule)
   function list(key,label){
     const rules=key==='routines'
-    const items=state[key].map(r=>{
+    const items=(rules?state[key]:sortedTags()).map(r=>{
       const active=rules?r===rule:rule?.tagIds.includes(r.id)
-      const related=rules?state.tags.filter(t=>r.tagIds.includes(t.id)):state.routines.filter(t=>t.tagIds.includes(r.id))
+      const related=rules?sortedTags().filter(t=>r.tagIds.includes(t.id)):state.routines.filter(t=>t.tagIds.includes(r.id))
       const info=rules?(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):esc(category(r.category).name)
-      return `<div class="catalog-item"><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
+      return `<div class="catalog-item" ${rules?'':`data-tag-id="${r.id}"`}><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
         <i class="dot" style="background:${rules?category(r.category).colorHex:tagColor(r)}"></i>
         <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
     }).join('')
@@ -824,8 +873,7 @@ function catalogClick({kind,id}){
   send({...rule,type:'routine',tagIds:[...tagIds]})
 }
 function tagChecks(row){
-  const linked=new Set(row?.tagIds)
-  const sorted=[...(state.tags??[])].sort((a,b)=>Number(linked.has(b.id))-Number(linked.has(a.id)))
+  const sorted=sortedTags()
   return `<div class="tag-caption">关联标签（Tag） · 可多选</div><div class="tag-list" role="group" aria-label="关联标签">${sorted.map(t=>`<label style="${colors({colorHex:tagColor(t)})}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
 }
 function linkFields(row){
@@ -1456,7 +1504,7 @@ $('#panel').onclick=e=>{
     return
   }
   if(b.id==='catalogMode'){linkCatalog=!linkCatalog;chosenRule=null;draw();return}
-  if(b.dataset.kind && b.closest('.catalog-grid'))return catalogClick(b.dataset)
+  if(b.dataset.kind && b.closest('.catalog-grid')){if(suppressTagClick)return;return catalogClick(b.dataset)}
   if(b.dataset.summaryId){
     const id=b.dataset.summaryId
     if(hiddenSummary.has(id)) hiddenSummary.delete(id)
