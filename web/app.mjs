@@ -589,65 +589,6 @@ function draw(taskDrag=false) {
       }
     })
   }
-  // Reorder tags in the catalog: drag the ⠿ grip (immediate) or long-press
-  // the item. The same order is used in edit dialogs and the tag palette.
-  for(const item of panel.querySelectorAll('.catalog-item[data-tag-id]')){
-    item.addEventListener('pointerdown',e=>{
-      if(linkCatalog || e.target.closest('.catalog-play'))return
-      const grip=!!e.target.closest('.tag-grip')
-      const startY=e.clientY
-      let active=false,shift=0,lastY=startY
-      const activate=()=>{
-        active=true
-        item.classList.add('dragging')
-        item.style.touchAction='none'
-        navigator.vibrate?.(15)
-      }
-      if(grip){activate();e.preventDefault()}
-      const timer=grip?0:setTimeout(activate,250)
-      const move=ev=>{
-        if(!active){
-          if(Math.abs(ev.clientY-startY)>10)cleanup()
-          return
-        }
-        ev.preventDefault()
-        lastY=ev.clientY
-        if(ev.clientY<90)scrollBy(0,-8)
-        else if(ev.clientY>innerHeight-90)scrollBy(0,8)
-        const siblings=[...item.parentElement.querySelectorAll('.catalog-item[data-tag-id]')]
-        for(const sib of siblings){
-          if(sib===item)continue
-          const r=sib.getBoundingClientRect(),mid=r.top+r.height/2
-          if(ev.clientY<mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_FOLLOWING){
-            item.parentElement.insertBefore(item,sib);shift-=r.height+8;break}
-          if(ev.clientY>mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_PRECEDING){
-            item.parentElement.insertBefore(item,sib.nextSibling);shift+=r.height+8;break}
-        }
-        item.style.transform=`translateY(${ev.clientY-startY-shift}px) scale(1.03)`
-      }
-      const cleanup=()=>{
-        clearTimeout(timer)
-        removeEventListener('pointermove',move)
-        removeEventListener('pointerup',up)
-        removeEventListener('pointercancel',up)
-      }
-      const up=()=>{
-        const was=active
-        cleanup()
-        if(!was)return
-        item.classList.remove('dragging')
-        item.style.transform='';item.style.touchAction=''
-        suppressTagClick=true
-        setTimeout(()=>suppressTagClick=false,300)
-        const ids=[...item.parentElement.querySelectorAll('.catalog-item[data-tag-id]')].map(el=>el.dataset.tagId)
-        if(ids.join()!==sortedTags().map(t=>t.id).join())send({type:'tagOrder',ids})
-        else draw()
-      }
-      addEventListener('pointermove',move,{passive:false})
-      addEventListener('pointerup',up)
-      addEventListener('pointercancel',up)
-    })
-  }
   if($('#repeatScope')) $('#repeatScope').value=repeatScope()
   controls.refresh()
   for(const button of panel.querySelectorAll('button[data-tool]')){
@@ -854,23 +795,24 @@ function editTask(row,date=day,preset=null) {
   if(row) notionPages(row)
 }
 
-let tagPalette=false,linkCatalog=false,chosenRule,suppressTagClick=false
-const sortedTags=()=>[...(state.tags??[])].sort((a,b)=>(a.order??Infinity)-(b.order??Infinity))
+let tagPalette=false,linkCatalog=false,chosenRule
+const byOrder=rows=>[...(rows??[])].sort((a,b)=>(a.order??Infinity)-(b.order??Infinity))
+const sortedTags=()=>byOrder(state.tags)
+const sortedRoutines=()=>byOrder(state.routines)
 function catalogView(){
   const rule=state.routines.find(r=>r.id===chosenRule)
   function list(key,label){
     const rules=key==='routines'
-    const items=(rules?state[key]:sortedTags()).map(r=>{
+    const items=(rules?sortedRoutines():sortedTags()).map(r=>{
       const active=rules?r===rule:rule?.tagIds.includes(r.id)
-      const related=rules?sortedTags().filter(t=>r.tagIds.includes(t.id)):state.routines.filter(t=>t.tagIds.includes(r.id))
+      const related=rules?sortedTags().filter(t=>r.tagIds.includes(t.id)):sortedRoutines().filter(t=>t.tagIds.includes(r.id))
       const info=rules?(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):esc(category(r.category).name)
-      return `<div class="catalog-item" ${rules?'':`data-tag-id="${r.id}"`}><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
-        <i class="dot" style="background:${rules?category(r.category).colorHex:tagColor(r)}"></i>
-        <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`${rules?'':'<span class="tag-grip" aria-hidden="true">⠿</span>'}<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
+      return `<div class="catalog-item"><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
+        <span><i class="dot" style="background:${rules?category(r.category).colorHex:tagColor(r)}"></i>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
     }).join('')
     return `<section><div class="heading"><h3>${label} · ${state[key].length}</h3><button class="link" data-kind="${key}">＋ 新建</button></div>${items||'<p class="hint">暂无'+label+'</p>'}</section>`
   }
-  return `<div class="catalog-bar"><span>${linkCatalog?(rule?'已选 '+esc(rule.name)+' · 点击标签关联或取消':'先选择重复任务，再选择标签'):'重复和 tag'}</span><button class="link" id="catalogMode" aria-pressed="${linkCatalog}">${linkCatalog?'结束关联':'关联模式'}</button></div>
+  return `<div class="catalog-bar"><span>${linkCatalog?(rule?'已选 '+esc(rule.name)+' · 点击标签关联或取消':'先选择重复任务，再选择标签'):'重复和 tag'}</span>${linkCatalog?'':'<button class="link" id="catalogSort">⇅ 排序</button>'}<button class="link" id="catalogMode" aria-pressed="${linkCatalog}">${linkCatalog?'结束关联':'关联模式'}</button></div>
     <div class="catalog-grid">${list('routines','重复任务')}${list('tags','标签')}</div>`
 }
 function catalogClick({kind,id}){
@@ -883,6 +825,30 @@ function catalogClick({kind,id}){
   if(!tagIds.delete(id))tagIds.add(id)
   send({...rule,type:'routine',tagIds:[...tagIds]})
 }
+function sortCatalog(){
+  const order={routines:sortedRoutines().map(r=>r.id),tags:sortedTags().map(t=>t.id)}
+  const column=(key,label)=>`<div class="sort-col"><h3>${label}</h3><div data-sort-col="${key}"></div></div>`
+  edit('排序',`<div class="sort-grid">${column('routines','重复任务')}${column('tags','标签')}</div>
+    <p class="hint">用 ↑ ↓ 调整顺序，保存后编辑界面也按这个顺序显示。</p>`,
+    ()=>({type:'catalogOrder',routines:order.routines,tags:order.tags}))
+  const paint=key=>{
+    const box=document.querySelector(`[data-sort-col="${key}"]`)
+    box.innerHTML=order[key].map((id,index)=>{
+      const row=state[key].find(r=>r.id===id)
+      const color=key==='routines'?category(row.category).colorHex:tagColor(row)
+      return `<div class="sort-row"><i class="dot" style="background:${color}"></i><span>${esc(row.name)}</span>
+        <button type="button" data-sort="${key}:${index}:-1" ${index?'':'disabled'} aria-label="上移 ${esc(row.name)}">↑</button>
+        <button type="button" data-sort="${key}:${index}:1" ${index<order[key].length-1?'':'disabled'} aria-label="下移 ${esc(row.name)}">↓</button></div>`
+    }).join('')
+    for(const b of box.querySelectorAll('[data-sort]'))b.onclick=()=>{
+      const [k,i,d]=b.dataset.sort.split(':').map((v,j)=>j?+v:v)
+      const j=i+d
+      ;[order[k][i],order[k][j]]=[order[k][j],order[k][i]]
+      paint(k)
+    }
+  }
+  paint('routines');paint('tags')
+}
 function tagChecks(row){
   const sorted=sortedTags()
   return `<div class="tag-caption">关联标签（Tag） · 可多选</div><div class="tag-list" role="group" aria-label="关联标签">${sorted.map(t=>`<label style="${colors({colorHex:tagColor(t)})}"><input type="checkbox" name="tagId" value="${t.id}" ${row?.tagIds?.includes(t.id)?'checked':''}>${esc(t.name)}</label>`).join('')}</div>`
@@ -892,7 +858,7 @@ function linkFields(row){
   const linked=names.length?'<p class="hint">已关联待办 · '+names.join('、')+'</p>':''
   if(!state.tags?.length && !state.routines?.length)return linked
   return linked+`<div class="link-fields">
-    <label>关联重复任务<select name="routine"><option value="">不关联</option>${state.routines.map(r=>`<option value="${r.id}" ${r.id===row?.routine?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+    <label>关联重复任务<select name="routine"><option value="">不关联</option>${sortedRoutines().map(r=>`<option value="${r.id}" ${r.id===row?.routine?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
     ${tagChecks(row)}</div>`
 }
 function readLinks(form){
@@ -1515,7 +1481,8 @@ $('#panel').onclick=e=>{
     return
   }
   if(b.id==='catalogMode'){linkCatalog=!linkCatalog;chosenRule=null;draw();return}
-  if(b.dataset.kind && b.closest('.catalog-grid')){if(suppressTagClick)return;return catalogClick(b.dataset)}
+  if(b.id==='catalogSort')return sortCatalog()
+  if(b.dataset.kind && b.closest('.catalog-grid'))return catalogClick(b.dataset)
   if(b.dataset.summaryId){
     const id=b.dataset.summaryId
     if(hiddenSummary.has(id)) hiddenSummary.delete(id)

@@ -192,7 +192,7 @@ function transition(state, op) {
         requireValue(typeof op.colorHex==='string' && /^#[a-f0-9]{6}$/i.test(op.colorHex),'配色无效')
         row.colorHex=op.colorHex
       } else if(key==='tags' && old?.colorHex) row.colorHex=old.colorHex
-      if(key==='tags' && Number.isFinite(old?.order)) row.order=old.order
+      if(Number.isFinite(old?.order)) row.order=old.order
       if(key==='routines'){
         const {pattern,param,since,times,enabled,zone}=op
         requireValue(typeof zone==='string' && zone.length<=80)
@@ -203,11 +203,17 @@ function transition(state, op) {
       }
       return {[key]:[row]}
     }
-    case 'tagOrder':{
-      const ids=op.ids
-      requireValue(Array.isArray(ids) && ids.length===(state.tags?.length??0) &&
-        new Set(ids).size===ids.length && ids.every(id=>state.tags.some(t=>t.id===id)),'标签顺序无效')
-      return {tags:ids.map((id,index)=>({...state.tags.find(t=>t.id===id),order:index}))}
+    case 'catalogOrder':{
+      const out={}
+      for(const key of ['routines','tags']){
+        const ids=op[key]
+        if(ids===undefined)continue
+        requireValue(Array.isArray(ids) && ids.length===(state[key]?.length??0) &&
+          new Set(ids).size===ids.length && ids.every(id=>state[key].some(t=>t.id===id)),'顺序无效')
+        out[key]=ids.map((id,index)=>({...state[key].find(t=>t.id===id),order:index}))
+      }
+      requireValue(Object.keys(out).length,'顺序无效')
+      return out
     }
     case 'generate':{
       const r=state.routines.find(r=>r.id===op.id)
