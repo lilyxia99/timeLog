@@ -954,3 +954,6 @@ body.block-view .timer #stop{white-space:nowrap}
 .workbench .palette.tag-palette{display:flex;flex-direction:column;overflow-y:auto;min-height:0}
 .workbench .palette.tag-palette button{flex:0 0 34px;min-height:34px}
 .workbench .palette.tag-palette #tagPalette{position:sticky;top:0;z-index:1}
+/* Tag column keeps the same width as the category column. */
+.workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(64px,12%,100px)}
+@media(max-width:540px){.block-view .workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(56px,16vw,74px)}}
