@@ -569,6 +569,9 @@ function draw(taskDrag=false) {
     palette.classList.toggle('tag-palette',tagPalette)
     if(tagPalette)palette.innerHTML=sortedTags().map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors({colorHex:tagColor(t)})}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
     palette.prepend(switcher)
+    const scrollKey=tagPalette?'tags':'categories'
+    palette.scrollTop=paletteScroll[scrollKey]
+    palette.addEventListener('scroll',()=>{paletteScroll[scrollKey]=palette.scrollTop},{passive:true})
   }
   const todoTools=panel.querySelector('.todo-tools')
   if(todoTools){
@@ -797,6 +800,7 @@ function editTask(row,date=day,preset=null) {
 }
 
 let tagPalette=false,linkCatalog=false,chosenRule
+const paletteScroll={tags:0,categories:0}
 const byOrder=rows=>[...(rows??[])].sort((a,b)=>(a.order??Infinity)-(b.order??Infinity))
 const sortedTags=()=>byOrder(state.tags)
 const sortedRoutines=()=>byOrder(state.routines)
