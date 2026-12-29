@@ -566,6 +566,7 @@ function draw(taskDrag=false) {
     switcher.textContent=tagPalette?'标签 ⇄':'分类 ⇄'
     switcher.title=tagPalette?'切换到分类':'切换到标签'
     switcher.onclick=()=>{tagPalette=!tagPalette;draw()}
+    palette.classList.toggle('tag-palette',tagPalette)
     if(tagPalette)palette.innerHTML=sortedTags().map(t=>`<button data-paint="${t.category}" data-tag="${t.id}" style="${colors({colorHex:tagColor(t)})}" title="${esc(t.name)}">${esc(t.name)}</button>`).join('')
     palette.prepend(switcher)
   }

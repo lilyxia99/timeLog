@@ -949,3 +949,8 @@ body.block-view .timer #stop{white-space:nowrap}
 .plan-play{flex:none;width:52px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center}
 .plan-play svg{width:20px;height:20px}
 .plan-play:disabled{opacity:.55}
+
+/* Tag palette: always one column of short chips, scrolls when it overflows. */
+.workbench .palette.tag-palette{display:flex;flex-direction:column;overflow-y:auto;min-height:0}
+.workbench .palette.tag-palette button{flex:0 0 34px;min-height:34px}
+.workbench .palette.tag-palette #tagPalette{position:sticky;top:0;z-index:1}
