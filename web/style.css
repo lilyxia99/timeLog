@@ -37,6 +37,7 @@ section,dialog{min-width:0;background:white;border:1px solid var(--line);border-
 h2{font-size:17px;letter-spacing:-.2px;font-weight:630}
 .heading>span,.times,.legend,small{color:var(--muted);font-size:13px}
 .timer{background:var(--fill,#103f36);color:var(--ink,white);border:0;padding:26px 28px}
+.timer.tracking{cursor:pointer}
 .timer .heading>span{color:inherit}
 .timer h2{font-weight:500;font-size:15px}
 .elapsedRow{display:flex;align-items:baseline;gap:14px;margin-top:16px}

@@ -389,6 +389,8 @@ function render(data,status) {
   const active=running && category(running.category)
   const timer=$('.timer')
   timer.classList.toggle('tracking',!!running)
+  timer.title=running?'点击空白处编辑当前时间块详情':''
+  $('#stop').title='停止计时'
   timer.style.setProperty('--fill',active?.colorHex??'#103f36')
   timer.style.setProperty('--ink',active?ink(active.colorHex):'#ffffff')
   const runningTitle=running?.notes?.trim()?running.notes.trim():active?.name
@@ -1435,6 +1437,19 @@ function editRunningInline(){
   input.setSelectionRange(input.value.length,input.value.length)
 }
 $('#runningTitle').onclick=()=>editRunningTitle()
+// Blank space on the timer card (padding, elapsed time, start time, gaps
+// between buttons) opens the running block's detail editor. The note text
+// keeps its inline edit and the buttons keep their own actions. Remember
+// whether an inline note edit was open at pointerdown, so the click that
+// blurs/saves it does not also pop the detail dialog open.
+let timerPointerInline=false
+$('.timer').addEventListener('pointerdown',()=>{timerPointerInline=!!inlineNote})
+$('.timer').onclick=e=>{
+  if(!running || inlineNote || timerPointerInline) return
+  if(e.target.closest('button,textarea,input,select,a,label,#running,#runningTitle')) return
+  if(getSelection()?.toString()) return
+  editEntry(running)
+}
 $('#cancel').onclick=()=>dialog.close()
 function editCategory(row){
   edit(row?'编辑分类':'新建分类',`<label>名称<input required maxlength="24" name="name" value="${esc(row?.name??'')}"></label>
