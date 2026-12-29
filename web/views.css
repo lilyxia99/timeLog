@@ -854,7 +854,6 @@ small.task-progress.pending,.daystrip button small.task-progress.pending{color:#
   .actionline:has(#repeatScope) .hour-window{margin-left:0;gap:1px}
   .actionline:has(#repeatScope):has(.hour-window){flex-wrap:wrap;height:auto}
 }
-#fields .tag-list label:has(:checked){order:-1}
 
 .tag-badge{display:inline-block;vertical-align:middle;background:#17332b;color:#fff;border-radius:999px;padding:1px 5px;margin:0 2px 1px 0;font-style:normal;font-size:.75em;line-height:1.25;white-space:nowrap}
 .lane .tile .tile-content{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
@@ -862,7 +861,10 @@ small.task-progress.pending,.daystrip button small.task-progress.pending{color:#
 .entry .block .tag-badge{margin-bottom:3px}
 .memo .memo-body b .tag-badge{margin-left:3px}
 
-.catalog-item{position:relative}
+#fields .tag-list label:has(:checked){outline:2px solid var(--brand)}
+.catalog-item{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.catalog-item[data-tag-id] .rule-item{padding-right:78px}
+.tag-grip{position:absolute;right:46px;top:50%;transform:translateY(-50%);padding:10px 6px;color:var(--muted,#8a9);font-size:18px;touch-action:none;cursor:grab}
 .catalog-item.dragging{opacity:.85;transform:scale(1.03);box-shadow:0 8px 24px #0006;z-index:5;border-radius:14px}
 .catalog-item .rule-item{padding-right:42px}
 .catalog-play{position:absolute;right:19px;top:50%;transform:translateY(-50%);color:var(--brand);padding:8px}

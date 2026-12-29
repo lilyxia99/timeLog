@@ -589,43 +589,54 @@ function draw(taskDrag=false) {
       }
     })
   }
-  // Long-press a tag in the catalog to drag it into a new order; the same
-  // order is used in edit dialogs and the tag palette.
+  // Reorder tags in the catalog: drag the ⠿ grip (immediate) or long-press
+  // the item. The same order is used in edit dialogs and the tag palette.
   for(const item of panel.querySelectorAll('.catalog-item[data-tag-id]')){
     item.addEventListener('pointerdown',e=>{
       if(linkCatalog || e.target.closest('.catalog-play'))return
+      const grip=!!e.target.closest('.tag-grip')
       const startY=e.clientY
-      let active=false
-      const timer=setTimeout(()=>{
+      let active=false,shift=0,lastY=startY
+      const activate=()=>{
         active=true
         item.classList.add('dragging')
+        item.style.touchAction='none'
         navigator.vibrate?.(15)
-      },350)
+      }
+      if(grip){activate();e.preventDefault()}
+      const timer=grip?0:setTimeout(activate,250)
       const move=ev=>{
         if(!active){
-          if(Math.abs(ev.clientY-startY)>8)cleanup()
+          if(Math.abs(ev.clientY-startY)>10)cleanup()
           return
         }
         ev.preventDefault()
+        lastY=ev.clientY
+        if(ev.clientY<90)scrollBy(0,-8)
+        else if(ev.clientY>innerHeight-90)scrollBy(0,8)
         const siblings=[...item.parentElement.querySelectorAll('.catalog-item[data-tag-id]')]
         for(const sib of siblings){
           if(sib===item)continue
           const r=sib.getBoundingClientRect(),mid=r.top+r.height/2
-          if(ev.clientY<mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_FOLLOWING){item.parentElement.insertBefore(item,sib);break}
-          if(ev.clientY>mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_PRECEDING){item.parentElement.insertBefore(item,sib.nextSibling);break}
+          if(ev.clientY<mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_FOLLOWING){
+            item.parentElement.insertBefore(item,sib);shift-=r.height+8;break}
+          if(ev.clientY>mid && item.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_PRECEDING){
+            item.parentElement.insertBefore(item,sib.nextSibling);shift+=r.height+8;break}
         }
+        item.style.transform=`translateY(${ev.clientY-startY-shift}px) scale(1.03)`
       }
       const cleanup=()=>{
         clearTimeout(timer)
         removeEventListener('pointermove',move)
         removeEventListener('pointerup',up)
-        removeEventListener('pointercancel',cleanup)
+        removeEventListener('pointercancel',up)
       }
       const up=()=>{
         const was=active
         cleanup()
         if(!was)return
         item.classList.remove('dragging')
+        item.style.transform='';item.style.touchAction=''
         suppressTagClick=true
         setTimeout(()=>suppressTagClick=false,300)
         const ids=[...item.parentElement.querySelectorAll('.catalog-item[data-tag-id]')].map(el=>el.dataset.tagId)
@@ -634,7 +645,7 @@ function draw(taskDrag=false) {
       }
       addEventListener('pointermove',move,{passive:false})
       addEventListener('pointerup',up)
-      addEventListener('pointercancel',cleanup)
+      addEventListener('pointercancel',up)
     })
   }
   if($('#repeatScope')) $('#repeatScope').value=repeatScope()
@@ -855,7 +866,7 @@ function catalogView(){
       const info=rules?(r.enabled?patterns[r.pattern]+' '+esc(r.param):'已暂停')+' · '+r.times.join(' / '):esc(category(r.category).name)
       return `<div class="catalog-item" ${rules?'':`data-tag-id="${r.id}"`}><button class="rule-item" data-kind="${key}" data-id="${r.id}" ${linkCatalog?'aria-pressed="'+!!active+'"':''}>
         <i class="dot" style="background:${rules?category(r.category).colorHex:tagColor(r)}"></i>
-        <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
+        <span>${esc(r.name)}<small>${info}</small>${related.length?`<small>${related.map(t=>esc(t.name)).join(' · ')}</small>`:''}</span>${linkCatalog?(active?'✓':rules?'':'＋'):'›'}</button>${linkCatalog?'':`${rules?'':'<span class="tag-grip" aria-hidden="true">⠿</span>'}<button class="catalog-play" data-play-kind="${key}" data-id="${r.id}" aria-label="开始计时 ${esc(r.name)}">▶</button>`}</div>`
     }).join('')
     return `<section><div class="heading"><h3>${label} · ${state[key].length}</h3><button class="link" data-kind="${key}">＋ 新建</button></div>${items||'<p class="hint">暂无'+label+'</p>'}</section>`
   }
