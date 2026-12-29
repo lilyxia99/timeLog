@@ -950,10 +950,9 @@ body.block-view .timer #stop{white-space:nowrap}
 .plan-play svg{width:20px;height:20px}
 .plan-play:disabled{opacity:.55}
 
-/* Tag palette: always one column of short chips, scrolls when it overflows. */
-.workbench .palette.tag-palette{display:flex;flex-direction:column;overflow-y:auto;min-height:0}
-.workbench .palette.tag-palette button{flex:0 0 34px;min-height:34px}
-.workbench .palette.tag-palette #tagPalette{position:sticky;top:0;z-index:1}
-/* Tag column keeps the same width as the category column. */
-.workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(64px,12%,100px)}
-@media(max-width:540px){.block-view .workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(56px,16vw,74px)}}
+/* Tag palette: one narrow column (same width as categories), chips hug one line of text, scrolls. */
+body .workbench .palette.tag-palette{display:flex;flex-direction:column;overflow-y:auto;min-height:0;gap:3px}
+body .workbench .palette.tag-palette button{flex:0 0 auto;min-height:0;height:auto;padding:4px 2px;line-height:1.2}
+body .workbench .palette.tag-palette #tagPalette{position:sticky;top:0;z-index:1}
+body .workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(64px,12%,100px)}
+@media(max-width:540px){body.block-view .workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(56px,16vw,74px)}}
