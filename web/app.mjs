@@ -412,8 +412,44 @@ function render(data,status) {
 // Move the red now-line every second without a full redraw, so it keeps
 // tracking the clock even while a gesture/selection/dialog blocks draw()
 // (the 30s redraw alone left it parked at the last record's end).
+function growRunning(now) {
+  // Extend the running entry's tile to the needle. One or two style writes a
+  // second on the existing tick; no redraw, no layout reads.
+  if(!running) return
+  const hour=3600000, sel=`[data-entry="${running.id}"]`
+  for(const lane of document.querySelectorAll('.lane[data-type="entry"]')) {
+    const start=Number(lane.dataset.slot), offset=Number(lane.dataset.offset)||0
+    if(now<start || now>=start+hour) continue
+    const edge=100*(offset+(now-start)/hour)
+    let tile=lane.querySelector(`:scope > .tile${sel}`)
+    if(!tile) {
+      const source=document.querySelector(`.lane[data-type="entry"] > .tile${sel}`)
+      if(source) { tile=source.cloneNode(true); tile.classList.remove('grip-left','grip-right'); lane.append(tile) }
+      else {
+        const cat=state.categories.find(c=>c.id===running.category)
+        if(!cat) return
+        tile=document.createElement('button')
+        tile.className='tile'; tile.dataset.entry=running.id
+        tile.style.cssText=colors(cat)
+        tile.innerHTML=`<span class="tile-content"><span>${esc(running.notes?.trim()||cat.name)}</span></span>`
+        lane.append(tile)
+      }
+      tile.style.left=(100*offset)+'%'
+    }
+    const width=Math.max(0,edge-(parseFloat(tile.style.left)||0))
+    if(Math.abs(width-(parseFloat(tile.style.width)||0))>0.01) tile.style.width=width+'%'
+  }
+  for(const col of document.querySelectorAll('.weekcol')) {
+    const needle=col.querySelector(':scope > .needle')
+    const tile=col.querySelector(`:scope > .tile${sel}`)
+    if(!needle || !tile) continue
+    const height=Math.max(0,(parseFloat(needle.style.top)||0)-(parseFloat(tile.style.top)||0))
+    if(Math.abs(height-(parseFloat(tile.style.height)||0))>0.01) tile.style.height=height+'%'
+  }
+}
 function updateNeedles(now=Date.now()) {
   const hour=3600000
+  growRunning(now)
   for(const lane of document.querySelectorAll('.lane[data-slot]')) {
     const start=Number(lane.dataset.slot), offset=Number(lane.dataset.offset)||0
     const current=now>=start && now<start+hour
