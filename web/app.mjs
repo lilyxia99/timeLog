@@ -1066,6 +1066,16 @@ dialog.addEventListener('cancel',e=>{
     e.preventDefault()
     picker.open=false
     picker.querySelector('summary').focus()
+    return
+  }
+  const projectList=dialog.querySelector('.project-list:not([hidden])')
+  if(projectList){
+    e.preventDefault()
+    projectList.hidden=true
+    const search=dialog.querySelector('.project-field input[type=search]')
+    search.value=search.dataset.selected??''
+    search.setAttribute('aria-expanded','false')
+    search.focus({preventScroll:true})
   }
 })
 function edit(title,html,handler,remove,association) {
@@ -1077,21 +1087,89 @@ function edit(title,html,handler,remove,association) {
   const original=association
   $('#fields').innerHTML=html
   if(linked && $('#fields [name=done]') && $('#fields [name=category]')){
+    // Searchable 作品 / 项目 picker: the project list is long, so a native
+    // select is hard to scan. Typing filters by name (every word must
+    // match); the chosen id rides in the hidden projectId field, and
+    // leaving it on 不指定 keeps the existing Notion relation, as before.
     const cat=$('#fields [name=category]')
-    const label=document.createElement('label'),select=document.createElement('select')
-    select.name='projectId'
-    label.append('作品 / 项目',select)
-    label.hidden=true
-    $('#fields [name=notes]').closest('label').after(label)
+    const field=document.createElement('div')
+    field.className='project-field'
+    field.hidden=true
+    const hidden=document.createElement('input')
+    hidden.type='hidden';hidden.name='projectId'
+    const search=document.createElement('input')
+    search.type='search';search.placeholder='搜索作品 / 项目'
+    search.setAttribute('aria-label','搜索作品 / 项目')
+    search.setAttribute('role','combobox');search.setAttribute('aria-expanded','false')
+    search.autocomplete='off'
+    const list=document.createElement('div')
+    list.className='project-list';list.setAttribute('role','listbox');list.hidden=true
+    field.append('作品 / 项目',hidden,search,list)
+    $('#fields [name=notes]').closest('label').after(field)
+    let projects=[],selectedName='',active=-1
+    const all=()=>[{id:'',name:'不指定 · 保留已有关系'},...projects]
+    const matches=()=>{
+      const terms=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+      return all().filter(p=>terms.every(t=>p.name.toLowerCase().includes(t)))
+    }
+    function render(){
+      const items=matches()
+      if(active>=items.length)active=items.length-1
+      list.replaceChildren(...items.map((p,i)=>{
+        const b=document.createElement('button')
+        b.type='button';b.setAttribute('role','option')
+        b.setAttribute('aria-selected',String(hidden.value===p.id))
+        b.classList.toggle('active',i===active)
+        b.textContent=(hidden.value===p.id?'✓ ':'')+p.name
+        b.onmousedown=e=>e.preventDefault() // keep focus so blur does not close first
+        b.onclick=()=>choose(p)
+        return b
+      }))
+      if(!items.length){
+        const empty=document.createElement('div')
+        empty.className='project-empty';empty.textContent='没有匹配的作品 / 项目'
+        list.append(empty)
+      }
+    }
+    function open(){list.hidden=false;search.setAttribute('aria-expanded','true');render()}
+    function close(restore=true){
+      list.hidden=true;search.setAttribute('aria-expanded','false');active=-1
+      if(restore)search.value=selectedName
+    }
+    function choose(p){
+      hidden.value=p.id
+      selectedName=p.id?p.name:''
+      search.dataset.selected=selectedName
+      search.value=selectedName
+      close()
+    }
+    search.onfocus=()=>{search.select();open()}
+    search.onclick=open
+    search.oninput=()=>{active=matches().length?0:-1;open()}
+    search.onblur=()=>close()
+    search.onkeydown=e=>{
+      if(e.isComposing)return
+      const items=matches()
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault()
+        if(list.hidden)open()
+        active=Math.max(0,Math.min(items.length-1,active+(e.key==='ArrowDown'?1:-1)))
+        render()
+        list.children[active]?.scrollIntoView({block:'nearest'})
+      }else if(e.key==='Enter'){
+        e.preventDefault()
+        if(!list.hidden && items[active>=0?active:0])choose(items[active>=0?active:0])
+      }else if(e.key==='Escape' && !list.hidden){
+        e.preventDefault();e.stopPropagation();close()
+      }
+    }
     request('notion').then(({routes})=>{
       if(!cat.isConnected)return
       cat.onchange=()=>{
         const route=routes?.find(r=>r.projectGroups?.[cat.value]?.length)
-        label.hidden=!route
-        select.replaceChildren(new Option('不指定 · 保留已有关系',''))
-        if(!route)return
-        for(const id of route.projectGroups[cat.value])
-          select.add(new Option(route.projectNames?.[id]??id,id))
+        field.hidden=!route
+        hidden.value='';selectedName='';search.dataset.selected='';search.value='';close()
+        projects=route?route.projectGroups[cat.value].map(id=>({id,name:route.projectNames?.[id]??id})):[]
       }
       cat.onchange()
     }).catch(()=>{}) // Offline edits keep the existing relation.
