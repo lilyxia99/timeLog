@@ -50,6 +50,11 @@ h2{font-size:17px;letter-spacing:-.2px;font-weight:630}
 body:not([data-tab=home]) #runningTitle{display:none}
 body:not(.fit):not(.slim-clock) #running.has-note .run-cat{display:none}
 .run-cat{white-space:nowrap}
+/* The heading is a flex row and #running shrink-wraps its content, so a
+   textarea at width:100% collapses to its default cols width. Stretch
+   #running across the card while editing so the box is as wide as the
+   note text was. */
+#running:has(>textarea){flex:1 1 auto;min-width:0;margin:0;padding:0}
 #running textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:#ffffff2b;border:1px solid currentColor;border-radius:9px;padding:8px 10px;resize:none;outline:none}
 .timer-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px}
 .timer-actions :is(#stop,#runningNote){margin:0}
