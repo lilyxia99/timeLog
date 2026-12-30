@@ -311,10 +311,10 @@ export function waterfallView(state,day,now,options) {
     <div id="noteFeed">${noteFeed(state,day,options)}</div></section>`
 }
 
-export function goalSeries(state,day,now,metric='heatmap') {
+export function goalSeries(state,day,now,metric='heatmap',range=35) {
   if(!state.goals?.length) return []
   const trend=metric==='trend'
-  const length=trend?14:metric==='progress'?1:35
+  const length=trend?14:metric==='progress'?1:[35,91,364].includes(range)?range:35
   const timeline={day:Array.from({length},(_,i)=>shiftDay(day,i-length+1))}
   const anchor=wall(day)
   // Sample completed weeks/months at their end and the selected period through the selected day.
@@ -351,30 +351,40 @@ export function goalSeries(state,day,now,metric='heatmap') {
 
 export function goalsView(state,day,now,options) {
   const {metric}=options
-  const cards=goalSeries(state,day,now,metric).map(({goal,count,period,points,maximum})=>{
+  const range=[35,91,364].includes(options.goalRange)?options.goalRange:35
+  const cols={35:7,91:13,364:26}[range]
+  const cards=goalSeries(state,day,now,metric,range).map(({goal,count,period,points,maximum})=>{
     const cat=state.categories.find(c=>c.id===goal.category)
     const last=points.at(-1)
     const ratio=last.value/goal.amount
     const description=count?({day:'每日',week:'每周',month:'每月'}[period]+'完成待办'):goalKinds[goal.kind]
     const unit=count?'次':'分钟'
     const status=!last.enabled?'未到考核日':last.met?'已达成':maximum?(ratio>1?'已超出':'未超出'):'进行中'
+    // The percent is today's value against the target, not a share of days.
+    const ratioText=(maximum?'已用 ':'完成 ')+percent(ratio)
     const text=p=>count?p.value+' 次':duration(Math.round(p.value*60000))
     const top=Math.max(goal.amount,...points.map(p=>p.value))
     const days=points
     const scale={day:'每天',week:'每周',month:'每月'}[period]
+    // Clicking a square only inspects that day inside the card; it must not
+    // move the whole app's selected date (that was impossible to undo).
+    const picked=options.goalPick?.id===goal.id?days.find(p=>p.date===options.goalPick.date):null
     const buttons=days.map(p=>{
       const label=ymd(p.date)+' · '+text(p)+' · '+(!p.enabled?'未考核':p.met?'已达成':'未达成')
-      return `<button data-date="${p.date}" aria-label="${label}" title="${label}" class="${!p.enabled?'inactive':p.met?'met':''}" style="--size:${percent(p.value/top)}"></button>`
+      return `<button data-goalpick="${goal.id}|${p.date}" aria-label="${label}" aria-pressed="${p===picked}" title="${label}" class="${!p.enabled?'inactive':p.met?'met':''}${p===picked?' picked':''}" style="--size:${percent(p.value/top)}"></button>`
     }).join('')
+    const caption=picked?`${localLabel(picked.date,{month:'long',day:'numeric',weekday:'short'})} · ${text(picked)} · ${!picked.enabled?'未考核':picked.met?'已达成':'未达成'}（再点一次取消）`:
+      metric==='trend'?scale+' · 虚线为目标值 · 点按查看':'深色代表达成 · 点按查看那天'
     const graph=metric==='progress'?`<div class="progress"><i style="width:${percent(Math.min(1,ratio))}"></i></div>`:
-      `<div class="${metric}" style="--threshold:${percent(goal.amount/top)}">${buttons}</div>
-      <div class="graph-caption"><span>${short(days[0].date)}</span><span>${metric==='trend'?scale+' · 虚线为目标值':'深色代表达成 · 点按查看日期'}</span><span>${short(day)}</span></div>`
-    return `<section class="goal" style="${colors(cat)}"><div class="heading"><h2><i class="dot"></i>${esc(goal.text)}</h2><button class="link" data-goal="${goal.id}">编辑</button></div>
+      `<div class="${metric} range-${range}" style="--threshold:${percent(goal.amount/top)};--cols:${cols}">${buttons}</div>
+      <div class="graph-caption"><span>${short(days[0].date)}</span><span>${caption}</span><span>${short(day)}</span></div>`
+    return `<section class="goal" style="${colors({colorHex:goal.colorHex??cat.colorHex})}"><div class="heading"><h2><i class="dot"></i>${esc(goal.text)}</h2><button class="link" data-goal="${goal.id}">编辑</button></div>
       <p class="hint">${esc(cat.name)} · ${description} ${goal.amount} ${unit}</p>
-      <div class="heading"><strong>${text(last)}</strong><span>${status} · ${percent(ratio)}</span></div>${graph}</section>`
+      <div class="heading"><strong>${text(last)}</strong><span>${status} · ${ratioText}</span></div>${graph}</section>`
   }).join('')
   return `<section class="goals-top"><div class="heading"><h2>一个小目标</h2><button data-goal="" class="link">＋ 添加目标</button></div>
-    <div class="pills">${switches('metric',{heatmap:'热力图',progress:'目标进度',trend:'趋势'},metric)}</div>
+    <div class="goal-switches"><div class="pills">${switches('metric',{heatmap:'热力图',progress:'目标进度',trend:'趋势'},metric)}</div>
+    ${metric==='heatmap'?`<div class="pills" aria-label="热力图范围">${switches('goalrange',{35:'近一个月',91:'近三个月',364:'近一年'},String(range))}</div>`:''}</div>
     ${cards?'':'<p class="hint">选择一个分类，按记录时长或待办完成次数追踪目标。</p>'}</section>
     <div class="goals">${cards}</div>`
 }
@@ -397,15 +407,27 @@ export function editGoal(edit,state,id) {
   const goal=state.goals?.find(g=>g.id===id)
   const kinds=Object.entries(goalKinds).map(([key,name])=>`<option value="${key}" ${goal?.kind===key?'selected':''}>${name}</option>`).join('')
   const days=[...'一二三四五六日'].map((name,i)=>`<label><input type="checkbox" value="${1<<i}" name="d${i}" ${(goal?.mask??31)&(1<<i)?'checked':''}>${name}</label>`).join('')
+  const catColor=state.categories.find(c=>c.id===goal?.category)?.colorHex??state.categories[0]?.colorHex??'#127960'
   edit(goal?'编辑目标':'添加目标',`<label>目标名称<input name="text" required maxlength="80" value="${esc(goal?.text??'')}" placeholder="例如 每天创作一小时"></label>
     ${categorySelect(state.categories,goal?.category)}<label>规则<select name="kind">${kinds}</select></label>
     <label><span id="amountUnit"></span><input type="number" name="amount" min="1" max="50000" value="${goal?.amount??60}" required></label>
+    <div class="goal-color"><label>热力图配色<input type="color" name="colorHex" value="${goal?.colorHex??catColor}"></label>
+    <label class="finish-timer"><input type="checkbox" name="colorFollow" ${goal?.colorHex?'':'checked'}>跟随分类颜色</label></div>
     <div id="weekdays">${days}</div>
     <label id="period">周期<select name="period"><option value="day">每日</option><option value="week">每周</option><option value="month">每月</option></select></label>`,
     f=>({type:'goal',id:id||crypto.randomUUID(),category:f.category,kind:f.kind,period:f.period,text:f.text,amount:Number(f.amount),
+      ...(f.colorFollow?{}:{colorHex:f.colorHex}),
       mask:Array.from({length:7},(_,i)=>Number(f['d'+i]??0)).reduce((a,b)=>a+b,0)}),id)
   const form=document.querySelector('#form')
   form.elements.period.value=goal?.period??'month'
+  const syncColor=()=>{
+    const follow=form.elements.colorFollow.checked
+    form.elements.colorHex.disabled=follow
+    if(follow)form.elements.colorHex.value=state.categories.find(c=>c.id===form.elements.category.value)?.colorHex??catColor
+  }
+  form.elements.colorFollow.onchange=syncColor
+  form.elements.category.addEventListener('change',syncColor)
+  syncColor()
   const toggle=()=>{
     const count=form.elements.kind.value==='monthlyCompletionCount'
     form.querySelector('#amountUnit').textContent=count?'目标次数（按待办所属日期）':'目标时长（分钟）'

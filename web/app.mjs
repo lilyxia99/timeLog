@@ -213,7 +213,8 @@ function selectView(view){
   }else enterTab(view)
   for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed',b.dataset.tab===tab)
 }
-const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,extra:0,metric:'heatmap'}
+const options={scope:'actual',order:{},hidden:new Set(),search:'',ascending:false,extra:0,metric:'heatmap',
+  goalRange:Number(localStorage.getItem(preference+':goalRange'))||35,goalPick:null}
 let taskScope='1',todoToolsOpen=false
 let customDays=5,visibleDays=31
 const notion=notionSettings(()=>state.categories)
@@ -490,6 +491,25 @@ function tick() {
   const remaining=$('[data-until]')
   if(remaining) remaining.textContent=duration(Number(remaining.dataset.until)-now)
 }
+// On timeline (calendar) pages the top datebar row is redundant: the view
+// switch already names the view, so the date + weekday replaces the white
+// panel title and the 今天/‹/›/picker tools move into the calendar heading.
+// On wide screens the task view switch and the slim timer share one row,
+// the timer taking the remaining (shorter) space.
+function layoutCalendar(isHome,panel){
+  if(isHome || mini || document.body.classList.contains('focus-grid')) return
+  const heading=panel.querySelector('.calendar > .heading')
+  if(!heading) return
+  heading.querySelector('h2').replaceWith($('#dateTitle'))
+  heading.querySelector('.row').before($('#dateTools'))
+  $('.datebar').hidden=true
+  if(tab==='tasks' && document.body.classList.contains('slim-clock') && !compact.matches){
+    const row=document.createElement('div')
+    row.id='switchRow'
+    $('#views').before(row)
+    row.append($('#views'),$('aside'))
+  }
+}
 function draw(taskDrag=false) {
   // Keep the live textarea, caret and IME composition intact during sync.
   if(!state || inlineNote) return
@@ -500,6 +520,16 @@ function draw(taskDrag=false) {
     }
     return
   }
+  // Rescue nodes layoutCalendar() moved into the panel / switch row, before
+  // the panel re-render would destroy them.
+  const switchRow=$('#switchRow')
+  if(switchRow){
+    switchRow.before($('#views'))
+    $('.columns').prepend($('aside'))
+    switchRow.remove()
+  }
+  if($('#dateTools').parentElement!==$('.datebar'))
+    $('.datebar').append($('#dateTitle'),$('#dateTools'))
   const oldHome=$('#homeCol1')
   if(oldHome){
     $('aside').append($('.timer'),$('.groups'))
@@ -592,6 +622,7 @@ function draw(taskDrag=false) {
     } else panel.innerHTML=renderStats[selected.stats](state,day,now,options)
   } else panel.innerHTML=dayView(now)
   layoutHome(isHome,panel)
+  layoutCalendar(isHome,panel)
   panel.hidden=isHome && !panel.childElementCount
   if(isHome && !home.size){
     panel.hidden=false
@@ -1683,6 +1714,13 @@ $('#panel').onclick=e=>{
   }
   if('allocate' in d) return editAllocation(edit,state,d.allocate)
   if(d.metric){options.metric=d.metric;draw();return}
+  if(d.goalrange){options.goalRange=Number(d.goalrange);localStorage.setItem(preference+':goalRange',d.goalrange);draw();return}
+  if(d.goalpick){
+    const [id,date]=d.goalpick.split('|')
+    const pick={id,date:Number(date)}
+    options.goalPick=options.goalPick?.id===id&&options.goalPick.date===pick.date?null:pick
+    draw();return
+  }
   if('flip' in d){options.ascending=!options.ascending;draw();return}
   if(d.notemode){
     options.noteMode=d.notemode

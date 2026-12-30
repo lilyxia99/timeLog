@@ -420,7 +420,11 @@ function transition(state, op) {
       requireValue(Number.isInteger(mask) && mask>0 && mask<=127,'至少选择一天')
       const period=op.kind==='monthlyCompletionCount'?op.period:'day'
       requireValue(['day','week','month'].includes(period))
-      return {goals:[{id:op.id,category:category(),kind:op.kind,text:title,amount:op.amount,mask,period}]}
+      // Optional heatmap color; absent means follow the category color.
+      if(op.colorHex!==undefined)
+        requireValue(typeof op.colorHex==='string' && /^#[a-f0-9]{6}$/i.test(op.colorHex),'配色无效')
+      return {goals:[{id:op.id,category:category(),kind:op.kind,text:title,amount:op.amount,mask,period,
+        ...(op.colorHex?{colorHex:op.colorHex}:{})}]}
     }
     case 'allocate': {
       if (!allocations.some(a=>a.id===op.id)) fresh()
