@@ -263,6 +263,16 @@ body[data-view=week] .columns{grid-template-columns:minmax(300px,32%) minmax(0,1
   .daystrip button{padding:4px 0}
   .datebar h1{font-size:20px}
 }
+@media(max-width:760px){
+  /* Home timer: #running is hidden there, so its heading row was a blank
+     line pushing the elapsed time below the swap button. Drop the row and
+     put elapsed and button on the same top line. */
+  body[data-tab=home] .timer .heading{display:none}
+  body[data-tab=home] .timer .elapsedRow{grid-row:1;grid-column:1;align-self:start}
+  body[data-tab=home] .timer #runningNote{grid-row:1;grid-column:2;align-self:start}
+  body[data-tab=home] .timer #runningTitle{grid-row:2;grid-column:1}
+  body[data-tab=home] .timer #started{grid-row:2;grid-column:2;align-self:center;text-align:right}
+}
 @media(max-width:540px){
   .short-range{display:inline}
   .long-range{display:none}

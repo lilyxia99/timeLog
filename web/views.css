@@ -435,7 +435,8 @@ body[data-tab=home] .columns{min-width:0}
   .summary .legend{gap:0 14px}
 }
 @media(max-width:490px){
-  body[data-tab=home] .datebar h1 small,body[data-tab=home] #editHome svg{display:none}
+  body[data-tab=home] #editHome svg{display:none}
+  body[data-tab=home] .datebar h1 small{display:inline;margin:0 0 0 5px;font-size:13px}
   body[data-tab=home] .datebar{justify-content:space-between;gap:2px}
   body[data-tab=home] h1{font-size:16px}
   .entry{gap:7px;padding:9px 8px;font-size:13px}
@@ -988,3 +989,10 @@ body .workbench .palette.tag-palette button{flex:0 0 auto;min-height:0;height:au
 body .workbench .palette.tag-palette #tagPalette{position:sticky;top:0;z-index:1}
 body .workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(64px,12%,100px)}
 @media(max-width:540px){body.block-view .workbench:has(.palette.tag-palette){grid-template-columns:minmax(0,1fr) clamp(56px,16vw,74px)}}
+
+#fields .tag-list label:has(:checked){order:-1}
+.week-all-days{display:grid;grid-template-columns:26px repeat(7,minmax(0,1fr));gap:2px;align-items:start}
+.week-all-days .all-day{min-width:0}
+.week-all-days .all-day summary{font-size:10px;padding:1px;overflow:hidden}
+.week-all-days .all-menu{z-index:20}
+.week-all-days .all-day:nth-last-child(-n+3) .all-menu{left:auto;right:0}

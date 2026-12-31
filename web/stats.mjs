@@ -342,7 +342,7 @@ export function goalSeries(state,day,now,metric='heatmap',range=35) {
         value+=count?(checks.get(d+'/'+goal.category)??0):(totals.get(d)?.get(goal.category)??0)/60000
       }
       const enabled=date<=now && !!(goal.mask & (1<<((wall(date).getUTCDay()+6)%7)))
-      const met=enabled && (maximum?value<=goal.amount && shiftDay(date,1)<=now:value>=goal.amount)
+      const met=enabled && (maximum?value<=goal.amount:value>=goal.amount)
       return {date,value,enabled,met}
     })
     return {goal,count,period,points,maximum}
@@ -359,7 +359,7 @@ export function goalsView(state,day,now,options) {
     const ratio=last.value/goal.amount
     const description=count?({day:'每日',week:'每周',month:'每月'}[period]+'完成待办'):goalKinds[goal.kind]
     const unit=count?'次':'分钟'
-    const status=!last.enabled?'未到考核日':last.met?'已达成':maximum?(ratio>1?'已超出':'未超出'):'进行中'
+    const status=!last.enabled?'未到考核日':maximum?(ratio>1?'已超出':'未超出'):last.met?'已达成':'进行中'
     // The percent is today's value against the target, not a share of days.
     const ratioText=(maximum?'已用 ':'完成 ')+percent(ratio)
     const text=p=>count?p.value+' 次':duration(Math.round(p.value*60000))
